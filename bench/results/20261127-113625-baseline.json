@@ -1,0 +1,143 @@
+{
+ "mode": "baseline",
+ "when": "2026-11-27 11:36",
+ "agents": 6,
+ "tasks": 3,
+ "seed": 7,
+ "hog_gb": 0.99,
+ "start_free_pct": 31,
+ "start_swap_gb": 9.25,
+ "makespan_s": 5.3,
+ "aborted": "available memory 4%",
+ "heavy_ok": 0,
+ "heavy_total": 18,
+ "killed": 18,
+ "peak_swap_growth_gb": 2.38,
+ "min_free_pct": 4,
+ "warn_s": 2.0,
+ "critical_s": 1.1,
+ "max_thermal": "nominal",
+ "remote_tasks": 0,
+ "watchdog": {
+  "pause": 0,
+  "resume": 0,
+  "kill": 0
+ },
+ "mean_queue_wait_s": 0.0,
+ "samples": [
+  {
+   "t": 1795775779.98,
+   "pressure": "warn",
+   "free_pct": 31,
+   "swap_gb": 9.23,
+   "thermal": "nominal",
+   "disk_free_gb": 93.8,
+   "pressure_level": 2,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795775781.0,
+   "pressure": "warn",
+   "free_pct": 30,
+   "swap_gb": 9.87,
+   "thermal": "nominal",
+   "disk_free_gb": 94.8,
+   "pressure_level": 2,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795775782.01,
+   "pressure": "critical",
+   "free_pct": 11,
+   "swap_gb": 10.34,
+   "thermal": "nominal",
+   "disk_free_gb": 94.8,
+   "pressure_level": 4,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795775783.12,
+   "pressure": "critical",
+   "free_pct": 4,
+   "swap_gb": 11.63,
+   "thermal": "nominal",
+   "disk_free_gb": 94.8,
+   "pressure_level": 4,
+   "thermal_level": 0
+  }
+ ],
+ "tasks_detail": [
+  {
+   "agent": "agent2",
+   "i": 0,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795775780.0205472,
+   "end": 1795775780.945612,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent0",
+   "i": 0,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795775780.0198631,
+   "end": 1795775781.0438159,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent3",
+   "i": 0,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795775780.023772,
+   "end": 1795775781.149837,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent4",
+   "i": 0,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795775780.023665,
+   "end": 1795775781.45831,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent5",
+   "i": 0,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795775780.027322,
+   "end": 1795775781.661003,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent1",
+   "i": 0,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795775780.0279129,
+   "end": 1795775781.7597241,
+   "lock_wait": 0.0
+  }
+ ]
+}
