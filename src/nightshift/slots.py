@@ -1,0 +1,291 @@
+"""Slot queue: leases on resource classes, stored in one JSON file under an flock.
+
+Every client (Claude Code hook, pi extension, `nightshift run`) goes through `Queue`.
+There is no server process to keep alive: whoever touches the state cleans it up.
+
+A lease is freed when
+  - its owner releases it, or
+  - its owner pid is gone, or
+  - it was released "soft" (the tool call returned) and no matching heavy process is left
+    under the owner agent (covers `blender ... &` and background shells), or
+  - it outlived general.lease_max_seconds.
+"""
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import re
+import time
+import uuid
+from contextlib import contextmanager
+from pathlib import Path
+
+from . import config as cfgmod
+from . import metrics
+
+
+# Resource classes that live on another machine (see offload.py).
+REMOTE_CLASSES = {"offload"}
+
+
+class Queue:
+    def __init__(self, cfg: dict | None = None, home: Path | None = None):
+        self.cfg = cfg or cfgmod.load()
+        self.home = home or cfgmod.home()
+        self.home.mkdir(parents=True, exist_ok=True)
+        self.state_path = self.home / "state.json"
+        self.lock_path = self.home / "state.lock"
+        self.log_path = self.home / "events.log"
+
+    # ---------- storage ----------
+    @contextmanager
+    def _locked(self):
+        with open(self.lock_path, "a+") as lf:
+            fcntl.flock(lf, fcntl.LOCK_EX)
+            try:
+                try:
+                    st = json.loads(self.state_path.read_text())
+                except (FileNotFoundError, json.JSONDecodeError):
+                    st = {}
+                st.setdefault("leases", {})
+                st.setdefault("waiters", {})
+                st.setdefault("sessions", {})
+                st.setdefault("paused", {})
+                yield st
+                tmp = self.state_path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(st, indent=1))
+                os.replace(tmp, self.state_path)
+            finally:
+                fcntl.flock(lf, fcntl.LOCK_UN)
+
+    def read(self) -> dict:
+        with self._locked() as st:
+            self._gc(st)
+            return json.loads(json.dumps(st))
+
+    def log(self, event: str, **kw) -> None:
+        kw = {"t": round(time.time(), 2), "event": event, **kw}
+        with open(self.log_path, "a") as f:
+            f.write(json.dumps(kw) + "\n")
+
+    # ---------- garbage collection ----------
+    def _gc(self, st: dict, procs: dict | None = None) -> None:
+        now = time.time()
+        gen = self.cfg["general"]
+        for lid, l in list(st["leases"].items()):
+            reason = None
+            if not metrics.pid_alive(l["owner_pid"]):
+                reason = "owner-dead"
+            elif now - l["created"] > gen["lease_max_seconds"]:
+                reason = "expired"
+            elif l.get("soft_released"):
+                if procs is None:
+                    procs = metrics.process_table()
+                if not self._tracked_alive(l, procs):
+                    reason = "tracked-done"
+            if reason:
+                del st["leases"][lid]
+                self.log("release", lease=lid, reason=reason, label=l.get("label"))
+        for wid, w in list(st["waiters"].items()):
+            if not metrics.pid_alive(w["pid"]) or now - w["seen"] > gen["waiter_stale_seconds"]:
+                del st["waiters"][wid]
+        for sk, s in list(st["sessions"].items()):
+            if not metrics.pid_alive(s["pid"]):
+                del st["sessions"][sk]
+        for pid in list(st["paused"]):
+            if not metrics.pid_alive(int(pid)):
+                del st["paused"][pid]
+
+    @staticmethod
+    def _tracked_alive(lease: dict, procs: dict) -> bool:
+        rx = lease.get("track")
+        if not rx:
+            return False
+        r = re.compile(rx)
+        for pid in metrics.descendants(procs, lease["owner_pid"]):
+            p = procs.get(pid)
+            if p and r.search(p.command) and p.age_s <= time.time() - lease["created"] + 5:
+                return True
+        return False
+
+    # ---------- admission ----------
+    def capacity(self) -> dict:
+        return {k: float(v) for k, v in self.cfg["capacity"].items()}
+
+    def usage(self, st: dict) -> dict:
+        used: dict[str, float] = {}
+        for l in st["leases"].values():
+            for k, v in l["demand"].items():
+                used[k] = used.get(k, 0) + v
+        return used
+
+    def gate_reason(self, snap: metrics.Snapshot) -> str | None:
+        g = self.cfg["gates"]
+        if snap.pressure >= 4:
+            return "memory pressure critical"
+        if snap.free_pct < g["min_free_pct"]:
+            return f"available memory {snap.free_pct}% < {g['min_free_pct']}%"
+        if snap.swap_gb > g["max_swap_gb"]:
+            return f"swap {snap.swap_gb:.1f} GB > {g['max_swap_gb']} GB"
+        if snap.disk_free_gb < g["min_disk_free_gb"]:
+            return f"disk free {snap.disk_free_gb:.0f} GB < {g['min_disk_free_gb']} GB"
+        if snap.thermal > g["max_thermal_state"]:
+            return f"thermal {metrics.THERMAL_NAMES.get(snap.thermal)}"
+        return None
+
+    def _fits(self, demand: dict, used: dict, cap: dict) -> list[str]:
+        """Resource names that are short for this demand."""
+        short = []
+        for k, v in demand.items():
+            if v <= 0:
+                continue
+            c = cap.get(k)
+            if c is None:
+                continue
+            # A single request bigger than the whole capacity still runs, alone.
+            if used.get(k, 0) > 0 and used.get(k, 0) + v > c:
+                short.append(k)
+        return short
+
+    def _decide(self, st: dict, wid: str, snap: metrics.Snapshot) -> tuple[bool, str]:
+        """Grant waiter `wid` now? FIFO with backfill: a later waiter may pass an earlier one
+        only if it needs none of the resources the earlier one is waiting for."""
+        cap = self.capacity()
+        used = self.usage(st)
+        blocked: set[str] = set()
+        gate = self.gate_reason(snap)
+        if not st["leases"] and gate and not (gate.startswith("memory pressure") or gate.startswith("disk")):
+            gate = None  # nothing of ours is running: soft gates must not stall the queue forever
+        maxs = self.cfg["general"]["max_active_sessions"]
+        admitted = {k for k in st["sessions"]}
+        for oid, w in sorted(st["waiters"].items(), key=lambda kv: kv[1]["enqueued"]):
+            needs = {k for k, v in w["demand"].items() if v > 0}
+            short = self._fits(w["demand"], used, cap)
+            local = bool(needs - REMOTE_CLASSES)  # remote-only demands skip local gates and the ceiling
+            reason = None
+            if short:
+                reason = "waiting for " + ", ".join(short)
+            elif needs & blocked:
+                reason = "queued behind earlier request for " + ", ".join(sorted(needs & blocked))
+            elif not local:
+                pass
+            elif gate:
+                reason = gate
+            elif maxs and w.get("session") and w["session"] not in admitted and len(admitted) >= maxs:
+                reason = f"session ceiling ({len(admitted)}/{maxs} sessions active)"
+            if oid == wid:
+                return (reason is None, reason or "ok")
+            if reason:
+                blocked |= needs if short or needs & blocked else set()
+            else:
+                # an earlier waiter would be granted first; account for it
+                for k, v in w["demand"].items():
+                    used[k] = used.get(k, 0) + v
+                if w.get("session"):
+                    admitted.add(w["session"])
+        return (False, "not queued")
+
+    # ---------- public API ----------
+    def try_acquire(self, wid: str, demand: dict, owner_pid: int, *, label: str = "", session: str = "",
+                    track: str = "", client_pid: int | None = None, snap: metrics.Snapshot | None = None) -> dict:
+        """Register/refresh waiter `wid`; grant it if possible. Returns {granted, reason, position}."""
+        snap = snap or metrics.snapshot()
+        with self._locked() as st:
+            self._gc(st)
+            now = time.time()
+            w = st["waiters"].get(wid)
+            if w is None:
+                w = st["waiters"][wid] = {"demand": demand, "pid": client_pid or os.getpid(), "owner_pid": owner_pid,
+                                          "label": label, "session": session, "enqueued": now, "track": track}
+                self.log("enqueue", waiter=wid, label=label, demand=demand, session=session)
+            w["seen"] = now
+            ok, reason = self._decide(st, wid, snap)
+            pos = 1 + sum(1 for x in st["waiters"].values() if x["enqueued"] < w["enqueued"])
+            if ok:
+                del st["waiters"][wid]
+                st["leases"][wid] = {"demand": demand, "owner_pid": owner_pid, "label": label, "session": session,
+                                     "created": now, "track": track, "waited": round(now - w["enqueued"], 1)}
+                if session:
+                    st["sessions"].setdefault(session, {"pid": owner_pid, "since": now})
+                self.log("grant", lease=wid, label=label, demand=demand, waited=round(now - w["enqueued"], 1))
+            return {"granted": ok, "reason": reason, "position": pos}
+
+    def acquire(self, demand: dict, owner_pid: int, *, label: str = "", session: str = "", track: str = "",
+                timeout: float | None = None, poll: float = 1.0, on_wait=None, lease_id: str | None = None) -> str | None:
+        """Block until granted. Returns lease id, or None on timeout."""
+        wid = lease_id or uuid.uuid4().hex[:12]
+        start = time.time()
+        last_reason = None
+        while True:
+            r = self.try_acquire(wid, demand, owner_pid, label=label, session=session, track=track)
+            if r["granted"]:
+                return wid
+            if on_wait and r["reason"] != last_reason:
+                on_wait(r)
+                last_reason = r["reason"]
+            if timeout is not None and time.time() - start >= timeout:
+                self.cancel(wid)
+                return None
+            time.sleep(poll)
+
+    def cancel(self, wid: str) -> None:
+        with self._locked() as st:
+            st["waiters"].pop(wid, None)
+
+    def release(self, lid: str, soft: bool = False) -> bool:
+        """Hard release frees now. Soft release frees once the tracked process is gone."""
+        with self._locked() as st:
+            l = st["leases"].get(lid)
+            st["waiters"].pop(lid, None)
+            if not l:
+                return False
+            if soft and l.get("track"):
+                l["soft_released"] = time.time()
+                self._gc(st)
+            else:
+                del st["leases"][lid]
+                self.log("release", lease=lid, reason="released", label=l.get("label"))
+            return True
+
+    def release_session(self, session: str) -> int:
+        n = 0
+        with self._locked() as st:
+            for lid, l in list(st["leases"].items()):
+                if l.get("session") == session:
+                    l["soft_released"] = time.time()
+                    n += 1
+            for wid, w in list(st["waiters"].items()):
+                if w.get("session") == session:
+                    del st["waiters"][wid]
+            self._gc(st)
+        return n
+
+    def gc(self) -> None:
+        with self._locked() as st:
+            self._gc(st)
+
+    # ---------- watchdog bookkeeping ----------
+    def mark_paused(self, pid: int, info: dict) -> None:
+        with self._locked() as st:
+            st["paused"][str(pid)] = info
+
+    def unmark_paused(self, pid: int) -> None:
+        with self._locked() as st:
+            st["paused"].pop(str(pid), None)
+
+
+def classify(cfg: dict, tool: str, command: str = "") -> dict | None:
+    """Return the first rule matching this tool call, or None for light work."""
+    import fnmatch
+    if "nightshift" in command and re.search(r"\bnightshift\s+(run|offload)\b", command):
+        return None  # already wrapped; the wrapper holds its own lease
+    for rule in cfg["rules"]:
+        tools = rule.get("tool", [])
+        if tools and not any(fnmatch.fnmatchcase(tool, t) or fnmatch.fnmatchcase(tool.lower(), t.lower()) for t in tools):
+            continue
+        rx = rule.get("command")
+        if rx and not re.search(rx, command or ""):
+            continue
+        return rule
+    return None

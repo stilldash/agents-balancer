@@ -1,0 +1,123 @@
+import os
+import subprocess
+import sys
+import time
+import unittest
+
+from helpers import make_queue
+from nightshift import metrics
+from nightshift.slots import classify
+
+
+class SlotTests(unittest.TestCase):
+    def setUp(self):
+        self.q = make_queue(capacity={"blender": 1, "mem_gb": 10, "cpu_heavy": 2})
+        self.me = os.getpid()
+
+    def test_blender_is_exclusive(self):
+        a = self.q.try_acquire("a", {"blender": 1}, self.me)
+        b = self.q.try_acquire("b", {"blender": 1}, self.me)
+        self.assertTrue(a["granted"])
+        self.assertFalse(b["granted"])
+        self.assertIn("blender", b["reason"])
+        self.q.release("a")
+        self.assertTrue(self.q.try_acquire("b", {"blender": 1}, self.me)["granted"])
+
+    def test_memory_budget(self):
+        self.assertTrue(self.q.try_acquire("a", {"mem_gb": 6}, self.me)["granted"])
+        self.assertFalse(self.q.try_acquire("b", {"mem_gb": 6}, self.me)["granted"])
+        self.assertTrue(self.q.try_acquire("c", {"mem_gb": 3}, self.me)["granted"] is False,
+                        "c must queue behind b (FIFO) since both need mem_gb")
+
+    def test_oversized_request_runs_alone(self):
+        self.assertTrue(self.q.try_acquire("big", {"mem_gb": 50}, self.me)["granted"])
+        self.assertFalse(self.q.try_acquire("x", {"mem_gb": 1}, self.me)["granted"])
+
+    def test_backfill_other_resource(self):
+        self.q.try_acquire("a", {"blender": 1}, self.me)
+        self.assertFalse(self.q.try_acquire("b", {"blender": 1}, self.me)["granted"])
+        # a build needs no blender: it may pass the waiting blender job
+        self.assertTrue(self.q.try_acquire("c", {"cpu_heavy": 1}, self.me)["granted"])
+
+    def test_dead_owner_frees_slot(self):
+        p = subprocess.Popen([sys.executable, "-c", "pass"])
+        p.wait()
+        self.assertTrue(self.q.try_acquire("a", {"blender": 1}, p.pid)["granted"])
+        self.assertTrue(self.q.try_acquire("b", {"blender": 1}, self.me)["granted"])
+
+    def test_soft_release_waits_for_tracked_process(self):
+        self.q.try_acquire("a", {"blender": 1}, self.me, track=r"ns_tracked_marker")
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "ns_tracked_marker"])
+        try:
+            time.sleep(0.3)
+            self.q.release("a", soft=True)
+            self.assertIn("a", self.q.read()["leases"], "tracked process still running")
+            self.assertFalse(self.q.try_acquire("b", {"blender": 1}, self.me)["granted"])
+        finally:
+            child.kill()
+            child.wait()
+        self.assertNotIn("a", self.q.read()["leases"])
+        self.assertTrue(self.q.try_acquire("b", {"blender": 1}, self.me)["granted"])
+
+    def test_session_ceiling(self):
+        q = make_queue(general={"max_active_sessions": 2}, capacity={"cpu_heavy": 10})
+        self.assertTrue(q.try_acquire("a", {"cpu_heavy": 1}, self.me, session="s1")["granted"])
+        self.assertTrue(q.try_acquire("b", {"cpu_heavy": 1}, self.me, session="s2")["granted"])
+        r = q.try_acquire("c", {"cpu_heavy": 1}, self.me, session="s3")
+        self.assertFalse(r["granted"])
+        self.assertIn("ceiling", r["reason"])
+        # an admitted session keeps going
+        self.assertTrue(q.try_acquire("d", {"cpu_heavy": 1}, self.me, session="s1")["granted"])
+
+    def test_gate_blocks_only_when_busy(self):
+        low = metrics.Snapshot(time.time(), 2, 5, 0, 0, 100)  # warn + 5% free
+        self.assertTrue(self.q.try_acquire("a", {"cpu_heavy": 1}, self.me, snap=low)["granted"],
+                        "idle queue must make progress under soft gates")
+        r = self.q.try_acquire("b", {"cpu_heavy": 1}, self.me, snap=low)
+        self.assertFalse(r["granted"])
+        self.assertIn("available memory", r["reason"])
+
+    def test_critical_pressure_blocks_even_idle(self):
+        crit = metrics.Snapshot(time.time(), 4, 5, 0, 0, 100)
+        self.assertFalse(self.q.try_acquire("a", {"cpu_heavy": 1}, self.me, snap=crit)["granted"])
+
+    def test_remote_class_skips_gates(self):
+        crit = metrics.Snapshot(time.time(), 4, 5, 0, 0, 100)
+        self.q.cfg["capacity"]["offload"] = 1
+        self.assertTrue(self.q.try_acquire("r", {"offload": 1}, self.me, snap=crit)["granted"])
+
+    def test_acquire_timeout(self):
+        self.q.try_acquire("a", {"blender": 1}, self.me)
+        t = time.time()
+        self.assertIsNone(self.q.acquire({"blender": 1}, self.me, timeout=0.5, poll=0.1))
+        self.assertLess(time.time() - t, 3)
+        self.assertEqual(self.q.read()["waiters"], {})
+
+    def test_release_session(self):
+        self.q.try_acquire("a", {"blender": 1}, self.me, session="s")
+        self.q.release_session("s")
+        self.assertEqual(self.q.read()["leases"], {})
+
+
+class ClassifyTests(unittest.TestCase):
+    def setUp(self):
+        self.cfg = make_queue().cfg
+
+    def name(self, tool, cmd=""):
+        r = classify(self.cfg, tool, cmd)
+        return r and r["name"]
+
+    def test_rules(self):
+        self.assertEqual(self.name("Bash", "blender -b scene.blend -P gen.py"), "blender-cli")
+        self.assertEqual(self.name("bash", "cd x && /opt/homebrew/bin/blender --background"), "blender-cli")
+        self.assertEqual(self.name("mcp__blender__execute_blender_code"), "blender-mcp")
+        self.assertEqual(self.name("Bash", "python3 tools/procgen_city.py --n 5"), "python-gen")
+        self.assertEqual(self.name("Bash", "cargo build --release"), "build")
+        self.assertIsNone(self.name("Bash", "ls -la; cat blender.md"))
+        self.assertIsNone(self.name("Bash", "grep -r blender_utils src"))
+        self.assertIsNone(self.name("Read", "blender -b"))
+        self.assertIsNone(self.name("Bash", "nightshift run -- blender -b x.blend"))
+
+
+if __name__ == "__main__":
+    unittest.main()

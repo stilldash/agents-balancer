@@ -1,0 +1,143 @@
+"""Configuration: defaults merged with an optional TOML file.
+
+Lookup order for the config file:
+  1. $NIGHTSHIFT_CONFIG
+  2. $NIGHTSHIFT_HOME/config.toml
+  3. ~/.config/nightshift/config.toml
+State lives in $NIGHTSHIFT_HOME (default ~/.local/state/nightshift).
+"""
+from __future__ import annotations
+
+import copy
+import os
+import tomllib
+from pathlib import Path
+
+DEFAULTS: dict = {
+    "general": {
+        # Watchdog does nothing but log unless this is true (or --enforce is passed).
+        "enforce": False,
+        "poll_seconds": 10,
+        # Soft ceiling: at most this many agent sessions may hold heavy work at once.
+        # New sessions wait before their first heavy action. 0 disables the ceiling.
+        "max_active_sessions": 4,
+        # A lease whose owner never reports back is dropped after this long.
+        "lease_max_seconds": 4 * 3600,
+        # A waiting client that stops polling for this long is forgotten.
+        "waiter_stale_seconds": 30,
+        # How long the Claude Code hook waits for a slot before denying the call
+        # (keep below the hook "timeout" in settings.json).
+        "hook_wait_seconds": 3300,
+    },
+    "capacity": {
+        # Resource classes and their capacity. "auto" for mem_gb = 60% of physical RAM.
+        "blender": 1,
+        "mem_gb": "auto",
+        "cpu_heavy": 3,
+    },
+    "gates": {
+        # New heavy work is admitted only while these hold (unless nothing heavy is running,
+        # so the queue always makes progress).
+        "min_free_pct": 20,          # kern.memorystatus_level, % of memory available
+        "max_swap_gb": 12.0,          # macOS keeps swap allocated long after a spike; growth is what matters
+        "min_disk_free_gb": 10.0,
+        "max_thermal_state": 1,      # 0 nominal, 1 fair, 2 serious, 3 critical
+    },
+    "watchdog": {
+        # Pause the youngest heavy process when any trigger fires.
+        "pause_free_pct": 8,
+        "pause_swap_gb": 16.0,
+        "pause_swap_growth_gb_per_min": 1.5,
+        "pause_disk_free_gb": 3.0,
+        "pause_thermal_state": 2,
+        "pause_on_critical_pressure": True,
+        # Resume (one process per tick) after this many calm ticks.
+        "resume_free_pct": 15,
+        "resume_calm_ticks": 2,
+        # Kill a paused process only if a memory/disk trigger is still firing after this long.
+        "kill_after_seconds": 300,
+        # A process counts as heavy if it matches heavy_process or uses this much RSS.
+        "heavy_rss_mb": 1500,
+        # ...but a heavy_process match also needs at least this much RSS (skips small MCP servers).
+        "heavy_min_rss_mb": 200,
+        "heavy_process": [r"(^|/)blender(\.app)?( |$)", r"(^|/)Blender( |$)", r"(?i)(^|/)python[0-9.]*( |$)"],
+        # Agent sessions: their descendants are candidates; they themselves are never touched.
+        "agent_process": [r"(^|/)claude( |$)", r"(^|/)pi( |$)", r"pi-coding-agent", r"(^|/)orca( |$)"],
+        # Never signal anything matching these, even under an agent.
+        "never_touch": [r"strata", r"ollama", r"llama-server", r"Claude\.app/Contents/MacOS/Claude( |$)",
+                        r"Orca\.app/Contents/MacOS/Orca( |$)", r"(^|/)(ssh|git|sshd|launchd|login|zsh|bash|sh)( |$)"],
+    },
+    # Rules map tool calls to resource demands. First match wins.
+    "rules": [
+        {"name": "blender-mcp", "tool": ["mcp__blender__*"], "demand": {"blender": 1, "mem_gb": 2},
+         "process": r"(^|/)[Bb]lender"},
+        {"name": "blender-cli", "tool": ["Bash", "bash"],
+         "command": r"(^|[\s;&|/\"'])blender(\.exe)?(\s|$)", "demand": {"blender": 1, "mem_gb": 6, "cpu_heavy": 1},
+         "process": r"(^|/)[Bb]lender"},
+        {"name": "python-gen", "tool": ["Bash", "bash"],
+         "command": r"python[0-9.]*\s+(-\S+\s+)*\S*(gen|generate|procgen|bake|render|train|simulate)\w*\.py",
+         "demand": {"mem_gb": 3, "cpu_heavy": 1}, "process": r"(^|/)[Pp]ython"},
+        {"name": "build", "tool": ["Bash", "bash"],
+         "command": r"\b(cargo (build|test)|xcodebuild|swift build|cmake --build|ninja|gradle\w* (build|assemble)|npm run build|pnpm (run )?build|make( -j\S*)?( |$))",
+         "demand": {"mem_gb": 2, "cpu_heavy": 1}, "process": ""},
+    ],
+    "offload": {
+        "enabled": False,
+        "host": "",                 # e.g. "user@pc.tailnet" — an ssh destination with key auth
+        "os": "windows",            # windows | posix
+        "blender": r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe",
+        "python": "python",
+        "workdir": "",              # remote scratch dir; default %TEMP%\nightshift or /tmp/nightshift
+        "policy": "auto",           # auto (remote when local would wait) | remote | local
+        "min_free_gb": 16.0,        # remote free RAM needed on top of the job's demand
+        "max_remote_blender": 1,
+        "connect_timeout": 4,
+        "monitor_cmd": "",          # optional remote command that prints a status line (shown in `offload status`)
+    },
+}
+
+
+def home() -> Path:
+    return Path(os.environ.get("NIGHTSHIFT_HOME", Path.home() / ".local" / "state" / "nightshift"))
+
+
+def config_path() -> Path:
+    if os.environ.get("NIGHTSHIFT_CONFIG"):
+        return Path(os.environ["NIGHTSHIFT_CONFIG"])
+    p = home() / "config.toml"
+    if p.exists():
+        return p
+    return Path.home() / ".config" / "nightshift" / "config.toml"
+
+
+def _merge(base: dict, over: dict) -> dict:
+    out = copy.deepcopy(base)
+    for k, v in over.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def physical_ram_gb() -> float:
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
+    except (ValueError, OSError):
+        return 16.0
+
+
+def load(path: Path | None = None) -> dict:
+    path = path or config_path()
+    cfg = copy.deepcopy(DEFAULTS)
+    if path.exists():
+        with open(path, "rb") as f:
+            user = tomllib.load(f)
+        # rules replace (not merge) so users can reorder/remove defaults
+        rules = user.pop("rules", None)
+        cfg = _merge(cfg, user)
+        if rules is not None:
+            cfg["rules"] = rules
+    if cfg["capacity"].get("mem_gb") == "auto":
+        cfg["capacity"]["mem_gb"] = round(physical_ram_gb() * 0.6, 1)
+    return cfg

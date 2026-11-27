@@ -1,0 +1,113 @@
+"""Claude Code hook and pi extension, driven end to end through the CLI."""
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from helpers import ROOT
+
+BIN = str(ROOT / "bin" / "nightshift")
+
+
+class HookTests(unittest.TestCase):
+    def setUp(self):
+        self.env = dict(os.environ, NIGHTSHIFT_HOME=tempfile.mkdtemp(prefix="ns-hook-"))
+
+    def hook(self, agent, payload, timeout=20):
+        r = subprocess.run([BIN, "hook", agent], input=json.dumps(payload), capture_output=True, text=True,
+                           env=self.env, timeout=timeout)
+        return r
+
+    def status(self):
+        return json.loads(subprocess.run([BIN, "status", "--json"], capture_output=True, text=True,
+                                         env=self.env).stdout)
+
+    def test_claude_light_command_passes_silently(self):
+        r = self.hook("claude", {"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": "s",
+                                 "tool_use_id": "toolu_1", "tool_input": {"command": "ls"}})
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        self.assertEqual(self.status()["leases"], {})
+
+    def test_claude_heavy_lease_and_release(self):
+        pre = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": "s", "tool_use_id": "toolu_A",
+               "tool_input": {"command": "blender -b -P gen.py"}}
+        r = self.hook("claude", pre)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(len(self.status()["leases"]), 1)
+        self.hook("claude", {**pre, "hook_event_name": "PostToolUse"})
+        self.assertEqual(self.status()["leases"], {})
+
+    def test_claude_second_blender_waits_then_denies(self):
+        # Hook processes are short-lived; the lease owner is the long-lived agent (here: this test).
+        cfg = Path(self.env["NIGHTSHIFT_HOME"]) / "config.toml"
+        cfg.write_text("[general]\nhook_wait_seconds = 2\n")
+        self.env["NIGHTSHIFT_CONFIG"] = str(cfg)
+        holder = subprocess.Popen([BIN, "acquire", "-d", "blender=1", "--owner-pid", str(os.getpid()), "-q"],
+                                  env=self.env, stdout=subprocess.PIPE, text=True)
+        self.assertTrue(json.loads(holder.communicate(timeout=10)[0])["granted"])
+        t = time.time()
+        r = self.hook("claude", {"hook_event_name": "PreToolUse", "tool_name": "mcp__blender__execute_blender_code",
+                                 "session_id": "s2", "tool_use_id": "toolu_B", "tool_input": {}})
+        self.assertGreaterEqual(time.time() - t, 1.5)
+        out = json.loads(r.stdout)["hookSpecificOutput"]
+        self.assertEqual(out["permissionDecision"], "deny")
+        self.assertIn("blender", out["permissionDecisionReason"])
+
+    def test_pi_protocol(self):
+        r = self.hook("pi", {"event": "tool_call", "tool": "bash", "command": "make -j8", "id": "c1",
+                             "session": "x", "pid": os.getpid()})
+        self.assertEqual(json.loads(r.stdout), {"heavy": True, "granted": True, "reason": None})
+        self.assertEqual(len(self.status()["leases"]), 1)
+        self.hook("pi", {"event": "tool_end", "id": "c1", "session": "x"})
+        self.assertEqual(self.status()["leases"], {})
+        r = self.hook("pi", {"event": "tool_call", "tool": "bash", "command": "echo hi", "id": "c2",
+                             "session": "x", "pid": os.getpid()})
+        self.assertFalse(json.loads(r.stdout)["heavy"])
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class PiExtensionTests(unittest.TestCase):
+    """Loads integrations/pi/nightshift.ts in node (type stripping) with a fake pi API."""
+
+    def test_extension_blocks_and_releases(self):
+        home = tempfile.mkdtemp(prefix="ns-pi-")
+        harness = Path(home) / "harness.mjs"
+        harness.write_text(f"""
+import ext from {json.dumps(str(ROOT / 'integrations' / 'pi' / 'nightshift.ts'))};
+const h = {{}};
+ext({{ on: (n, f) => {{ h[n] = f; }} }});
+const status = [];
+const ctx = {{ ui: {{ setStatus: (k, v) => status.push(v) }} }};
+const light = await h.tool_call({{ toolName: 'bash', toolCallId: 'l1', input: {{ command: 'ls' }} }}, ctx);
+const heavy = await h.tool_call({{ toolName: 'bash', toolCallId: 'h1', input: {{ command: 'blender -b -P x.py' }} }}, ctx);
+const skipped = await h.tool_call({{ toolName: 'read', toolCallId: 'r1', input: {{ path: 'blender' }} }}, ctx);
+const t = Date.now();
+const second = await h.tool_call({{ toolName: 'mcp__blender__look', toolCallId: 'h2', input: {{}} }}, ctx);
+const waited = Date.now() - t;
+await h.tool_execution_end({{ toolCallId: 'h1' }});
+const third = await h.tool_call({{ toolName: 'bash', toolCallId: 'h3', input: {{ command: 'blender -b' }} }}, ctx);
+await h.tool_execution_end({{ toolCallId: 'h3' }});
+console.log(JSON.stringify({{ light, heavy, skipped, second, waited, third, status }}));
+""")
+        Path(home, "config.toml").write_text("[general]\nhook_wait_seconds = 2\n")
+        env = dict(os.environ, NIGHTSHIFT_HOME=home, NIGHTSHIFT_BIN=BIN,
+                   NIGHTSHIFT_CONFIG=str(Path(home, "config.toml")))
+        r = subprocess.run(["node", str(harness)], capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertIsNone(out.get("light"))
+        self.assertIsNone(out.get("heavy"))
+        self.assertIsNone(out.get("skipped"))
+        self.assertTrue(out["second"]["block"])
+        self.assertIn("blender", out["second"]["reason"])
+        self.assertGreaterEqual(out["waited"], 1500)
+        self.assertIsNone(out.get("third"))
+        self.assertTrue(any(s and "waiting" in s for s in out["status"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

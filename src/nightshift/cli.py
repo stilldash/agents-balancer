@@ -1,0 +1,287 @@
+"""nightshift command line."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+from . import config as cfgmod
+from . import metrics
+from .slots import Queue, classify
+from .watchdog import Watchdog
+
+
+def parse_demand(items: list[str]) -> dict:
+    d: dict[str, float] = {}
+    for it in items or []:
+        for part in it.split(","):
+            if not part:
+                continue
+            k, _, v = part.partition("=")
+            d[k.strip()] = float(v) if v else 1.0
+    return d
+
+
+def eprint(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+# ---------------- run: wrap a command in a lease ----------------
+def cmd_run(args, cfg) -> int:
+    cmd = args.command
+    if cmd and cmd[0] == "--":
+        cmd = cmd[1:]
+    if not cmd:
+        eprint("nightshift run: no command")
+        return 2
+    demand = parse_demand(args.demand)
+    if not demand:
+        rule = classify(cfg, "Bash", " ".join(cmd))
+        demand = dict(rule["demand"]) if rule else {"cpu_heavy": 1}
+    q = Queue(cfg)
+    session = args.session or os.environ.get("NIGHTSHIFT_SESSION", "")
+    lid = q.acquire(demand, os.getpid(), label=args.label or " ".join(cmd)[:80], session=session,
+                    timeout=args.timeout, on_wait=(None if args.quiet else
+                                                   lambda r: eprint(f"nightshift: waiting (#{r['position']}): {r['reason']}")))
+    if lid is None:
+        eprint("nightshift: timed out waiting for a slot")
+        return 75
+    child = None
+
+    def fwd(sig, _):
+        if child:
+            child.send_signal(sig)
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, fwd)
+    try:
+        child = subprocess.Popen(cmd)
+        while True:
+            try:
+                return child.wait()
+            except InterruptedError:
+                continue
+    finally:
+        q.release(lid)
+
+
+# ---------------- acquire / release (for integrations) ----------------
+def cmd_acquire(args, cfg) -> int:
+    q = Queue(cfg)
+    demand = parse_demand(args.demand)
+    owner = args.owner_pid or os.getppid()
+    lid = q.acquire(demand, owner, label=args.label or "", session=args.session or "", track=args.track or "",
+                    timeout=args.timeout, lease_id=args.id,
+                    on_wait=None if args.quiet else lambda r: eprint(f"nightshift: waiting: {r['reason']}"))
+    if lid is None:
+        print(json.dumps({"granted": False}))
+        return 75
+    print(json.dumps({"granted": True, "lease": lid}))
+    return 0
+
+
+def cmd_release(args, cfg) -> int:
+    q = Queue(cfg)
+    if args.session:
+        q.release_session(args.session)
+        return 0
+    ok = q.release(args.lease, soft=args.soft)
+    return 0 if ok else 1
+
+
+def cmd_classify(args, cfg) -> int:
+    rule = classify(cfg, args.tool, args.text or "")
+    print(json.dumps(None if rule is None else {"rule": rule["name"], "demand": rule["demand"],
+                                                "track": rule.get("process", "")}))
+    return 0
+
+
+# ---------------- agent hooks ----------------
+def _pre_tool(cfg, q, tool: str, command: str, lid: str, session: str, agent: int, wait: float):
+    """Shared by both agents. Returns (rule, granted)."""
+    rule = classify(cfg, tool, command)
+    if rule is None:
+        return None, True
+    got = q.acquire(dict(rule["demand"]), agent, label=f"{rule['name']}: {command or tool}"[:100],
+                    session=session, track=rule.get("process", ""), timeout=wait, lease_id=lid,
+                    on_wait=lambda r: eprint(f"nightshift: waiting (#{r['position']}): {r['reason']}"))
+    return rule, got is not None
+
+
+def deny_text(rule: dict, wait: float) -> str:
+    return (f"nightshift: no free '{rule['name']}' slot after {int(wait // 60)} min "
+            "(other agents are using the machine). Retry the same command later.")
+
+
+def cmd_hook(args, cfg) -> int:
+    try:
+        ev = json.load(sys.stdin)
+    except json.JSONDecodeError:
+        return 0
+    q = Queue(cfg)
+    wait = float(cfg["general"].get("hook_wait_seconds", 3300))
+    if args.agent == "pi":
+        # {"event": "tool_call"|"tool_end"|"session_end", "tool", "command", "id", "session", "pid"}
+        lid, session = "pi-" + str(ev.get("id", ""))[-24:], "pi:" + str(ev.get("session", ""))
+        e = ev.get("event")
+        if e == "tool_call":
+            rule, ok = _pre_tool(cfg, q, ev.get("tool", ""), ev.get("command", ""), lid, session,
+                                 int(ev.get("pid") or os.getppid()), wait)
+            print(json.dumps({"heavy": rule is not None, "granted": ok,
+                              "reason": None if ok else deny_text(rule, wait)}))
+        elif e == "tool_end":
+            q.release(lid, soft=True)
+        elif e == "session_end":
+            q.release_session(session)
+        return 0
+    name = ev.get("hook_event_name", "")
+    tool_use = ev.get("tool_use_id") or ""
+    session = "cc:" + ev.get("session_id", "")
+    lid = "cc-" + tool_use[-16:]
+    if name == "PreToolUse":
+        tin = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
+        command = tin.get("command", "") if isinstance(tin.get("command", ""), str) else ""
+        agent = metrics.find_agent_ancestor(cfg["watchdog"]["agent_process"])
+        rule, ok = _pre_tool(cfg, q, ev.get("tool_name", ""), command, lid, session, agent, wait)
+        if not ok:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                                     "permissionDecisionReason": deny_text(rule, wait)}}))
+        return 0
+    if name in ("PostToolUse", "PostToolUseFailure"):
+        q.release(lid, soft=True)
+    elif name == "SessionEnd":
+        q.release_session(session)
+    return 0
+
+
+# ---------------- status ----------------
+def cmd_status(args, cfg) -> int:
+    q = Queue(cfg)
+    st = q.read()
+    snap = metrics.snapshot()
+    procs = metrics.process_table()
+    import re
+    rx = [re.compile(p) for p in cfg["watchdog"]["agent_process"]]
+    agents = [p for p in procs.values() if any(r.search(p.command) for r in rx)]
+    # count top-level agent processes only (not an agent's own agent children)
+    ids = {p.pid for p in agents}
+    top = [p for p in agents if not set(metrics.ancestors(procs, p.pid)) & ids]
+    info = {"metrics": snap.as_dict(), "gate": q.gate_reason(snap) or "open", "capacity": q.capacity(),
+            "used": q.usage(st), "leases": st["leases"], "waiters": st["waiters"], "paused": st["paused"],
+            "active_sessions": len(st["sessions"]), "agent_processes": len(top),
+            "max_active_sessions": cfg["general"]["max_active_sessions"]}
+    if args.json:
+        print(json.dumps(info, indent=1))
+        return 0
+    m = info["metrics"]
+    print(f"memory {m['pressure']} ({m['free_pct']}% free)  swap {m['swap_gb']} GB  thermal {m['thermal']}  "
+          f"disk {m['disk_free_gb']} GB free  gate: {info['gate']}")
+    print("capacity: " + "  ".join(f"{k} {info['used'].get(k, 0):g}/{v:g}" for k, v in info["capacity"].items()))
+    print(f"sessions holding work: {info['active_sessions']}/{info['max_active_sessions']}  "
+          f"agent processes: {info['agent_processes']}")
+    now = time.time()
+    for lid, l in st["leases"].items():
+        soft = " (finishing)" if l.get("soft_released") else ""
+        print(f"  RUN  {lid}  {int(now - l['created'])}s  {l['demand']}  {l['label']}{soft}")
+    for wid, w in sorted(st["waiters"].items(), key=lambda kv: kv[1]["enqueued"]):
+        print(f"  WAIT {wid}  {int(now - w['enqueued'])}s  {w['demand']}  {w['label']}")
+    for pid, p in st["paused"].items():
+        tag = " (dry-run)" if p.get("dry_run") else ""
+        print(f"  PAUSED pid {pid}{tag}  {int(now - p['since'])}s  {p['command'][:80]}")
+    return 0
+
+
+def cmd_watchdog(args, cfg) -> int:
+    enforce = True if args.enforce else (False if args.dry_run else None)
+    wd = Watchdog(Queue(cfg), enforce=enforce, only_tree=args.only_tree,
+                  log=lambda s: print(time.strftime("%H:%M:%S ") + s, flush=True))
+    if args.once:
+        print(json.dumps(wd.tick()))
+        return 0
+    wd.run(interval=args.interval, max_ticks=args.ticks)
+    return 0
+
+
+def cmd_offload(args, cfg) -> int:
+    from . import offload
+    return offload.cli(args, cfg)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="nightshift", description="Local resource balancer for AI agent sessions")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    r = sub.add_parser("run", help="run a command once a slot is free")
+    r.add_argument("-d", "--demand", action="append", help="e.g. blender=1,mem_gb=6 (default: from rules)")
+    r.add_argument("--label")
+    r.add_argument("--session")
+    r.add_argument("--timeout", type=float)
+    r.add_argument("-q", "--quiet", action="store_true")
+    r.add_argument("command", nargs=argparse.REMAINDER)
+
+    a = sub.add_parser("acquire", help="wait for a lease and print it as JSON")
+    a.add_argument("-d", "--demand", action="append", required=True)
+    a.add_argument("--owner-pid", type=int)
+    a.add_argument("--id")
+    a.add_argument("--label")
+    a.add_argument("--session")
+    a.add_argument("--track", help="regex: keep lease while a matching process runs under the owner")
+    a.add_argument("--timeout", type=float)
+    a.add_argument("-q", "--quiet", action="store_true")
+
+    rl = sub.add_parser("release")
+    rl.add_argument("lease", nargs="?")
+    rl.add_argument("--soft", action="store_true", help="free once the tracked process exits")
+    rl.add_argument("--session")
+
+    c = sub.add_parser("classify", help="which rule matches a tool call")
+    c.add_argument("tool")
+    c.add_argument("text", nargs="?")
+
+    h = sub.add_parser("hook", help="agent hook entry points")
+    h.add_argument("agent", choices=["claude", "pi"])
+
+    s = sub.add_parser("status")
+    s.add_argument("--json", action="store_true")
+
+    w = sub.add_parser("watchdog")
+    w.add_argument("--enforce", action="store_true")
+    w.add_argument("--dry-run", action="store_true")
+    w.add_argument("--once", action="store_true")
+    w.add_argument("--interval", type=float)
+    w.add_argument("--ticks", type=int)
+    w.add_argument("--only-tree", type=int, help="only consider descendants of this pid (testing/benchmarks)")
+
+    o = sub.add_parser("offload", help="optional: run heavy work on a remote machine")
+    o.add_argument("action", choices=["status", "probe", "run"])
+    o.add_argument("--upload", action="append", default=[], help="local file to copy; use {name} in the command")
+    o.add_argument("--download", action="append", default=[], help="remote output dir/file (relative to workdir)")
+    o.add_argument("--dest", default=".", help="where downloads go")
+    o.add_argument("-d", "--demand", action="append")
+    o.set_defaults(command=[])
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    tail = None
+    if "--" in argv and argv[0] in ("run", "offload"):
+        i = argv.index("--")
+        argv, tail = argv[:i], argv[i + 1:]
+    args = build_parser().parse_args(argv)
+    if tail is not None:
+        args.command = list(getattr(args, "command", None) or []) + tail
+    cfg = cfgmod.load()
+    fn = {"run": cmd_run, "acquire": cmd_acquire, "release": cmd_release, "classify": cmd_classify,
+          "hook": cmd_hook, "status": cmd_status, "watchdog": cmd_watchdog, "offload": cmd_offload}[args.cmd]
+    try:
+        return fn(args, cfg)
+    except BrokenPipeError:
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

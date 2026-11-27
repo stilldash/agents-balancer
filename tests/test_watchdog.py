@@ -1,0 +1,99 @@
+import os
+import subprocess
+import sys
+import time
+import unittest
+
+from helpers import make_queue
+from nightshift import metrics
+from nightshift.watchdog import Watchdog
+
+HOG = "import time; b = bytearray(64 * 2**20); b[::4096] = b'x' * len(b[::4096]); time.sleep(60)"
+
+
+def snap(free=60, pressure=1, swap=0.0, thermal=0):
+    return metrics.Snapshot(time.time(), pressure, free, swap, thermal, 100)
+
+
+def state(pid):
+    return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+
+
+class WatchdogTests(unittest.TestCase):
+    def setUp(self):
+        self.q = make_queue(watchdog={"heavy_min_rss_mb": 20, "kill_after_seconds": 0, "resume_calm_ticks": 2})
+        self.kids = []
+
+    def tearDown(self):
+        for k in self.kids:
+            try:
+                os.kill(k.pid, 18)  # SIGCONT
+                k.kill()
+                k.wait()
+            except ProcessLookupError:
+                pass
+
+    def spawn(self):
+        p = subprocess.Popen([sys.executable, "-c", HOG])
+        self.kids.append(p)
+        time.sleep(0.6)
+        return p
+
+    def test_dry_run_never_signals(self):
+        p = self.spawn()
+        wd = Watchdog(self.q, enforce=False, only_tree=os.getpid(), log=lambda s: None)
+        r = wd.tick(snap(free=3))
+        self.assertEqual(r["action"], ("pause", p.pid))
+        self.assertNotIn("T", state(p.pid))
+
+    def test_pause_resume_kill_ladder(self):
+        old = self.spawn()
+        time.sleep(1.1)
+        young = self.spawn()
+        wd = Watchdog(self.q, enforce=True, only_tree=os.getpid(), log=lambda s: None)
+        # 1. youngest is paused first
+        self.assertEqual(wd.tick(snap(free=3))["action"], ("pause", young.pid))
+        self.assertIn("T", state(young.pid))
+        self.assertNotIn("T", state(old.pid))
+        # 2. calm: resumed after two calm ticks
+        self.assertIsNone(wd.tick(snap(free=40))["action"])
+        self.assertEqual(wd.tick(snap(free=40))["action"], ("resume", young.pid))
+        self.assertNotIn("T", state(young.pid))
+        # 3. sustained pressure: pause both, then kill the youngest paused
+        wd.tick(snap(free=3))
+        wd.tick(snap(free=3))
+        r = wd.tick(snap(free=3))
+        self.assertEqual(r["action"][0], "kill")
+        self.assertEqual(r["action"][1], young.pid)
+        young.wait(timeout=10)
+        self.assertFalse(metrics.pid_alive(young.pid))
+        self.assertTrue(metrics.pid_alive(old.pid))
+        wd.resume_all()
+        self.assertNotIn("T", state(old.pid))
+
+    def test_thermal_pauses_but_never_kills(self):
+        p = self.spawn()
+        wd = Watchdog(self.q, enforce=True, only_tree=os.getpid(), log=lambda s: None)
+        self.assertEqual(wd.tick(snap(thermal=2))["action"], ("pause", p.pid))
+        self.assertIsNone(wd.tick(snap(thermal=2))["action"])
+        self.assertTrue(metrics.pid_alive(p.pid))
+        wd.resume_all()
+
+    def test_agents_and_never_touch_are_protected(self):
+        q = make_queue(watchdog={"heavy_min_rss_mb": 20, "never_touch": ["ns_protect_me"]})
+        p = subprocess.Popen([sys.executable, "-c", HOG, "ns_protect_me"])
+        self.kids.append(p)
+        time.sleep(0.6)
+        wd = Watchdog(q, enforce=True, only_tree=os.getpid(), log=lambda s: None)
+        self.assertIsNone(wd.tick(snap(free=3))["action"])
+
+    def test_swap_growth_trigger(self):
+        wd = Watchdog(self.q, enforce=False, log=lambda s: None)
+        now = time.time()
+        wd.record(metrics.Snapshot(now - 60, 1, 50, 1.0, 0, 100))
+        wd.record(metrics.Snapshot(now, 1, 50, 4.0, 0, 100))
+        self.assertTrue(any("swap +" in t for t in wd.triggers(metrics.Snapshot(now, 1, 50, 4.0, 0, 100))))
+
+
+if __name__ == "__main__":
+    unittest.main()

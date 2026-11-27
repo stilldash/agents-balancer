@@ -1,0 +1,20 @@
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+os.environ["NIGHTSHIFT_FAKE_METRICS"] = "1,60,0,0,100"
+os.environ["NIGHTSHIFT_CONFIG"] = str(ROOT / "tests" / "no-such-config.toml")
+
+from nightshift import config as cfgmod  # noqa: E402
+from nightshift.slots import Queue  # noqa: E402
+
+
+def make_queue(**over):
+    cfg = cfgmod.load()
+    for section, vals in over.items():
+        cfg[section].update(vals)
+    home = Path(tempfile.mkdtemp(prefix="ns-test-"))
+    return Queue(cfg, home=home)
