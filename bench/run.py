@@ -52,12 +52,15 @@ def workload(agents: int, tasks: int, hog_gb: float, seed: int) -> list[list[dic
 
 
 def bench_config(path: Path, start: metrics.Snapshot, avail_gb: float, offload_host: str | None) -> None:
+    # The product defaults (gate 20% available, pause at 10%), tightened only when the machine starts
+    # already loaded by other work, so the bench never pushes it below where it started minus ~12 points.
+    gate_free = max(10, min(20, start.free_pct - 12))
     lines = [
         "[general]", "max_active_sessions = 4", "poll_seconds = 2",
         "[capacity]", "blender = 1", f"mem_gb = {round(avail_gb * 0.5, 1)}", "cpu_heavy = 3",
-        "[gates]", f"min_free_pct = {max(10, start.free_pct - 12)}", f"max_swap_gb = {round(start.swap_gb + 2.5, 1)}",
+        "[gates]", f"min_free_pct = {gate_free}", f"max_swap_gb = {round(start.swap_gb + 2.5, 1)}",
         "min_disk_free_gb = 5", "max_thermal_state = 1",
-        "[watchdog]", f"pause_free_pct = {max(6, start.free_pct - 18)}", f"resume_free_pct = {max(10, start.free_pct - 12)}",
+        "[watchdog]", f"pause_free_pct = {max(6, min(10, start.free_pct - 18))}", f"resume_free_pct = {gate_free}",
         f"pause_swap_gb = {round(start.swap_gb + 3.5, 1)}", "pause_swap_growth_gb_per_min = 1.5",
         "kill_after_seconds = 45", "heavy_min_rss_mb = 300", "resume_calm_ticks = 2",
     ]

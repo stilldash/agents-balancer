@@ -142,7 +142,38 @@ python3 bench/run.py --table
 
 ### Results
 
-<!-- RESULTS -->
+Final series on a 16 GB / 10-core MacBook (macOS 27), 6 fake agents × 3 heavy tasks each
+(one real Blender procedural generation + two 1.5 GB incompressible memory hogs), ~70% memory
+available at start, other apps (browser, Claude, Orca, a 5 GB TTS job) running as usual.
+Raw data: [bench/results/](bench/results/).
+
+| run | mode | load | makespan, s | heavy ok | killed | swap growth, GB | min free | warn / critical, s | max thermal | watchdog pause/resume/kill | remote | safety stop |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-27 16:06 | baseline | 6x3 (1.5 GB) | 13 | 5/18 | 13 | +4.0 | 28% | 9 / 1 | nominal | 0/0/0 | 0 | swap grew 4.0 GB |
+| 2026-11-27 16:08 | nightshift | 6x3 (1.5 GB) | 56 | 18/18 | 0 | -0.0 | 69% | 0 / 0 | nominal | 0/0/0 | 0 |  |
+| 2026-11-27 16:09 | offload | 6x3 (1.5 GB) | 58 | 18/18 | 0 | +0.0 | 71% | 0 / 0 | nominal | 0/0/0 | 5 |  |
+| 2026-11-27 16:10 | baseline | 6x3 (1.5 GB) | 34 | 18/18 | 0 | +3.4 | 26% | 16 / 0 | nominal | 0/0/0 | 0 |  |
+| 2026-11-27 16:11 | nightshift | 6x3 (1.5 GB) | 53 | 18/18 | 0 | +0.0 | 71% | 0 / 0 | nominal | 0/0/0 | 0 |  |
+| 2026-11-27 16:12 | offload | 6x3 (1.5 GB) | 58 | 18/18 | 0 | +0.0 | 75% | 0 / 0 | nominal | 0/0/0 | 5 |  |
+
+What it shows:
+- **baseline** (everyone starts work immediately): in one run swap grew 4 GB within 13 s and the
+  safety monitor had to kill the run (5/18 tasks done); in the other all 18 finished in 34 s but
+  available memory dropped from 72% to 26% and swap grew by 3.4 GB, which on this machine is the
+  start of the "fans + freezes" regime.
+- **nightshift**: 18/18 both times, no swap growth, memory never below 69% available, no watchdog
+  action needed. It is ~20 s slower than a lucky baseline run (53–56 s vs 34 s): that is the price of
+  not swapping.
+- **offload** (`policy = "spill"`: local first, remote when local is full): 18/18, 5 of 18 heavy tasks
+  ran on the remote PC; makespan about the same as nightshift here, because with 70% free the local
+  queue was rarely full and each remote job pays ~3–5 s of ssh/scp.
+
+Earlier series on a heavily loaded machine (20–30% available, other agents' 5 GB jobs running) are
+kept in `bench/results/archive-v*`. There, baseline was stopped by the safety monitor in all runs
+(0–1/18 tasks), nightshift finished 16/18 and 10/18 in its better runs, and offload 17/18 with 9
+tasks remote; on that machine the results were dominated by other processes, so they are noisy.
+`archive-v2` is the same calm-machine series with a bench gate set too tight (one hog at a time,
+~147 s makespan), fixed in v3.
 
 ## Tests
 

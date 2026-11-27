@@ -1,0 +1,219 @@
+{
+ "mode": "baseline",
+ "when": "2026-11-27 15:55",
+ "agents": 6,
+ "tasks": 3,
+ "seed": 7,
+ "hog_gb": 1.5,
+ "start_free_pct": 51,
+ "start_swap_gb": 1.78,
+ "makespan_s": 7.2,
+ "aborted": "swap grew 4.1 GB",
+ "heavy_ok": 2,
+ "heavy_total": 18,
+ "killed": 16,
+ "peak_swap_growth_gb": 4.08,
+ "min_free_pct": 18,
+ "warn_s": 2.1,
+ "critical_s": 3.1,
+ "max_thermal": "nominal",
+ "remote_tasks": 0,
+ "watchdog": {
+  "pause": 0,
+  "resume": 0,
+  "kill": 0
+ },
+ "mean_queue_wait_s": 0.0,
+ "samples": [
+  {
+   "t": 1795791327.24,
+   "pressure": "normal",
+   "free_pct": 51,
+   "swap_gb": 1.78,
+   "thermal": "nominal",
+   "disk_free_gb": 103.4,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791328.26,
+   "pressure": "normal",
+   "free_pct": 49,
+   "swap_gb": 1.78,
+   "thermal": "nominal",
+   "disk_free_gb": 103.4,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791329.27,
+   "pressure": "critical",
+   "free_pct": 26,
+   "swap_gb": 2.35,
+   "thermal": "nominal",
+   "disk_free_gb": 103.4,
+   "pressure_level": 4,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791330.31,
+   "pressure": "critical",
+   "free_pct": 18,
+   "swap_gb": 3.37,
+   "thermal": "nominal",
+   "disk_free_gb": 102.4,
+   "pressure_level": 4,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791331.32,
+   "pressure": "critical",
+   "free_pct": 29,
+   "swap_gb": 4.86,
+   "thermal": "nominal",
+   "disk_free_gb": 101.4,
+   "pressure_level": 4,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791332.33,
+   "pressure": "warn",
+   "free_pct": 33,
+   "swap_gb": 5.11,
+   "thermal": "nominal",
+   "disk_free_gb": 100.4,
+   "pressure_level": 2,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791333.36,
+   "pressure": "warn",
+   "free_pct": 34,
+   "swap_gb": 5.06,
+   "thermal": "nominal",
+   "disk_free_gb": 100.4,
+   "pressure_level": 2,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791334.38,
+   "pressure": "critical",
+   "free_pct": 26,
+   "swap_gb": 5.86,
+   "thermal": "nominal",
+   "disk_free_gb": 99.7,
+   "pressure_level": 4,
+   "thermal_level": 0
+  }
+ ],
+ "tasks_detail": [
+  {
+   "agent": "agent2",
+   "i": 0,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791327.269547,
+   "end": 1795791328.1923819,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent0",
+   "i": 0,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791327.26146,
+   "end": 1795791328.290699,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent3",
+   "i": 0,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791327.272128,
+   "end": 1795791328.394698,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent4",
+   "i": 0,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791327.2725,
+   "end": 1795791328.702367,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent5",
+   "i": 0,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791327.277398,
+   "end": 1795791328.899322,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent1",
+   "i": 0,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791327.266479,
+   "end": 1795791328.993341,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent4",
+   "i": 1,
+   "kind": "blender",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791328.702605,
+   "end": 1795791332.3367722,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent4",
+   "i": 2,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791332.337554,
+   "end": 1795791333.5689988,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent5",
+   "i": 1,
+   "kind": "blender",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791328.8997262,
+   "end": 1795791334.351445,
+   "lock_wait": 3.44
+  }
+ ]
+}

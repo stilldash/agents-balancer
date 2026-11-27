@@ -89,3 +89,9 @@ the first pilot used zero pages and the memory compressor absorbed it, which mea
 A safety monitor stops a run on <5% available, >25 s critical pressure, >4 GB swap growth or a time
 limit. Real Blender runs are serialized by a bench-wide file lock in every mode, including baseline,
 so the "one real Blender at a time" rule never depends on the code under test.
+
+## 14. Benchmark gates follow the product defaults
+The first calm-machine series used a bench gate of "available at start − 12 points" (61% on a calm
+machine), which with headroom projection let only one 1.5 GB hog run at a time and made nightshift
+look 4× slower than baseline. The bench now uses the real defaults (gate 20%, pause 10%) and only
+tightens them when the machine starts already loaded. That series is kept in `bench/results/archive-v2`.
