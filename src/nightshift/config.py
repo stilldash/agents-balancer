@@ -64,7 +64,7 @@ DEFAULTS: dict = {
         # Agent sessions: their descendants are candidates; they themselves are never touched.
         "agent_process": [r"(^|/)claude( |$)", r"(^|/)pi( |$)", r"pi-coding-agent", r"(^|/)orca( |$)"],
         # Never signal anything matching these, even under an agent.
-        "never_touch": [r"strata", r"ollama", r"llama-server", r"Claude\.app/Contents/MacOS/Claude( |$)",
+        "never_touch": [r"ollama", r"llama-server", r"llama\.cpp", r"(?i)lm ?studio", r"mlx_lm", r"vllm", r"Claude\.app/Contents/MacOS/Claude( |$)",
                         r"Orca\.app/Contents/MacOS/Orca( |$)", r"(^|/)(ssh|git|sshd|launchd|login|zsh|bash|sh)( |$)"],
     },
     # Rules map tool calls to resource demands. First match wins.
@@ -91,6 +91,7 @@ DEFAULTS: dict = {
         "policy": "auto",           # auto (remote when local would wait) | remote | local
         "min_free_gb": 16.0,        # remote free RAM needed on top of the job's demand
         "max_remote_blender": 1,
+        "max_remote_jobs": 2,       # offloaded jobs in flight from this machine
         "connect_timeout": 4,
         "monitor_cmd": "",          # optional remote command that prints a status line (shown in `offload status`)
     },

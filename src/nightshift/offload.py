@@ -32,8 +32,15 @@ def eprint(*a):
 
 
 # ---------------- transport ----------------
+def _mux() -> list[str]:
+    """Reuse one ssh connection for a few minutes: a fresh handshake over a VPN costs seconds."""
+    # unix socket paths are limited to ~104 bytes, so keep it short and per-user
+    return ["-o", "ControlMaster=auto", "-o", f"ControlPath=/tmp/nightshift-{os.getuid()}-%C",
+            "-o", "ControlPersist=300"]
+
+
 def _ssh_base(o: dict) -> list[str]:
-    return ["ssh", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={int(o['connect_timeout'])}", o["host"]]
+    return ["ssh", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={int(o['connect_timeout'])}", *_mux(), o["host"]]
 
 
 def _ps(script: str) -> str:
@@ -50,7 +57,7 @@ def remote(o: dict, script: str, timeout: float | None = 60, capture=True) -> su
 
 
 def _scp(o: dict, src: str, dst: str, recursive=False, timeout=600) -> int:
-    cmd = ["scp", "-q", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={int(o['connect_timeout'])}"]
+    cmd = ["scp", "-q", "-o", "BatchMode=yes", "-o", f"ConnectTimeout={int(o['connect_timeout'])}", *_mux()]
     if recursive:
         cmd.append("-r")
     return subprocess.run(cmd + [src, dst], timeout=timeout).returncode
@@ -163,10 +170,15 @@ def run_remote(cfg: dict, cmd: list[str], uploads: list[str], downloads: list[st
     wd = (base.rstrip("\\/") + ("\\" if o["os"] == "windows" else "/") + job)
     sep = "\\" if o["os"] == "windows" else "/"
     if o["os"] == "windows":
-        mk = f"New-Item -ItemType Directory -Force -Path '{wd}' | Out-Null; " + "; ".join(
+        # also sweep job dirs left behind by interrupted runs (older than a day)
+        mk = (f"Get-ChildItem -LiteralPath '{base}' -Directory -ErrorAction SilentlyContinue | "
+              "Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-1) } | "
+              "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; "
+              f"New-Item -ItemType Directory -Force -Path '{wd}' | Out-Null; ") + "; ".join(
             f"New-Item -ItemType Directory -Force -Path '{wd}{sep}{d}' | Out-Null" for d in downloads)
     else:
-        mk = "mkdir -p " + " ".join(shlex.quote(wd + "/" + d) for d in [""] + downloads)
+        mk = (f"find {shlex.quote(base)} -mindepth 1 -maxdepth 1 -type d -mtime +1 -exec rm -rf {{}} + 2>/dev/null; "
+              "mkdir -p " + " ".join(shlex.quote(wd + "/" + d) for d in [""] + downloads))
     if remote(o, mk, timeout=60).returncode != 0:
         eprint("nightshift offload: cannot create remote workdir")
         return 70
@@ -180,7 +192,7 @@ def run_remote(cfg: dict, cmd: list[str], uploads: list[str], downloads: list[st
     for d in downloads:
         mapping[d] = wd + sep + d
     argv = substitute(cmd, mapping)
-    eprint(f"nightshift offload: running on {o['host'].split('@')[-1]} in {wd}")
+    eprint(f"nightshift offload: running remotely in {wd}")
     if o["os"] == "windows":
         quoted = " ".join("'" + a.replace("'", "''") + "'" for a in argv[1:])
         script = (f"Set-Location -LiteralPath '{wd}'\n"
@@ -231,8 +243,8 @@ def offload_run(cfg: dict, cmd: list[str], uploads: list[str], downloads: list[s
     if where == "remote":
         # One offloaded job per remote slot from this machine, tracked in the local queue.
         q = Queue(cfg)
-        slots = {"offload": demand.get("blender", 0) or 1}
-        q.cfg["capacity"].setdefault("offload", cfg["offload"]["max_remote_blender"])
+        slots = {"offload": 1}
+        q.cfg["capacity"].setdefault("offload", cfg["offload"].get("max_remote_jobs", 2))
         lid = q.acquire(slots, os.getpid(), label="offload: " + " ".join(cmd)[:70], timeout=0)
         if lid is not None:
             try:

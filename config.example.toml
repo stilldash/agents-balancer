@@ -1,0 +1,46 @@
+# nightshift config — copy to ~/.config/nightshift/config.toml and edit.
+# Every key is optional; defaults are in src/nightshift/config.py.
+
+[general]
+enforce = false              # watchdog only logs until you set this (or install with --enforce)
+poll_seconds = 10
+max_active_sessions = 4      # soft ceiling: more sessions than this wait before their first heavy action
+hook_wait_seconds = 3300     # Claude Code hook gives up (and denies the call) after this; hook timeout is 3600
+
+[capacity]
+blender = 1                  # one Blender at a time
+mem_gb = "auto"              # 60% of physical RAM
+cpu_heavy = 3
+
+[gates]                      # admit new heavy work only while these hold
+min_free_pct = 20
+max_swap_gb = 12.0
+min_disk_free_gb = 10.0
+max_thermal_state = 1        # 0 nominal, 1 fair, 2 serious, 3 critical
+
+[watchdog]
+pause_free_pct = 8
+pause_swap_gb = 16.0
+pause_swap_growth_gb_per_min = 1.5
+pause_thermal_state = 2
+kill_after_seconds = 300     # only memory/disk triggers ever kill; thermal only pauses
+heavy_rss_mb = 1500
+
+# Rules replace the defaults entirely when present. First match wins.
+# [[rules]]
+# name = "blender-cli"
+# tool = ["Bash", "bash"]
+# command = '(^|[\s;&|/"])blender(\.exe)?(\s|$)'
+# demand = { blender = 1, mem_gb = 6, cpu_heavy = 1 }
+# process = '(^|/)[Bb]lender'     # keep the slot while this runs under the agent (background jobs)
+
+[offload]                    # optional; see README "Offload"
+enabled = false
+host = "user@your-pc"        # ssh destination with key auth (e.g. a Tailscale name)
+os = "windows"               # windows | posix
+blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
+python = "python"
+policy = "auto"              # auto | spill | remote | local
+min_free_gb = 16.0           # remote RAM to keep free on top of the job
+max_remote_jobs = 2
+# monitor_cmd = 'powershell -File C:\path\to\monitor.ps1 -once'

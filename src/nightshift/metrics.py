@@ -152,6 +152,26 @@ def process_table() -> dict[int, Proc]:
     return procs
 
 
+_libproc = None
+
+
+def footprint_mb(pid: int) -> float | None:
+    """Physical footprint (what Activity Monitor calls Memory), including compressed pages.
+    `ps` RSS misses memory that was compressed or swapped, which is exactly the memory that hurts."""
+    global _libproc
+    if sys.platform != "darwin":
+        return None
+    try:
+        if _libproc is None:
+            _libproc = ctypes.CDLL("/usr/lib/libproc.dylib")
+        buf = ctypes.create_string_buffer(512)
+        if _libproc.proc_pid_rusage(ctypes.c_int(pid), ctypes.c_int(2), buf) != 0:  # RUSAGE_INFO_V2
+            return None
+        return int.from_bytes(buf.raw[72:80], "little") / 2**20  # ri_phys_footprint
+    except Exception:
+        return None
+
+
 def descendants(procs: dict[int, Proc], root: int) -> list[int]:
     out, stack = [], list(procs[root].children) if root in procs else []
     while stack:

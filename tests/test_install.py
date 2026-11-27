@@ -1,0 +1,38 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from helpers import ROOT
+
+MERGE = str(ROOT / "integrations" / "claude" / "settings_merge.py")
+
+
+class SettingsMergeTests(unittest.TestCase):
+    def test_roundtrip_keeps_everything_else(self):
+        d = Path(tempfile.mkdtemp())
+        p = d / "settings.json"
+        original = {"permissions": {"allow": ["Bash(ls)"], "defaultMode": "auto"},
+                    "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "mine"}]}],
+                              "SessionStart": [{"hooks": [{"type": "command", "command": "other"}]}]}}
+        p.write_text(json.dumps(original))
+        for _ in range(2):  # idempotent
+            subprocess.run([sys.executable, MERGE, "install", str(p), "/x/nightshift hook claude"], check=True,
+                           capture_output=True)
+        s = json.loads(p.read_text())
+        self.assertEqual(s["permissions"], original["permissions"])
+        self.assertEqual(len(s["hooks"]["PreToolUse"]), 2)
+        ours = s["hooks"]["PreToolUse"][1]
+        self.assertEqual(ours["matcher"], "Bash|mcp__blender__.*")
+        self.assertEqual(ours["hooks"][0]["timeout"], 3600)
+        for ev in ("PostToolUse", "PostToolUseFailure", "SessionEnd"):
+            self.assertIn(ev, s["hooks"])
+        self.assertTrue((d / "settings.json.bak-nightshift").exists())
+        subprocess.run([sys.executable, MERGE, "uninstall", str(p)], check=True, capture_output=True)
+        self.assertEqual(json.loads(p.read_text()), original)
+
+
+if __name__ == "__main__":
+    unittest.main()

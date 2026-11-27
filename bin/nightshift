@@ -1,6 +1,11 @@
 #!/bin/sh
-# Thin launcher: works from a checkout without installing anything.
-HERE="$(cd "$(dirname "$0")/.." && pwd -P)"
+# Thin launcher: works from a checkout (or a symlink to it) without installing anything.
+P="$0"
+while [ -L "$P" ]; do
+  L="$(readlink "$P")"
+  case "$L" in /*) P="$L" ;; *) P="$(dirname "$P")/$L" ;; esac
+done
+HERE="$(cd "$(dirname "$P")/.." && pwd -P)"
 for py in "${NIGHTSHIFT_PYTHON:-}" python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do
   [ -n "$py" ] && command -v "$py" >/dev/null 2>&1 && PYTHONPATH="$HERE/src${PYTHONPATH:+:$PYTHONPATH}" exec "$py" -m nightshift "$@"
 done

@@ -94,6 +94,9 @@ class Watchdog:
             p = procs.get(pid)
             if not p or self._match("never_touch", p.command) or self._match("agent_process", p.command):
                 continue
+            fp = metrics.footprint_mb(pid)
+            if fp is not None:
+                p.rss_mb = max(p.rss_mb, fp)
             heavy = p.rss_mb >= self.w["heavy_rss_mb"] or (
                 self._match("heavy_process", p.command) and p.rss_mb >= self.w["heavy_min_rss_mb"])
             if heavy:

@@ -1,0 +1,168 @@
+# nightshift
+
+A local resource balancer for AI coding agents. Open as many Claude Code, pi or Orca sessions as you
+like before going to bed: before a heavy action (a Blender run, a procedural-generation script, a
+build) each session waits for a slot, and a watchdog keeps the machine out of swap death, thermal
+throttling and full disks. There is no central task list: sessions queue themselves.
+
+Built for a 16 GB MacBook that used to swap, spin its fans at full speed and freeze when a few agents
+started Blender at the same time.
+
+```
+$ nightshift status
+memory normal (41% free)  swap 2.1 GB  thermal nominal  disk 98.0 GB free  gate: open
+capacity: blender 1/1  mem_gb 9/9.6  cpu_heavy 2/3
+sessions holding work: 2/4  agent processes: 7
+  RUN  cc-01Mxgv7Hb46ib8  52s  {'blender': 1, 'mem_gb': 6, 'cpu_heavy': 1}  blender-cli: blender -b -P gen_city.py
+  RUN  pi-call_8f2a       11s  {'mem_gb': 3, 'cpu_heavy': 1}  python-gen: python3 tools/procgen_props.py
+  WAIT cc-01Q7sd2Lk0aa3b  40s  {'blender': 1, 'mem_gb': 2}  blender-mcp: mcp__blender__execute_blender_code
+```
+
+## How it works
+
+```
+ Claude Code ──PreToolUse hook──┐
+ pi / Orca ────tool_call ext────┼──> slot queue (state.json + flock) <──── watchdog (launchd, every 10 s)
+ any script ───nightshift run───┘     blender=1, mem_gb, cpu_heavy,         memory, swap, disk, thermal
+                                      gates, session ceiling                pause → resume → kill
+```
+
+1. **Slots.** Rules in the config map tool calls to demands, e.g. `blender -b …` →
+   `{blender: 1, mem_gb: 6, cpu_heavy: 1}`, any `mcp__blender__*` tool → `{blender: 1, mem_gb: 2}`.
+   A call waits until its demand fits the capacity *and* the machine is healthy (available memory,
+   swap, disk, thermal state). Queueing is FIFO with backfill: a build may pass a waiting Blender job
+   but never takes the Blender slot from it.
+2. **Leases always come back.** Released when the tool call ends; if the heavy process keeps running
+   in the background (`blender … &`, Claude's background shells) the lease lasts until it exits; if
+   the agent dies, the slot is freed; a 4 h TTL catches the rest.
+3. **Soft ceiling.** At most `max_active_sessions` sessions do heavy work at once; the others wait
+   before their first heavy action. Light work (reading, editing, tests) is never blocked.
+4. **Watchdog.** If memory runs out anyway (work started outside nightshift, a job bigger than
+   declared), it pauses (`SIGSTOP`) the youngest heavy process running under an agent, resumes it
+   when things calm down, and kills only if pausing did not help and memory/disk is still critical.
+   It never touches the agent processes themselves, local LLM servers or anything outside agent
+   process trees. **It is dry-run by default.**
+
+Metrics come without sudo: `kern.memorystatus_level` (available %), `kern.memorystatus_vm_pressure_level`,
+`vm.swapusage`, `NSProcessInfo.thermalState`, per-process physical footprint via `proc_pid_rusage`.
+Fan RPM is not available without root and is not used. Design notes: [docs/decisions.md](docs/decisions.md).
+
+## Install
+
+Requirements: macOS, Python 3.11+ (no packages), `node` only for running the pi-extension test.
+
+```bash
+git clone <this repo> ~/nightshift && cd ~/nightshift
+./install.sh            # CLI + Claude Code hooks + pi extension + watchdog in dry-run
+```
+
+What it changes (all reversible with `./uninstall.sh`, which moves removed files to the Trash):
+
+| piece | where |
+|---|---|
+| CLI | symlink `~/.local/bin/nightshift` |
+| config | `~/.config/nightshift/config.toml` (copied from `config.example.toml` if absent) |
+| Claude Code | adds 4 hook entries to `~/.claude/settings.json` (backup `settings.json.bak-nightshift`); nothing else in the file is touched |
+| pi / Orca | symlink `~/.pi/agent/extensions/nightshift.ts` |
+| watchdog | launchd agent `dev.nightshift.watchdog`, log in `~/.local/state/nightshift/watchdog.log` |
+
+Options: `--only claude,pi,watchdog`, `--enforce` (watchdog really signals), `--print` (show, change nothing).
+Watch `nightshift status` and the watchdog log for a night or two in dry-run, then
+`./install.sh --enforce` (or `enforce = true` in the config).
+
+### Claude Code by hand
+
+Use [integrations/claude/settings.example.json](integrations/claude/settings.example.json) in
+`~/.claude/settings.json` or a project's `.claude/settings.json`. The PreToolUse hook needs a large
+`timeout` (3600) because it *is* the wait; after `hook_wait_seconds` (3300) it denies the call with
+"retry later". Verified on Claude Code 2.1: the hook blocks the tool call for as long as it runs.
+
+### pi and Orca
+
+Copy or symlink [integrations/pi/nightshift.ts](integrations/pi/nightshift.ts) into
+`~/.pi/agent/extensions/` (or a project's `.pi/extensions/`) and `/reload`. Orca runs pi with the
+same agent directory, so it is covered. Waiting calls show `⏳ waiting …` in pi's footer; Esc cancels.
+
+### Anything else
+
+```bash
+nightshift run -- blender -b -P gen.py           # demand from the rules
+nightshift run -d mem_gb=4,cpu_heavy=1 -- ./bake.sh
+nightshift acquire -d blender=1 --owner-pid $$   # → {"granted": true, "lease": "…"}; then
+nightshift release <lease>
+```
+
+## Config
+
+`~/.config/nightshift/config.toml`; see [config.example.toml](config.example.toml). Main knobs:
+`capacity` (blender, mem_gb, cpu_heavy), `gates`, `watchdog` thresholds, `max_active_sessions`, and
+`[[rules]]` (tool glob + command regex → demand, plus a process regex that keeps the lease alive while
+a background process runs).
+
+## Offload (optional)
+
+`nightshift offload` runs a heavy job on another machine over ssh (Windows with PowerShell or POSIX)
+and falls back to the local queue when that machine is unreachable, short on memory, lacks Blender
+or already runs one. The core never loads this module.
+
+```toml
+[offload]
+enabled = true
+host = "user@my-pc"          # key-based ssh, e.g. a Tailscale name
+os = "windows"
+blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
+policy = "auto"              # auto: remote first · spill: local first · remote · local
+```
+
+```bash
+nightshift offload probe
+nightshift offload run --upload gen.py --download out -- {blender} -b -P {gen.py} -- {out}
+```
+
+Files given with `--upload` are copied to a scratch dir on the remote (`%TEMP%\nightshift\<job>`),
+`--download` paths are copied back into `--dest` (default `.`), and the scratch dir is removed.
+Placeholders: `{blender}`, `{python}`, upload basenames, download names. ssh connections are reused
+for 5 minutes (a fresh VPN handshake costs seconds).
+
+## Benchmark
+
+`bench/run.py` starts N fake agent sessions; each runs one real headless Blender procedural
+generation (terrain + scattered rocks → `.glb`) and several memory/CPU hogs (incompressible data),
+with short "thinking" pauses in between, like an agent calling tools. Sizing adapts to the memory
+available at start: together the agents ask for ~1.2× of it. Safety: a monitor kills all bench
+processes if available memory drops below 5%, pressure stays critical for 25 s or swap grows by 4 GB;
+at most one real Blender runs at a time in every mode (file lock, independent of nightshift).
+
+```bash
+python3 bench/run.py --mode baseline
+python3 bench/run.py --mode nightshift
+NIGHTSHIFT_OFFLOAD_HOST=user@my-pc python3 bench/run.py --mode offload
+python3 bench/run.py --table
+```
+
+### Results
+
+<!-- RESULTS -->
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Covers the queue (exclusivity, budgets, FIFO/backfill, dead owners, background-process tracking,
+ceiling, gates), the watchdog ladder on real child processes (pause/resume/kill, dry-run, protection
+lists, thermal never kills), the Claude Code hook and pi protocol end to end through the CLI, the pi
+extension loaded in node with a fake pi API, settings merge/unmerge, and offload policy.
+
+## Limitations
+
+- macOS only for the watchdog metrics (the queue itself is portable).
+- Rules are regexes over the command text: `bash run_everything.sh` that starts Blender inside is not
+  recognised unless a rule matches it. The watchdog still sees the Blender process.
+- Pausing a process does not free its memory; only the kill step does.
+- Offload needs jobs that declare their inputs and outputs; it does not move arbitrary shell commands.
+
+## License
+
+MIT

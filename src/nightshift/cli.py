@@ -61,7 +61,8 @@ def cmd_run(args, cfg) -> int:
         child = subprocess.Popen(cmd)
         while True:
             try:
-                return child.wait()
+                rc = child.wait()
+                return 128 - rc if rc < 0 else rc  # killed by a signal: report it like a shell
             except InterruptedError:
                 continue
     finally:
@@ -173,6 +174,9 @@ def cmd_status(args, cfg) -> int:
             "used": q.usage(st), "leases": st["leases"], "waiters": st["waiters"], "paused": st["paused"],
             "active_sessions": len(st["sessions"]), "agent_processes": len(top),
             "max_active_sessions": cfg["general"]["max_active_sessions"]}
+    heavy = Watchdog(q, enforce=False, log=lambda s: None).candidates(procs)
+    info["heavy_under_agents"] = [{"pid": p.pid, "mem_mb": round(p.rss_mb), "age_s": p.age_s,
+                                   "command": p.command[:160]} for p in heavy]
     if args.json:
         print(json.dumps(info, indent=1))
         return 0
@@ -188,6 +192,8 @@ def cmd_status(args, cfg) -> int:
         print(f"  RUN  {lid}  {int(now - l['created'])}s  {l['demand']}  {l['label']}{soft}")
     for wid, w in sorted(st["waiters"].items(), key=lambda kv: kv[1]["enqueued"]):
         print(f"  WAIT {wid}  {int(now - w['enqueued'])}s  {w['demand']}  {w['label']}")
+    for h in info["heavy_under_agents"]:
+        print(f"  HEAVY pid {h['pid']}  {h['mem_mb']} MB  {h['age_s']}s  {h['command'][:90]}")
     for pid, p in st["paused"].items():
         tag = " (dry-run)" if p.get("dry_run") else ""
         print(f"  PAUSED pid {pid}{tag}  {int(now - p['since'])}s  {p['command'][:80]}")
