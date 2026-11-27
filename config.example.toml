@@ -9,7 +9,7 @@ hook_wait_seconds = 3300     # Claude Code hook gives up (and denies the call) a
 
 [capacity]
 blender = 1                  # one Blender at a time
-mem_gb = "auto"              # 60% of physical RAM
+mem_gb = "auto"              # 50% of physical RAM
 cpu_heavy = 3
 
 [gates]                      # admit new heavy work only while these hold

@@ -77,6 +77,17 @@ class SlotTests(unittest.TestCase):
         self.assertFalse(r["granted"])
         self.assertIn("available memory", r["reason"])
 
+    def test_headroom_counts_fresh_grants(self):
+        q = make_queue(capacity={"mem_gb": 100}, gates={"min_free_pct": 10})
+        ok = metrics.Snapshot(time.time(), 1, 40, 0, 0, 100)  # 40% of RAM available
+        ram = __import__("nightshift.config", fromlist=["x"]).physical_ram_gb()
+        gb = round(ram * 0.12, 2)  # each job takes 12% of RAM
+        got = [q.try_acquire(f"j{i}", {"mem_gb": gb}, self.me, snap=ok)["granted"] for i in range(4)]
+        # 40% -> 28% -> 16% -> 4% would cross the 10% floor: the third and fourth must wait
+        self.assertEqual(got, [True, True, False, False])
+        r = q.try_acquire("j2", {"mem_gb": gb}, self.me, snap=ok)
+        self.assertIn("headroom", r["reason"])
+
     def test_critical_pressure_blocks_even_idle(self):
         crit = metrics.Snapshot(time.time(), 4, 5, 0, 0, 100)
         self.assertFalse(self.q.try_acquire("a", {"cpu_heavy": 1}, self.me, snap=crit)["granted"])

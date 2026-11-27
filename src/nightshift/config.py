@@ -28,9 +28,12 @@ DEFAULTS: dict = {
         # How long the Claude Code hook waits for a slot before denying the call
         # (keep below the hook "timeout" in settings.json).
         "hook_wait_seconds": 3300,
+        # Memory of leases younger than this is counted as not yet allocated when admitting more work.
+        "ramp_seconds": 30,
     },
     "capacity": {
-        # Resource classes and their capacity. "auto" for mem_gb = 60% of physical RAM.
+        # Resource classes and their capacity. "auto" for mem_gb = 50% of physical RAM
+        # (the OS, the agents themselves, browsers etc. need the rest).
         "blender": 1,
         "mem_gb": "auto",
         "cpu_heavy": 3,
@@ -140,5 +143,5 @@ def load(path: Path | None = None) -> dict:
         if rules is not None:
             cfg["rules"] = rules
     if cfg["capacity"].get("mem_gb") == "auto":
-        cfg["capacity"]["mem_gb"] = round(physical_ram_gb() * 0.6, 1)
+        cfg["capacity"]["mem_gb"] = round(physical_ram_gb() * 0.5, 1)
     return cfg

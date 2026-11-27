@@ -157,6 +157,12 @@ class Queue:
         gate = self.gate_reason(snap)
         if not st["leases"] and gate and not (gate.startswith("memory pressure") or gate.startswith("disk")):
             gate = None  # nothing of ours is running: soft gates must not stall the queue forever
+        # Leases granted moments ago have not allocated their memory yet; count it as already gone.
+        ram = cfgmod.physical_ram_gb()
+        ramp = self.cfg["general"].get("ramp_seconds", 30)
+        now = time.time()
+        pending_gb = sum(l["demand"].get("mem_gb", 0) for l in st["leases"].values() if now - l["created"] < ramp)
+        min_free = self.cfg["gates"]["min_free_pct"]
         maxs = self.cfg["general"]["max_active_sessions"]
         admitted = {k for k in st["sessions"]}
         for oid, w in sorted(st["waiters"].items(), key=lambda kv: kv[1]["enqueued"]):
@@ -172,6 +178,9 @@ class Queue:
                 pass
             elif gate:
                 reason = gate
+            elif st["leases"] and (snap.free_pct - 100 * (pending_gb + w["demand"].get("mem_gb", 0)) / ram) < min_free:
+                reason = (f"not enough headroom: {snap.free_pct}% available, {pending_gb:g} GB just granted, "
+                          f"{w['demand'].get('mem_gb', 0):g} GB requested")
             elif maxs and w.get("session") and w["session"] not in admitted and len(admitted) >= maxs:
                 reason = f"session ceiling ({len(admitted)}/{maxs} sessions active)"
             if oid == wid:
@@ -182,6 +191,7 @@ class Queue:
                 # an earlier waiter would be granted first; account for it
                 for k, v in w["demand"].items():
                     used[k] = used.get(k, 0) + v
+                pending_gb += w["demand"].get("mem_gb", 0)
                 if w.get("session"):
                     admitted.add(w["session"])
         return (False, "not queued")
