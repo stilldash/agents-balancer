@@ -5,8 +5,8 @@ import time
 import unittest
 
 from helpers import make_queue
-from nightshift import metrics
-from nightshift.slots import classify
+from agents_balancer import metrics
+from agents_balancer.slots import classify
 
 
 class SlotTests(unittest.TestCase):
@@ -80,7 +80,7 @@ class SlotTests(unittest.TestCase):
     def test_headroom_counts_fresh_grants(self):
         q = make_queue(capacity={"mem_gb": 100}, gates={"min_free_pct": 10})
         ok = metrics.Snapshot(time.time(), 1, 40, 0, 0, 100)  # 40% of RAM available
-        ram = __import__("nightshift.config", fromlist=["x"]).physical_ram_gb()
+        ram = __import__("agents_balancer.config", fromlist=["x"]).physical_ram_gb()
         gb = round(ram * 0.12, 2)  # each job takes 12% of RAM
         got = [q.try_acquire(f"j{i}", {"mem_gb": gb}, self.me, snap=ok)["granted"] for i in range(4)]
         # 40% -> 28% -> 16% -> 4% would cross the 10% floor: the third and fourth must wait
@@ -127,7 +127,7 @@ class ClassifyTests(unittest.TestCase):
         self.assertIsNone(self.name("Bash", "ls -la; cat blender.md"))
         self.assertIsNone(self.name("Bash", "grep -r blender_utils src"))
         self.assertIsNone(self.name("Read", "blender -b"))
-        self.assertIsNone(self.name("Bash", "nightshift run -- blender -b x.blend"))
+        self.assertIsNone(self.name("Bash", "agents-balancer run -- blender -b x.blend"))
 
 
 if __name__ == "__main__":

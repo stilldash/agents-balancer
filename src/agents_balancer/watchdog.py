@@ -6,7 +6,7 @@ Every tick:
   paused > K s and a memory/disk trigger still firing -> SIGTERM (then SIGKILL) the youngest paused
 
 Candidates are heavy processes that run *under* an agent session (claude / pi / orca) or under a
-`nightshift run` wrapper. Agent processes themselves, their ancestors and `never_touch` matches
+`agents-balancer run` wrapper. Agent processes themselves, their ancestors and `never_touch` matches
 are never signalled. Without enforce the watchdog only logs what it would do.
 """
 from __future__ import annotations
@@ -189,7 +189,7 @@ class Watchdog:
             stop["flag"] = True
         signal.signal(signal.SIGTERM, _stop)
         signal.signal(signal.SIGINT, _stop)
-        self.out(f"nightshift watchdog: {'ENFORCE' if self.enforce else 'dry-run'}, every {interval}s")
+        self.out(f"agents-balancer watchdog: {'ENFORCE' if self.enforce else 'dry-run'}, every {interval}s")
         try:
             while not stop["flag"] and (max_ticks is None or n < max_ticks):
                 r = self.tick()

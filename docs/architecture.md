@@ -1,0 +1,92 @@
+# Architecture
+
+agents-balancer is one Python package (`src/agents_balancer`, Python 3.11+, runtime dependency
+`psutil`; optional extras `tray` = pystray + Pillow, `app` = pywebview). Everything runs locally;
+there is no server process except the optional dashboard/tray and the watchdog service.
+
+```
+ hooks / plugins ──> slots.Queue (state.json + file lock) <── watchdog (service, every 10 s)
+   Claude Code            priorities, night window,            metrics (mac/linux/windows),
+   pi / Orca              gates, session ceiling               procctl pause/resume/kill
+   MCP clients
+   any CLI (run)
+                     harnesses/  — finds agent tools installed on this machine, their sessions on
+                                   disk, live agent processes and their load, usage and limits
+                     api.py      — one read model for UI, MCP and CLI (`snapshot()`)
+                     ui/         — dashboard (local HTTP, 127.0.0.1) + tray/menu-bar icon + app window
+                     report.py   — morning report from events.log
+```
+
+## Module ownership and contracts
+
+### Platform layer
+- `metrics.py`: `snapshot() -> Snapshot` with `pressure` (0 unknown, 1 normal, 2 warn, 4 critical),
+  `free_pct` (available memory %), `swap_gb`, `thermal` (0 nominal … 3 critical, -1 unknown),
+  `disk_free_gb`; `process_table() -> dict[int, Proc]` (`pid, ppid, rss_mb, age_s, command`);
+  `footprint_mb(pid)`, `descendants`, `ancestors`, `pid_alive`, `find_agent_ancestor`.
+  Implemented for macOS (sysctl, libproc, NSProcessInfo), Linux (`/proc`, PSI, `/sys/class/thermal`)
+  and Windows (psutil, `GlobalMemoryStatusEx`).
+- `locking.py`: `locked(path)` context manager — `fcntl.flock` on POSIX, `msvcrt.locking` on Windows.
+- `procctl.py`: `suspend(pids)`, `resume(pids)`, `terminate(pids, grace)`, `set_priority(pid, level)`
+  where level is `"high" | "normal" | "low" | "background"` (nice / Windows priority classes).
+- `service.py`: `agents-balancer service install|uninstall|status [--enforce] [--tray]` — launchd
+  (macOS), systemd --user (Linux), Task Scheduler (Windows); registers `install`/`uninstall`
+  commands that wire hooks (Claude Code settings, pi extension) cross-platform.
+
+### Harnesses (`harnesses/`)
+A harness is an agent tool (Claude Code, Codex CLI, pi, Orca, OpenCode, Gemini CLI, Cursor agent,
+Aider…). `harnesses/base.py`:
+
+```python
+@dataclass
+class SessionInfo:
+    harness: str            # "claude-code", "codex", "pi", ...
+    id: str
+    cwd: str | None
+    project: str | None     # basename of cwd or repo
+    title: str | None
+    started: float | None   # epoch seconds
+    last_active: float | None
+    model: str | None
+    tokens_in: int = 0
+    tokens_out: int = 0
+    tokens_cache: int = 0
+    live: bool = False      # a running process belongs to it
+    pids: list[int] = []
+    cpu_pct: float = 0.0    # of the session's live process tree
+    mem_mb: float = 0.0
+    heavy: list[str] = []   # commands of heavy child processes
+    path: str | None = None # session log file
+
+@dataclass
+class LimitInfo:
+    harness: str            # "codex", "claude-code", ...
+    name: str               # "5h", "weekly", "spend"
+    used_pct: float | None
+    resets_at: float | None
+    window_minutes: int | None
+    plan: str | None
+    source: str             # "codex-log", "claude-statusline", "estimate"
+    observed_at: float
+```
+
+`harnesses.detect() -> list[dict]` (name, installed, data_dirs, sessions_count),
+`harnesses.sessions(cfg, since_s=7*86400, live_only=False) -> list[SessionInfo]`,
+`harnesses.limits(cfg) -> list[LimitInfo]`, `harnesses.usage(cfg, since_s) -> dict` (tokens per
+harness/model/day). CLI: `agents-balancer sessions`, `usage`, `harnesses`, `statusline`.
+
+### Priorities (`priorities.py`)
+Levels `high > normal > low > night`. Rules in config map harness/project/session/command to a
+level; manual overrides in `state/priorities.json`. The queue orders waiters by level, then FIFO;
+`night` work only starts inside `[night] window` (default 23:00–08:00) or when the machine is idle.
+The watchdog renices live agent trees to their level and pauses lower levels first.
+
+### Read model (`api.py`)
+`snapshot(cfg) -> dict` with keys `machine`, `queue`, `sessions`, `limits`, `priorities`, `night`,
+`report`, `version`. All values are JSON-serialisable. UI, MCP and `status --json` use it.
+
+### UI (`ui/`)
+`agents-balancer app` opens the dashboard window (pywebview if installed, otherwise the browser),
+`agents-balancer tray` runs only the menu-bar/tray icon (pystray), `agents-balancer dashboard`
+serves the dashboard on 127.0.0.1 (random port by default; never 8765). Actions go through
+POST endpoints that call the same functions as the CLI.

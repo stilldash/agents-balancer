@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agents-balancer"
+version = "0.2.0"
+description = "Local resource balancer for AI coding agents: queues heavy tool calls, watches memory/swap/thermal, tracks sessions and subscription usage across harnesses."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = ["psutil>=5.9"]
+keywords = ["claude-code", "codex", "pi", "agents", "scheduler", "resource-management", "menu-bar"]
+classifiers = [
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3",
+]
+
+[project.optional-dependencies]
+tray = ["pystray>=0.19", "Pillow>=10"]
+app = ["pywebview>=5"]
+all = ["pystray>=0.19", "Pillow>=10", "pywebview>=5"]
+
+[project.scripts]
+agents-balancer = "agents_balancer.cli:main"
+agb = "agents_balancer.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+agents_balancer = ["ui/static/*", "assets/*"]

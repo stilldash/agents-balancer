@@ -1,16 +1,16 @@
-"""Add or remove nightshift hooks in a Claude Code settings.json without touching anything else.
+"""Add or remove agents-balancer hooks in a Claude Code settings.json without touching anything else.
 
     python3 settings_merge.py install|uninstall SETTINGS_JSON "COMMAND"
 
-Our entries are recognised by the substring "nightshift hook claude". A backup is written
-next to the file before the first change (SETTINGS_JSON.bak-nightshift).
+Our entries are recognised by the substring "agents-balancer hook claude". A backup is written
+next to the file before the first change (SETTINGS_JSON.bak-agents-balancer).
 """
 import json
 import shutil
 import sys
 from pathlib import Path
 
-MARK = "nightshift hook claude"
+MARK = "agents-balancer hook claude"
 MATCH = "Bash|mcp__blender__.*"
 EVENTS = {"PreToolUse": (MATCH, 3600), "PostToolUse": (MATCH, 30), "PostToolUseFailure": (MATCH, 30),
           "SessionEnd": (None, 30)}
@@ -49,9 +49,9 @@ def main() -> int:
         print(f"  claude: {path} already up to date")
         return 0
     path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists() and not path.with_name(path.name + ".bak-nightshift").exists():
-        shutil.copy2(path, path.with_name(path.name + ".bak-nightshift"))
-    tmp = path.with_name(path.name + ".tmp-nightshift")
+    if path.exists() and not path.with_name(path.name + ".bak-agents-balancer").exists():
+        shutil.copy2(path, path.with_name(path.name + ".bak-agents-balancer"))
+    tmp = path.with_name(path.name + ".tmp-agents-balancer")
     tmp.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
     tmp.replace(path)
     print(f"  claude: {'added hooks to' if action == 'install' else 'removed hooks from'} {path}")

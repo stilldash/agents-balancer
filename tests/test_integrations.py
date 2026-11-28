@@ -10,12 +10,12 @@ from pathlib import Path
 
 from helpers import ROOT
 
-BIN = str(ROOT / "bin" / "nightshift")
+BIN = str(ROOT / "bin" / "agents-balancer")
 
 
 class HookTests(unittest.TestCase):
     def setUp(self):
-        self.env = dict(os.environ, NIGHTSHIFT_HOME=tempfile.mkdtemp(prefix="ns-hook-"))
+        self.env = dict(os.environ, AGENTS_BALANCER_HOME=tempfile.mkdtemp(prefix="ns-hook-"))
 
     def hook(self, agent, payload, timeout=20):
         r = subprocess.run([BIN, "hook", agent], input=json.dumps(payload), capture_output=True, text=True,
@@ -43,9 +43,9 @@ class HookTests(unittest.TestCase):
 
     def test_claude_second_blender_waits_then_denies(self):
         # Hook processes are short-lived; the lease owner is the long-lived agent (here: this test).
-        cfg = Path(self.env["NIGHTSHIFT_HOME"]) / "config.toml"
+        cfg = Path(self.env["AGENTS_BALANCER_HOME"]) / "config.toml"
         cfg.write_text("[general]\nhook_wait_seconds = 2\n")
-        self.env["NIGHTSHIFT_CONFIG"] = str(cfg)
+        self.env["AGENTS_BALANCER_CONFIG"] = str(cfg)
         holder = subprocess.Popen([BIN, "acquire", "-d", "blender=1", "--owner-pid", str(os.getpid()), "-q"],
                                   env=self.env, stdout=subprocess.PIPE, text=True)
         self.assertTrue(json.loads(holder.communicate(timeout=10)[0])["granted"])
@@ -71,13 +71,13 @@ class HookTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class PiExtensionTests(unittest.TestCase):
-    """Loads integrations/pi/nightshift.ts in node (type stripping) with a fake pi API."""
+    """Loads integrations/pi/agents-balancer.ts in node (type stripping) with a fake pi API."""
 
     def test_extension_blocks_and_releases(self):
         home = tempfile.mkdtemp(prefix="ns-pi-")
         harness = Path(home) / "harness.mjs"
         harness.write_text(f"""
-import ext from {json.dumps(str(ROOT / 'integrations' / 'pi' / 'nightshift.ts'))};
+import ext from {json.dumps(str(ROOT / 'integrations' / 'pi' / 'agents-balancer.ts'))};
 const h = {{}};
 ext({{ on: (n, f) => {{ h[n] = f; }} }});
 const status = [];
@@ -94,8 +94,8 @@ await h.tool_execution_end({{ toolCallId: 'h3' }});
 console.log(JSON.stringify({{ light, heavy, skipped, second, waited, third, status }}));
 """)
         Path(home, "config.toml").write_text("[general]\nhook_wait_seconds = 2\n")
-        env = dict(os.environ, NIGHTSHIFT_HOME=home, NIGHTSHIFT_BIN=BIN,
-                   NIGHTSHIFT_CONFIG=str(Path(home, "config.toml")))
+        env = dict(os.environ, AGENTS_BALANCER_HOME=home, AGENTS_BALANCER_BIN=BIN,
+                   AGENTS_BALANCER_CONFIG=str(Path(home, "config.toml")))
         r = subprocess.run(["node", str(harness)], capture_output=True, text=True, env=env, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         out = json.loads(r.stdout.strip().splitlines()[-1])

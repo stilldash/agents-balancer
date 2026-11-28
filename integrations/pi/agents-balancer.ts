@@ -1,18 +1,18 @@
-// nightshift for pi (and Orca, which runs pi with the same ~/.pi/agent directory).
-// Before a heavy tool call (blender, procedural python, builds — see the rules in the nightshift
+// agents-balancer for pi (and Orca, which runs pi with the same ~/.pi/agent directory).
+// Before a heavy tool call (blender, procedural python, builds — see the rules in the agents-balancer
 // config) the call waits for a slot; the footer shows why. The slot is released when the tool
 // finishes, or later if the heavy process keeps running in the background.
-// Light calls cost one short `nightshift hook pi` round trip. If nightshift is missing or fails,
+// Light calls cost one short `agents-balancer hook pi` round trip. If agents-balancer is missing or fails,
 // the call goes through unchanged.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const BIN = process.env.NIGHTSHIFT_BIN
-  ?? [join(homedir(), ".local", "bin", "nightshift"), "/opt/homebrew/bin/nightshift", "/usr/local/bin/nightshift"]
+const BIN = process.env.AGENTS_BALANCER_BIN
+  ?? [join(homedir(), ".local", "bin", "agents-balancer"), "/opt/homebrew/bin/agents-balancer", "/usr/local/bin/agents-balancer"]
     .find((p) => existsSync(p))
-  ?? "nightshift";
+  ?? "agents-balancer";
 
 // Tools whose calls are worth classifying. Everything else is skipped without spawning anything.
 const WATCHED = /^(bash|mcp__blender__.*|blender.*)$/i;
@@ -54,11 +54,11 @@ export default function (pi: any) {
     const r = await call(
       { event: "tool_call", tool: event.toolName, command, id: event.toolCallId, session, pid: process.pid },
       ctx?.signal,
-      (line) => ctx?.ui?.setStatus?.("nightshift", line.replace(/^nightshift: /, "⏳ ")),
+      (line) => ctx?.ui?.setStatus?.("agents-balancer", line.replace(/^agents-balancer: /, "⏳ ")),
     );
-    ctx?.ui?.setStatus?.("nightshift", undefined);
-    if (!r) return; // nightshift unavailable: never block work because of it
-    if (r.cancelled) return { block: true, reason: "nightshift: cancelled while waiting for a slot" };
+    ctx?.ui?.setStatus?.("agents-balancer", undefined);
+    if (!r) return; // agents-balancer unavailable: never block work because of it
+    if (r.cancelled) return { block: true, reason: "agents-balancer: cancelled while waiting for a slot" };
     if (r.heavy) held.add(event.toolCallId);
     if (r.heavy && !r.granted) return { block: true, reason: r.reason };
   });

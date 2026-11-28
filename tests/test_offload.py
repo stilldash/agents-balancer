@@ -1,7 +1,7 @@
 import unittest
 
 from helpers import make_queue
-from nightshift import offload
+from agents_balancer import offload
 
 
 class OffloadTests(unittest.TestCase):

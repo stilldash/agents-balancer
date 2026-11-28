@@ -1,4 +1,4 @@
-"""nightshift command line."""
+"""agents-balancer command line."""
 from __future__ import annotations
 
 import argparse
@@ -36,19 +36,19 @@ def cmd_run(args, cfg) -> int:
     if cmd and cmd[0] == "--":
         cmd = cmd[1:]
     if not cmd:
-        eprint("nightshift run: no command")
+        eprint("agents-balancer run: no command")
         return 2
     demand = parse_demand(args.demand)
     if not demand:
         rule = classify(cfg, "Bash", " ".join(cmd))
         demand = dict(rule["demand"]) if rule else {"cpu_heavy": 1}
     q = Queue(cfg)
-    session = args.session or os.environ.get("NIGHTSHIFT_SESSION", "")
+    session = args.session or os.environ.get("AGENTS_BALANCER_SESSION", "")
     lid = q.acquire(demand, os.getpid(), label=args.label or " ".join(cmd)[:80], session=session,
                     timeout=args.timeout, on_wait=(None if args.quiet else
-                                                   lambda r: eprint(f"nightshift: waiting (#{r['position']}): {r['reason']}")))
+                                                   lambda r: eprint(f"agents-balancer: waiting (#{r['position']}): {r['reason']}")))
     if lid is None:
-        eprint("nightshift: timed out waiting for a slot")
+        eprint("agents-balancer: timed out waiting for a slot")
         return 75
     child = None
 
@@ -76,7 +76,7 @@ def cmd_acquire(args, cfg) -> int:
     owner = args.owner_pid or os.getppid()
     lid = q.acquire(demand, owner, label=args.label or "", session=args.session or "", track=args.track or "",
                     timeout=args.timeout, lease_id=args.id,
-                    on_wait=None if args.quiet else lambda r: eprint(f"nightshift: waiting: {r['reason']}"))
+                    on_wait=None if args.quiet else lambda r: eprint(f"agents-balancer: waiting: {r['reason']}"))
     if lid is None:
         print(json.dumps({"granted": False}))
         return 75
@@ -108,12 +108,12 @@ def _pre_tool(cfg, q, tool: str, command: str, lid: str, session: str, agent: in
         return None, True
     got = q.acquire(dict(rule["demand"]), agent, label=f"{rule['name']}: {command or tool}"[:100],
                     session=session, track=rule.get("process", ""), timeout=wait, lease_id=lid,
-                    on_wait=lambda r: eprint(f"nightshift: waiting (#{r['position']}): {r['reason']}"))
+                    on_wait=lambda r: eprint(f"agents-balancer: waiting (#{r['position']}): {r['reason']}"))
     return rule, got is not None
 
 
 def deny_text(rule: dict, wait: float) -> str:
-    return (f"nightshift: no free '{rule['name']}' slot after {int(wait // 60)} min "
+    return (f"agents-balancer: no free '{rule['name']}' slot after {int(wait // 60)} min "
             "(other agents are using the machine). Retry the same command later.")
 
 
@@ -217,7 +217,7 @@ def cmd_offload(args, cfg) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="nightshift", description="Local resource balancer for AI agent sessions")
+    ap = argparse.ArgumentParser(prog="agents-balancer", description="Local resource balancer for AI agent sessions")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("run", help="run a command once a slot is free")
@@ -268,7 +268,20 @@ def build_parser() -> argparse.ArgumentParser:
     o.add_argument("--dest", default=".", help="where downloads go")
     o.add_argument("-d", "--demand", action="append")
     o.set_defaults(command=[])
+
+    # Feature modules register their own subcommands: register(sub) adds parsers and sets
+    # `func=(args, cfg) -> int` via set_defaults. Missing optional modules are skipped.
+    import importlib
+    for name in EXTENSIONS:
+        try:
+            mod = importlib.import_module(f"agents_balancer.{name}")
+        except ImportError:
+            continue
+        mod.register(sub)
     return ap
+
+
+EXTENSIONS = ["service", "harnesses.cli", "ui.cli", "priorities", "report", "mcp_server"]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -281,6 +294,11 @@ def main(argv: list[str] | None = None) -> int:
     if tail is not None:
         args.command = list(getattr(args, "command", None) or []) + tail
     cfg = cfgmod.load()
+    if getattr(args, "func", None):
+        try:
+            return args.func(args, cfg)
+        except BrokenPipeError:
+            return 0
     fn = {"run": cmd_run, "acquire": cmd_acquire, "release": cmd_release, "classify": cmd_classify,
           "hook": cmd_hook, "status": cmd_status, "watchdog": cmd_watchdog, "offload": cmd_offload}[args.cmd]
     try:

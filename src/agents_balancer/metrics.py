@@ -99,9 +99,9 @@ class Snapshot:
 
 
 def snapshot() -> Snapshot:
-    if os.environ.get("NIGHTSHIFT_FAKE_METRICS"):
+    if os.environ.get("AGENTS_BALANCER_FAKE_METRICS"):
         # "pressure,free_pct,swap_gb,thermal,disk_free_gb" — used by tests
-        p, fp, sw, th, dk = os.environ["NIGHTSHIFT_FAKE_METRICS"].split(",")
+        p, fp, sw, th, dk = os.environ["AGENTS_BALANCER_FAKE_METRICS"].split(",")
         return Snapshot(time.time(), int(p), int(fp), float(sw), int(th), float(dk))
     return Snapshot(time.time(), pressure_level(), free_pct(), swap_used_gb(), thermal_state(), disk_free_gb())
 

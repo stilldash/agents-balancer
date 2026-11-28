@@ -19,7 +19,7 @@ class SettingsMergeTests(unittest.TestCase):
                               "SessionStart": [{"hooks": [{"type": "command", "command": "other"}]}]}}
         p.write_text(json.dumps(original))
         for _ in range(2):  # idempotent
-            subprocess.run([sys.executable, MERGE, "install", str(p), "/x/nightshift hook claude"], check=True,
+            subprocess.run([sys.executable, MERGE, "install", str(p), "/x/agents-balancer hook claude"], check=True,
                            capture_output=True)
         s = json.loads(p.read_text())
         self.assertEqual(s["permissions"], original["permissions"])
@@ -29,7 +29,7 @@ class SettingsMergeTests(unittest.TestCase):
         self.assertEqual(ours["hooks"][0]["timeout"], 3600)
         for ev in ("PostToolUse", "PostToolUseFailure", "SessionEnd"):
             self.assertIn(ev, s["hooks"])
-        self.assertTrue((d / "settings.json.bak-nightshift").exists())
+        self.assertTrue((d / "settings.json.bak-agents-balancer").exists())
         subprocess.run([sys.executable, MERGE, "uninstall", str(p)], check=True, capture_output=True)
         self.assertEqual(json.loads(p.read_text()), original)
 

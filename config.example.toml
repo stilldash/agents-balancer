@@ -1,5 +1,5 @@
-# nightshift config — copy to ~/.config/nightshift/config.toml and edit.
-# Every key is optional; defaults are in src/nightshift/config.py.
+# agents-balancer config — copy to ~/.config/agents-balancer/config.toml and edit.
+# Every key is optional; defaults are in src/agents_balancer/config.py.
 
 [general]
 enforce = false              # watchdog only logs until you set this (or install with --enforce)

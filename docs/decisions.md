@@ -1,6 +1,6 @@
 # Design decisions
 
-Short records of the judgment calls made while building nightshift. Newest last.
+Short records of the judgment calls made while building agents-balancer. Newest last.
 
 ## 1. Deterministic daemon, no LLM in the loop
 Resource control has to react in seconds and must be predictable at 3 a.m. A rules + thresholds
@@ -8,7 +8,7 @@ loop does this; an LLM scheduler would add latency, cost and its own memory use.
 
 ## 2. Python 3.11+ stdlib only, one JSON state file under `flock`
 No server process to keep alive, no port (8765 stays free), nothing to `pip install`. Every client
-(hook, pi extension, `nightshift run`, watchdog) takes the lock, cleans up dead entries, decides,
+(hook, pi extension, `agents-balancer run`, watchdog) takes the lock, cleans up dead entries, decides,
 writes. Operations are tiny, so contention is irrelevant at agent scale (dozens of calls/minute).
 `tomllib` for config is why 3.11 is the floor.
 
@@ -33,8 +33,8 @@ prompts) and the wait would count against the Bash tool's own timeout.
 pi's `tool_call` handlers are awaited and may return `{block, reason}`; `tool_execution_end` fires for
 every finalized call. Orca starts pi with `PI_CODING_AGENT_DIR=~/.pi/agent` (checked on a running
 Orca session), so the global extension covers Orca too. The extension shells out to
-`nightshift hook pi` (one ~60 ms Python start per bash/blender call) so all policy lives in one place.
-If nightshift is missing or errors, the extension lets the call through.
+`agents-balancer hook pi` (one ~60 ms Python start per bash/blender call) so all policy lives in one place.
+If agents-balancer is missing or errors, the extension lets the call through.
 
 ## 6. FIFO with backfill
 Strict FIFO starves small jobs behind a Blender run; free-for-all starves Blender. A later request may
@@ -74,7 +74,7 @@ lives. At most `max_active_sessions` admitted sessions; light work is never bloc
 open agent windows would penalise idle sessions that never do heavy work.
 
 ## 12. Offload is explicit and separate
-`offload.py` is imported only by `nightshift offload`. Transparent offload of arbitrary Bash commands
+`offload.py` is imported only by `agents-balancer offload`. Transparent offload of arbitrary Bash commands
 is unsafe (unknown inputs/outputs, different OS), so jobs declare uploads/downloads and use
 placeholders (`{blender}`, `{gen.py}`, `{out}`). Remote commands go through PowerShell
 `-EncodedCommand` (no quoting bugs) and reuse one ssh connection (ControlMaster; the VPN handshake
@@ -92,6 +92,6 @@ so the "one real Blender at a time" rule never depends on the code under test.
 
 ## 14. Benchmark gates follow the product defaults
 The first calm-machine series used a bench gate of "available at start − 12 points" (61% on a calm
-machine), which with headroom projection let only one 1.5 GB hog run at a time and made nightshift
+machine), which with headroom projection let only one 1.5 GB hog run at a time and made agents-balancer
 look 4× slower than baseline. The bench now uses the real defaults (gate 20%, pause 10%) and only
 tightens them when the machine starts already loaded. That series is kept in `bench/results/archive-v2`.

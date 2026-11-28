@@ -1,6 +1,6 @@
 """Slot queue: leases on resource classes, stored in one JSON file under an flock.
 
-Every client (Claude Code hook, pi extension, `nightshift run`) goes through `Queue`.
+Every client (Claude Code hook, pi extension, `agents-balancer run`) goes through `Queue`.
 There is no server process to keep alive: whoever touches the state cleans it up.
 
 A lease is freed when
@@ -288,7 +288,7 @@ class Queue:
 def classify(cfg: dict, tool: str, command: str = "") -> dict | None:
     """Return the first rule matching this tool call, or None for light work."""
     import fnmatch
-    if "nightshift" in command and re.search(r"\bnightshift\s+(run|offload)\b", command):
+    if "agents-balancer" in command and re.search(r"\bagents-balancer\s+(run|offload)\b", command):
         return None  # already wrapped; the wrapper holds its own lease
     for rule in cfg["rules"]:
         tools = rule.get("tool", [])

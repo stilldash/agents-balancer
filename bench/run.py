@@ -1,8 +1,8 @@
-"""Reproducible "night" workload: N fake agents with synthetic heavy tasks, with and without nightshift.
+"""Reproducible "night" workload: N fake agents with synthetic heavy tasks, with and without agents-balancer.
 
     python3 bench/run.py --mode baseline
-    python3 bench/run.py --mode nightshift
-    python3 bench/run.py --mode offload      # needs NIGHTSHIFT_OFFLOAD_HOST=user@host (ssh key auth)
+    python3 bench/run.py --mode agents-balancer
+    python3 bench/run.py --mode offload      # needs AGENTS_BALANCER_OFFLOAD_HOST=user@host (ssh key auth)
     python3 bench/run.py --table             # print the markdown table of saved runs
 
 Sizing adapts to the memory that is free when the run starts, so the same command is safe on a
@@ -29,7 +29,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "src"))
-from nightshift import metrics  # noqa: E402
+from agents_balancer import metrics  # noqa: E402
 
 RESULTS = HERE / "results"
 RAM_GB = metrics.os.sysconf("SC_PAGE_SIZE") * metrics.os.sysconf("SC_PHYS_PAGES") / 2**30
@@ -81,13 +81,13 @@ def run(args) -> dict:
     avail_gb = RAM_GB * start.free_pct / 100
     hog_gb = args.hog_gb or round(min(1.5, max(0.4, avail_gb * 1.2 / args.agents)), 2)
     plan = workload(args.agents, args.tasks, hog_gb, args.seed)
-    work = Path(tempfile.mkdtemp(prefix="nightshift-bench-"))
-    env = dict(os.environ, NIGHTSHIFT_HOME=str(work / "home"), BENCH_BLENDER_LOCK=str(work / "blender.lock"),
-               BENCH_OUT=str(work / "out"), NIGHTSHIFT_CONFIG=str(work / "config.toml"))
-    env.pop("NIGHTSHIFT_FAKE_METRICS", None)
-    host = os.environ.get("NIGHTSHIFT_OFFLOAD_HOST") if args.mode == "offload" else None
+    work = Path(tempfile.mkdtemp(prefix="agents-balancer-bench-"))
+    env = dict(os.environ, AGENTS_BALANCER_HOME=str(work / "home"), BENCH_BLENDER_LOCK=str(work / "blender.lock"),
+               BENCH_OUT=str(work / "out"), AGENTS_BALANCER_CONFIG=str(work / "config.toml"))
+    env.pop("AGENTS_BALANCER_FAKE_METRICS", None)
+    host = os.environ.get("AGENTS_BALANCER_OFFLOAD_HOST") if args.mode == "offload" else None
     if args.mode == "offload" and not host:
-        sys.exit("offload mode needs NIGHTSHIFT_OFFLOAD_HOST")
+        sys.exit("offload mode needs AGENTS_BALANCER_OFFLOAD_HOST")
     bench_config(work / "config.toml", start, avail_gb, host)
     results = work / "tasks.jsonl"
     print(f"[{args.mode}] {args.agents} agents x {args.tasks} heavy tasks, hog ~{hog_gb} GB, "
@@ -95,7 +95,7 @@ def run(args) -> dict:
 
     watchdog = None
     if args.mode != "baseline":
-        watchdog = subprocess.Popen([str(ROOT / "bin" / "nightshift"), "watchdog", "--enforce", "--interval", "2",
+        watchdog = subprocess.Popen([str(ROOT / "bin" / "agents-balancer"), "watchdog", "--enforce", "--interval", "2",
                                      "--only-tree", str(os.getpid())], env=env,
                                     stdout=open(work / "watchdog.log", "w"), stderr=subprocess.STDOUT)
     t0 = time.time()
@@ -187,7 +187,7 @@ def table() -> str:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["baseline", "nightshift", "offload"])
+    ap.add_argument("--mode", choices=["baseline", "agents-balancer", "offload"])
     ap.add_argument("--agents", type=int, default=6)
     ap.add_argument("--tasks", type=int, default=3, help="heavy tasks per agent (one of them is a Blender run)")
     ap.add_argument("--hog-gb", type=float)

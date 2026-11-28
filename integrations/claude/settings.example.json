@@ -2,18 +2,18 @@
   "hooks": {
     "PreToolUse": [
       { "matcher": "Bash|mcp__blender__.*",
-        "hooks": [{ "type": "command", "command": "nightshift hook claude", "timeout": 3600 }] }
+        "hooks": [{ "type": "command", "command": "agents-balancer hook claude", "timeout": 3600 }] }
     ],
     "PostToolUse": [
       { "matcher": "Bash|mcp__blender__.*",
-        "hooks": [{ "type": "command", "command": "nightshift hook claude", "timeout": 30 }] }
+        "hooks": [{ "type": "command", "command": "agents-balancer hook claude", "timeout": 30 }] }
     ],
     "PostToolUseFailure": [
       { "matcher": "Bash|mcp__blender__.*",
-        "hooks": [{ "type": "command", "command": "nightshift hook claude", "timeout": 30 }] }
+        "hooks": [{ "type": "command", "command": "agents-balancer hook claude", "timeout": 30 }] }
     ],
     "SessionEnd": [
-      { "hooks": [{ "type": "command", "command": "nightshift hook claude", "timeout": 30 }] }
+      { "hooks": [{ "type": "command", "command": "agents-balancer hook claude", "timeout": 30 }] }
     ]
   }
 }

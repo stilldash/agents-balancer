@@ -5,8 +5,8 @@ import time
 import unittest
 
 from helpers import make_queue
-from nightshift import metrics
-from nightshift.watchdog import Watchdog
+from agents_balancer import metrics
+from agents_balancer.watchdog import Watchdog
 
 HOG = "import time; b = bytearray(64 * 2**20); b[::4096] = b'x' * len(b[::4096]); time.sleep(60)"
 

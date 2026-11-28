@@ -1,8 +1,8 @@
 """Optional offload: run a heavy job on another machine over ssh, fall back to the local queue.
 
-The core never imports this module; only `nightshift offload ...` does.
+The core never imports this module; only `agents-balancer offload ...` does.
 
-    nightshift offload run --upload gen.py --download out -- {blender} -b -P {gen.py} -- {out}
+    agents-balancer offload run --upload gen.py --download out -- {blender} -b -P {gen.py} -- {out}
 
 Placeholders: {blender}, {python}, {<upload basename>}, {<download name>}.
 Remote side: Windows (PowerShell, OpenSSH) or POSIX. Needs key-based ssh (BatchMode).
@@ -35,7 +35,7 @@ def eprint(*a):
 def _mux() -> list[str]:
     """Reuse one ssh connection for a few minutes: a fresh handshake over a VPN costs seconds."""
     # unix socket paths are limited to ~104 bytes, so keep it short and per-user
-    return ["-o", "ControlMaster=auto", "-o", f"ControlPath=/tmp/nightshift-{os.getuid()}-%C",
+    return ["-o", "ControlMaster=auto", "-o", f"ControlPath=/tmp/agents-balancer-{os.getuid()}-%C",
             "-o", "ControlPersist=300"]
 
 
@@ -72,7 +72,7 @@ PROBE_WIN = r"""
 $ErrorActionPreference = 'SilentlyContinue'; $ProgressPreference = 'SilentlyContinue'
 $os = Get-CimInstance Win32_OperatingSystem
 $b = @(Get-Process blender -ErrorAction SilentlyContinue).Count
-$wd = if ('%WORKDIR%') { '%WORKDIR%' } else { Join-Path $env:TEMP 'nightshift' }
+$wd = if ('%WORKDIR%') { '%WORKDIR%' } else { Join-Path $env:TEMP 'agents-balancer' }
 $r = [ordered]@{
   free_gb = [math]::Round($os.FreePhysicalMemory / 1MB, 1)
   total_gb = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
@@ -87,7 +87,7 @@ $r | ConvertTo-Json -Compress
 PROBE_POSIX = r"""
 free_kb=$(awk '/MemAvailable/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
 b=$(pgrep -c blender 2>/dev/null || echo 0)
-wd="${WORKDIR:-/tmp/nightshift}"
+wd="${WORKDIR:-/tmp/agents-balancer}"
 ok=$(command -v "%BLENDER%" >/dev/null 2>&1 && echo true || echo false)
 printf '{"free_gb": %s, "blender_running": %s, "blender_ok": %s, "workdir": "%s"}\n' \
   "$(awk "BEGIN{print $free_kb/1048576}")" "$b" "$ok" "$wd"
@@ -165,7 +165,7 @@ def decide(cfg: dict, demand: dict, policy: str | None = None, q: Queue | None =
 def run_remote(cfg: dict, cmd: list[str], uploads: list[str], downloads: list[str], dest: str) -> int:
     o = cfg["offload"]
     info = probe(cfg)
-    base = info.get("workdir") or ("/tmp/nightshift" if o["os"] != "windows" else "")
+    base = info.get("workdir") or ("/tmp/agents-balancer" if o["os"] != "windows" else "")
     job = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     wd = (base.rstrip("\\/") + ("\\" if o["os"] == "windows" else "/") + job)
     sep = "\\" if o["os"] == "windows" else "/"
@@ -180,34 +180,34 @@ def run_remote(cfg: dict, cmd: list[str], uploads: list[str], downloads: list[st
         mk = (f"find {shlex.quote(base)} -mindepth 1 -maxdepth 1 -type d -mtime +1 -exec rm -rf {{}} + 2>/dev/null; "
               "mkdir -p " + " ".join(shlex.quote(wd + "/" + d) for d in [""] + downloads))
     if remote(o, mk, timeout=60).returncode != 0:
-        eprint("nightshift offload: cannot create remote workdir")
+        eprint("agents-balancer offload: cannot create remote workdir")
         return 70
     mapping = {"blender": o["blender"], "python": o["python"]}
     for u in uploads:
         name = Path(u).name
         if _scp(o, u, f"{o['host']}:{_rpath(o, wd + sep + name)}") != 0:
-            eprint(f"nightshift offload: upload failed: {u}")
+            eprint(f"agents-balancer offload: upload failed: {u}")
             return 70
         mapping[name] = wd + sep + name
     for d in downloads:
         mapping[d] = wd + sep + d
     argv = substitute(cmd, mapping)
-    eprint(f"nightshift offload: running remotely in {wd}")
+    eprint(f"agents-balancer offload: running remotely in {wd}")
     if o["os"] == "windows":
         quoted = " ".join("'" + a.replace("'", "''") + "'" for a in argv[1:])
         script = (f"Set-Location -LiteralPath '{wd}'\n"
                   f"try {{ & '{argv[0]}' {quoted} 2>&1 | ForEach-Object {{ \"$_\" }}; "
                   "if ($null -eq $LASTEXITCODE) { exit 1 } else { exit $LASTEXITCODE } }\n"
-                  "catch { Write-Output (\"nightshift remote error: \" + $_); exit 1 }")
+                  "catch { Write-Output (\"agents-balancer remote error: \" + $_); exit 1 }")
     else:
         script = f"cd {shlex.quote(wd)} && " + " ".join(shlex.quote(a) for a in argv)
     t0 = time.time()
     rc = remote(o, script, timeout=None, capture=False).returncode
-    eprint(f"nightshift offload: remote exit {rc} after {time.time() - t0:.0f}s")
+    eprint(f"agents-balancer offload: remote exit {rc} after {time.time() - t0:.0f}s")
     Path(dest).mkdir(parents=True, exist_ok=True)
     for d in downloads:
         if _scp(o, f"{o['host']}:{_rpath(o, wd + sep + d)}", dest, recursive=True) != 0:
-            eprint(f"nightshift offload: download failed: {d}")
+            eprint(f"agents-balancer offload: download failed: {d}")
             rc = rc or 71
     cleanup = (f"Remove-Item -Recurse -Force -LiteralPath '{wd}'" if o["os"] == "windows" else f"rm -rf {shlex.quote(wd)}")
     try:
@@ -228,8 +228,8 @@ def run_local(cfg: dict, cmd: list[str], uploads: list[str], downloads: list[str
     argv = substitute(cmd, mapping)
     q = Queue(cfg)
     lid = q.acquire(demand, os.getpid(), label="offload-local: " + " ".join(argv)[:70],
-                    session=os.environ.get("NIGHTSHIFT_SESSION", ""),
-                    on_wait=lambda r: eprint(f"nightshift: waiting (#{r['position']}): {r['reason']}"))
+                    session=os.environ.get("AGENTS_BALANCER_SESSION", ""),
+                    on_wait=lambda r: eprint(f"agents-balancer: waiting (#{r['position']}): {r['reason']}"))
     try:
         return subprocess.call(argv)
     finally:
@@ -239,7 +239,7 @@ def run_local(cfg: dict, cmd: list[str], uploads: list[str], downloads: list[str
 def offload_run(cfg: dict, cmd: list[str], uploads: list[str], downloads: list[str], dest: str,
                 demand: dict, policy: str | None = None) -> int:
     where, why = decide(cfg, demand, policy)
-    eprint(f"nightshift offload: {where} ({why})")
+    eprint(f"agents-balancer offload: {where} ({why})")
     if where == "remote":
         # One offloaded job per remote slot from this machine, tracked in the local queue.
         q = Queue(cfg)
@@ -251,7 +251,7 @@ def offload_run(cfg: dict, cmd: list[str], uploads: list[str], downloads: list[s
                 return run_remote(cfg, cmd, uploads, downloads, dest)
             finally:
                 q.release(lid)
-        eprint("nightshift offload: remote slot busy, running locally")
+        eprint("agents-balancer offload: remote slot busy, running locally")
     return run_local(cfg, cmd, uploads, downloads, dest, demand)
 
 
@@ -271,7 +271,7 @@ def cli(args, cfg) -> int:
         return 0 if info.get("reachable") else 1
     cmd = args.command[1:] if args.command and args.command[0] == "--" else args.command
     if not cmd:
-        eprint("nightshift offload run: no command")
+        eprint("agents-balancer offload run: no command")
         return 2
     from .cli import parse_demand
     from .slots import classify
@@ -280,6 +280,6 @@ def cli(args, cfg) -> int:
         rule = classify(cfg, "Bash", " ".join(cmd).replace("{blender}", "blender").replace("{python}", "python3"))
         demand = dict(rule["demand"]) if rule else {"cpu_heavy": 1}
     if not o["enabled"]:
-        eprint("nightshift offload: disabled in config, running locally")
+        eprint("agents-balancer offload: disabled in config, running locally")
         return run_local(cfg, cmd, args.upload, args.download, args.dest, demand)
     return offload_run(cfg, cmd, args.upload, args.download, args.dest, demand)

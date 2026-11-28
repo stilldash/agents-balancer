@@ -1,10 +1,10 @@
 """Configuration: defaults merged with an optional TOML file.
 
 Lookup order for the config file:
-  1. $NIGHTSHIFT_CONFIG
-  2. $NIGHTSHIFT_HOME/config.toml
-  3. ~/.config/nightshift/config.toml
-State lives in $NIGHTSHIFT_HOME (default ~/.local/state/nightshift).
+  1. $AGENTS_BALANCER_CONFIG
+  2. $AGENTS_BALANCER_HOME/config.toml
+  3. ~/.config/agents-balancer/config.toml
+State lives in $AGENTS_BALANCER_HOME (default ~/.local/state/agents-balancer).
 """
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ DEFAULTS: dict = {
         "os": "windows",            # windows | posix
         "blender": r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe",
         "python": "python",
-        "workdir": "",              # remote scratch dir; default %TEMP%\nightshift or /tmp/nightshift
+        "workdir": "",              # remote scratch dir; default %TEMP%\agents-balancer or /tmp/agents-balancer
         "policy": "auto",           # auto (remote when local would wait) | remote | local
         "min_free_gb": 16.0,        # remote free RAM needed on top of the job's demand
         "max_remote_blender": 1,
@@ -102,16 +102,16 @@ DEFAULTS: dict = {
 
 
 def home() -> Path:
-    return Path(os.environ.get("NIGHTSHIFT_HOME", Path.home() / ".local" / "state" / "nightshift"))
+    return Path(os.environ.get("AGENTS_BALANCER_HOME", Path.home() / ".local" / "state" / "agents-balancer"))
 
 
 def config_path() -> Path:
-    if os.environ.get("NIGHTSHIFT_CONFIG"):
-        return Path(os.environ["NIGHTSHIFT_CONFIG"])
+    if os.environ.get("AGENTS_BALANCER_CONFIG"):
+        return Path(os.environ["AGENTS_BALANCER_CONFIG"])
     p = home() / "config.toml"
     if p.exists():
         return p
-    return Path.home() / ".config" / "nightshift" / "config.toml"
+    return Path.home() / ".config" / "agents-balancer" / "config.toml"
 
 
 def _merge(base: dict, over: dict) -> dict:

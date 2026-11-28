@@ -3,8 +3,8 @@
     python3 agent.py AGENT_ID MODE TASKS_JSON RESULTS_JSONL
 
 MODE: baseline   run commands directly
-      nightshift wrap heavy commands in `nightshift run` (what the hooks do for real agents)
-      offload    like nightshift, but heavy commands go through `nightshift offload run`
+      agents-balancer wrap heavy commands in `agents-balancer run` (what the hooks do for real agents)
+      offload    like agents-balancer, but heavy commands go through `agents-balancer offload run`
 Real Blender runs are additionally serialized by a bench-wide file lock in every mode
 (the "one real Blender at a time" safety rule), so the balancer is never the only guard.
 """
@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-NS = str(HERE.parent / "bin" / "nightshift")
+NS = str(HERE.parent / "bin" / "agents-balancer")
 agent_id, mode, tasks, out = sys.argv[1], sys.argv[2], json.loads(sys.argv[3]), sys.argv[4]
 lock_path = os.environ["BENCH_BLENDER_LOCK"]
 outdir = Path(os.environ["BENCH_OUT"]) / agent_id

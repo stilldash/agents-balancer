@@ -1,4 +1,4 @@
-# nightshift
+# agents-balancer
 
 A local resource balancer for AI coding agents. Open as many Claude Code, pi or Orca sessions as you
 like before going to bed: before a heavy action (a Blender run, a procedural-generation script, a
@@ -9,7 +9,7 @@ Built for a 16 GB MacBook that used to swap, spin its fans at full speed and fre
 started Blender at the same time.
 
 ```
-$ nightshift status
+$ agents-balancer status
 memory normal (41% free)  swap 2.1 GB  thermal nominal  disk 98.0 GB free  gate: open
 capacity: blender 1/1  mem_gb 9/9.6  cpu_heavy 2/3
 sessions holding work: 2/4  agent processes: 7
@@ -23,7 +23,7 @@ sessions holding work: 2/4  agent processes: 7
 ```
  Claude Code ──PreToolUse hook──┐
  pi / Orca ────tool_call ext────┼──> slot queue (state.json + flock) <──── watchdog (launchd, every 10 s)
- any script ───nightshift run───┘     blender=1, mem_gb, cpu_heavy,         memory, swap, disk, thermal
+ any script ───agents-balancer run───┘     blender=1, mem_gb, cpu_heavy,         memory, swap, disk, thermal
                                       gates, session ceiling                pause → resume → kill
 ```
 
@@ -37,7 +37,7 @@ sessions holding work: 2/4  agent processes: 7
    the agent dies, the slot is freed; a 4 h TTL catches the rest.
 3. **Soft ceiling.** At most `max_active_sessions` sessions do heavy work at once; the others wait
    before their first heavy action. Light work (reading, editing, tests) is never blocked.
-4. **Watchdog.** If memory runs out anyway (work started outside nightshift, a job bigger than
+4. **Watchdog.** If memory runs out anyway (work started outside agents-balancer, a job bigger than
    declared), it pauses (`SIGSTOP`) the youngest heavy process running under an agent, resumes it
    when things calm down, and kills only if pausing did not help and memory/disk is still critical.
    It never touches the agent processes themselves, local LLM servers or anything outside agent
@@ -52,7 +52,7 @@ Fan RPM is not available without root and is not used. Design notes: [docs/decis
 Requirements: macOS, Python 3.11+ (no packages), `node` only for running the pi-extension test.
 
 ```bash
-git clone <this repo> ~/nightshift && cd ~/nightshift
+git clone <this repo> ~/agents-balancer && cd ~/agents-balancer
 ./install.sh            # CLI + Claude Code hooks + pi extension + watchdog in dry-run
 ```
 
@@ -60,14 +60,14 @@ What it changes (all reversible with `./uninstall.sh`, which moves removed files
 
 | piece | where |
 |---|---|
-| CLI | symlink `~/.local/bin/nightshift` |
-| config | `~/.config/nightshift/config.toml` (copied from `config.example.toml` if absent) |
-| Claude Code | adds 4 hook entries to `~/.claude/settings.json` (backup `settings.json.bak-nightshift`); nothing else in the file is touched |
-| pi / Orca | symlink `~/.pi/agent/extensions/nightshift.ts` |
-| watchdog | launchd agent `dev.nightshift.watchdog`, log in `~/.local/state/nightshift/watchdog.log` |
+| CLI | symlink `~/.local/bin/agents-balancer` |
+| config | `~/.config/agents-balancer/config.toml` (copied from `config.example.toml` if absent) |
+| Claude Code | adds 4 hook entries to `~/.claude/settings.json` (backup `settings.json.bak-agents-balancer`); nothing else in the file is touched |
+| pi / Orca | symlink `~/.pi/agent/extensions/agents-balancer.ts` |
+| watchdog | launchd agent `dev.agents-balancer.watchdog`, log in `~/.local/state/agents-balancer/watchdog.log` |
 
 Options: `--only claude,pi,watchdog`, `--enforce` (watchdog really signals), `--print` (show, change nothing).
-Watch `nightshift status` and the watchdog log for a night or two in dry-run, then
+Watch `agents-balancer status` and the watchdog log for a night or two in dry-run, then
 `./install.sh --enforce` (or `enforce = true` in the config).
 
 ### Claude Code by hand
@@ -79,29 +79,29 @@ Use [integrations/claude/settings.example.json](integrations/claude/settings.exa
 
 ### pi and Orca
 
-Copy or symlink [integrations/pi/nightshift.ts](integrations/pi/nightshift.ts) into
+Copy or symlink [integrations/pi/agents-balancer.ts](integrations/pi/agents-balancer.ts) into
 `~/.pi/agent/extensions/` (or a project's `.pi/extensions/`) and `/reload`. Orca runs pi with the
 same agent directory, so it is covered. Waiting calls show `⏳ waiting …` in pi's footer; Esc cancels.
 
 ### Anything else
 
 ```bash
-nightshift run -- blender -b -P gen.py           # demand from the rules
-nightshift run -d mem_gb=4,cpu_heavy=1 -- ./bake.sh
-nightshift acquire -d blender=1 --owner-pid $$   # → {"granted": true, "lease": "…"}; then
-nightshift release <lease>
+agents-balancer run -- blender -b -P gen.py           # demand from the rules
+agents-balancer run -d mem_gb=4,cpu_heavy=1 -- ./bake.sh
+agents-balancer acquire -d blender=1 --owner-pid $$   # → {"granted": true, "lease": "…"}; then
+agents-balancer release <lease>
 ```
 
 ## Config
 
-`~/.config/nightshift/config.toml`; see [config.example.toml](config.example.toml). Main knobs:
+`~/.config/agents-balancer/config.toml`; see [config.example.toml](config.example.toml). Main knobs:
 `capacity` (blender, mem_gb, cpu_heavy), `gates`, `watchdog` thresholds, `max_active_sessions`, and
 `[[rules]]` (tool glob + command regex → demand, plus a process regex that keeps the lease alive while
 a background process runs).
 
 ## Offload (optional)
 
-`nightshift offload` runs a heavy job on another machine over ssh (Windows with PowerShell or POSIX)
+`agents-balancer offload` runs a heavy job on another machine over ssh (Windows with PowerShell or POSIX)
 and falls back to the local queue when that machine is unreachable, short on memory, lacks Blender
 or already runs one. The core never loads this module.
 
@@ -115,11 +115,11 @@ policy = "auto"              # auto: remote first · spill: local first · remot
 ```
 
 ```bash
-nightshift offload probe
-nightshift offload run --upload gen.py --download out -- {blender} -b -P {gen.py} -- {out}
+agents-balancer offload probe
+agents-balancer offload run --upload gen.py --download out -- {blender} -b -P {gen.py} -- {out}
 ```
 
-Files given with `--upload` are copied to a scratch dir on the remote (`%TEMP%\nightshift\<job>`),
+Files given with `--upload` are copied to a scratch dir on the remote (`%TEMP%\agents-balancer\<job>`),
 `--download` paths are copied back into `--dest` (default `.`), and the scratch dir is removed.
 Placeholders: `{blender}`, `{python}`, upload basenames, download names. ssh connections are reused
 for 5 minutes (a fresh VPN handshake costs seconds).
@@ -131,12 +131,12 @@ generation (terrain + scattered rocks → `.glb`) and several memory/CPU hogs (i
 with short "thinking" pauses in between, like an agent calling tools. Sizing adapts to the memory
 available at start: together the agents ask for ~1.2× of it. Safety: a monitor kills all bench
 processes if available memory drops below 5%, pressure stays critical for 25 s or swap grows by 4 GB;
-at most one real Blender runs at a time in every mode (file lock, independent of nightshift).
+at most one real Blender runs at a time in every mode (file lock, independent of agents-balancer).
 
 ```bash
 python3 bench/run.py --mode baseline
-python3 bench/run.py --mode nightshift
-NIGHTSHIFT_OFFLOAD_HOST=user@my-pc python3 bench/run.py --mode offload
+python3 bench/run.py --mode agents-balancer
+AGENTS_BALANCER_OFFLOAD_HOST=user@my-pc python3 bench/run.py --mode offload
 python3 bench/run.py --table
 ```
 
@@ -150,10 +150,10 @@ Raw data: [bench/results/](bench/results/).
 | run | mode | load | makespan, s | heavy ok | killed | swap growth, GB | min free | warn / critical, s | max thermal | watchdog pause/resume/kill | remote | safety stop |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 2026-11-27 16:06 | baseline | 6x3 (1.5 GB) | 13 | 5/18 | 13 | +4.0 | 28% | 9 / 1 | nominal | 0/0/0 | 0 | swap grew 4.0 GB |
-| 2026-11-27 16:08 | nightshift | 6x3 (1.5 GB) | 56 | 18/18 | 0 | -0.0 | 69% | 0 / 0 | nominal | 0/0/0 | 0 |  |
+| 2026-11-27 16:08 | agents-balancer | 6x3 (1.5 GB) | 56 | 18/18 | 0 | -0.0 | 69% | 0 / 0 | nominal | 0/0/0 | 0 |  |
 | 2026-11-27 16:09 | offload | 6x3 (1.5 GB) | 58 | 18/18 | 0 | +0.0 | 71% | 0 / 0 | nominal | 0/0/0 | 5 |  |
 | 2026-11-27 16:10 | baseline | 6x3 (1.5 GB) | 34 | 18/18 | 0 | +3.4 | 26% | 16 / 0 | nominal | 0/0/0 | 0 |  |
-| 2026-11-27 16:11 | nightshift | 6x3 (1.5 GB) | 53 | 18/18 | 0 | +0.0 | 71% | 0 / 0 | nominal | 0/0/0 | 0 |  |
+| 2026-11-27 16:11 | agents-balancer | 6x3 (1.5 GB) | 53 | 18/18 | 0 | +0.0 | 71% | 0 / 0 | nominal | 0/0/0 | 0 |  |
 | 2026-11-27 16:12 | offload | 6x3 (1.5 GB) | 58 | 18/18 | 0 | +0.0 | 75% | 0 / 0 | nominal | 0/0/0 | 5 |  |
 
 What it shows:
@@ -161,16 +161,16 @@ What it shows:
   safety monitor had to kill the run (5/18 tasks done); in the other all 18 finished in 34 s but
   available memory dropped from 72% to 26% and swap grew by 3.4 GB, which on this machine is the
   start of the "fans + freezes" regime.
-- **nightshift**: 18/18 both times, no swap growth, memory never below 69% available, no watchdog
+- **agents-balancer**: 18/18 both times, no swap growth, memory never below 69% available, no watchdog
   action needed. It is ~20 s slower than a lucky baseline run (53–56 s vs 34 s): that is the price of
   not swapping.
 - **offload** (`policy = "spill"`: local first, remote when local is full): 18/18, 5 of 18 heavy tasks
-  ran on the remote PC; makespan about the same as nightshift here, because with 70% free the local
+  ran on the remote PC; makespan about the same as agents-balancer here, because with 70% free the local
   queue was rarely full and each remote job pays ~3–5 s of ssh/scp.
 
 Earlier series on a heavily loaded machine (20–30% available, other agents' 5 GB jobs running) are
 kept in `bench/results/archive-v*`. There, baseline was stopped by the safety monitor in all runs
-(0–1/18 tasks), nightshift finished 16/18 and 10/18 in its better runs, and offload 17/18 with 9
+(0–1/18 tasks), agents-balancer finished 16/18 and 10/18 in its better runs, and offload 17/18 with 9
 tasks remote; on that machine the results were dominated by other processes, so they are noisy.
 `archive-v2` is the same calm-machine series with a bench gate set too tight (one hog at a time,
 ~147 s makespan), fixed in v3.
