@@ -12,7 +12,6 @@ A lease is freed when
 """
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import re
@@ -23,6 +22,7 @@ from pathlib import Path
 
 from . import config as cfgmod
 from . import metrics, priorities
+from .locking import locked
 
 
 # Resource classes that live on another machine (see offload.py).
@@ -41,23 +41,19 @@ class Queue:
     # ---------- storage ----------
     @contextmanager
     def _locked(self):
-        with open(self.lock_path, "a+") as lf:
-            fcntl.flock(lf, fcntl.LOCK_EX)
+        with locked(self.lock_path):
             try:
-                try:
-                    st = json.loads(self.state_path.read_text())
-                except (FileNotFoundError, json.JSONDecodeError):
-                    st = {}
-                st.setdefault("leases", {})
-                st.setdefault("waiters", {})
-                st.setdefault("sessions", {})
-                st.setdefault("paused", {})
-                yield st
-                tmp = self.state_path.with_suffix(".tmp")
-                tmp.write_text(json.dumps(st, indent=1))
-                os.replace(tmp, self.state_path)
-            finally:
-                fcntl.flock(lf, fcntl.LOCK_UN)
+                st = json.loads(self.state_path.read_text())
+            except (FileNotFoundError, json.JSONDecodeError):
+                st = {}
+            st.setdefault("leases", {})
+            st.setdefault("waiters", {})
+            st.setdefault("sessions", {})
+            st.setdefault("paused", {})
+            yield st
+            tmp = self.state_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(st, indent=1))
+            os.replace(tmp, self.state_path)
 
     def read(self) -> dict:
         with self._locked() as st:

@@ -25,11 +25,12 @@ there is no server process except the optional dashboard/tray and the watchdog s
   `disk_free_gb`; `process_table() -> dict[int, Proc]` (`pid, ppid, rss_mb, age_s, command`);
   `footprint_mb(pid)`, `descendants`, `ancestors`, `pid_alive`, `find_agent_ancestor`.
   Implemented for macOS (sysctl, libproc, NSProcessInfo), Linux (`/proc`, PSI, `/sys/class/thermal`)
-  and Windows (psutil, `GlobalMemoryStatusEx`).
+  and Windows (psutil, `GlobalMemoryStatusEx`). psutil is used for `process_table` on any OS when
+  importable; without it `ps` (POSIX) or `/proc` (Linux) is read.
 - `locking.py`: `locked(path)` context manager — `fcntl.flock` on POSIX, `msvcrt.locking` on Windows.
 - `procctl.py`: `suspend(pids)`, `resume(pids)`, `terminate(pids, grace)`, `set_priority(pid, level)`
   where level is `"high" | "normal" | "low" | "background"` (nice / Windows priority classes).
-- `service.py`: `agents-balancer service install|uninstall|status [--enforce] [--tray]` — launchd
+- `service.py`: `agents-balancer service install|uninstall|status [--enforce] [--with-tray]` — launchd
   (macOS), systemd --user (Linux), Task Scheduler (Windows); registers `install`/`uninstall`
   commands that wire hooks (Claude Code settings, pi extension) cross-platform.
 

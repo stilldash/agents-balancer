@@ -16,7 +16,7 @@ import re
 import signal
 import time
 
-from . import metrics
+from . import metrics, procctl
 from .slots import Queue
 
 
@@ -107,15 +107,12 @@ class Watchdog:
         return sorted(out, key=lambda p: (p.age_s, -p.pid))  # youngest first; pid breaks 1 s ties
 
     # ---------- actions ----------
-    def _signal_tree(self, procs: dict, pid: int, sig: int) -> None:
-        targets = [pid] + metrics.descendants(procs, pid)
-        if sig == signal.SIGCONT:
-            targets.reverse()
-        for t in targets:
-            try:
-                os.kill(t, sig)
-            except (ProcessLookupError, PermissionError):
-                pass
+    @staticmethod
+    def _tree(procs: dict, pid: int) -> list[int]:
+        return [pid] + metrics.descendants(procs, pid)
+
+    def _resume_tree(self, procs: dict, pid: int) -> None:
+        procctl.resume(list(reversed(self._tree(procs, pid))))  # children first, then the parent
 
     def _act(self, verb: str, p: metrics.Proc | None, pid: int, procs: dict, why: str) -> None:
         mode = "enforce" if self.enforce else "dry-run"
@@ -126,17 +123,17 @@ class Watchdog:
         if not self.enforce:
             return
         if verb == "pause":
-            self._signal_tree(procs, pid, signal.SIGSTOP)
+            procctl.suspend(self._tree(procs, pid))
         elif verb == "resume":
-            self._signal_tree(procs, pid, signal.SIGCONT)
+            self._resume_tree(procs, pid)
         elif verb == "kill":
-            self._signal_tree(procs, pid, signal.SIGCONT)
-            self._signal_tree(procs, pid, signal.SIGTERM)
+            self._resume_tree(procs, pid)
+            procctl.request_exit(self._tree(procs, pid))
             deadline = time.time() + 5
             while time.time() < deadline and metrics.pid_alive(pid):
                 time.sleep(0.2)
             if metrics.pid_alive(pid):
-                self._signal_tree(metrics.process_table(), pid, signal.SIGKILL)
+                procctl.kill(self._tree(metrics.process_table(), pid))
 
     def tick(self, snap: metrics.Snapshot | None = None, procs: dict | None = None) -> dict:
         snap = snap or metrics.snapshot()

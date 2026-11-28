@@ -16,7 +16,9 @@ def snap(free=60, pressure=1, swap=0.0, thermal=0):
 
 
 def state(pid):
-    return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    # through metrics (psutil, ps or /proc) so it also works in containers without `ps`
+    p = metrics.process_table().get(pid)
+    return p.state if p else ""
 
 
 class WatchdogTests(unittest.TestCase):
