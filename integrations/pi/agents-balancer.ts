@@ -7,10 +7,14 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
+// Installed CLI first; then the launcher shipped next to this file (`pi install git:…` of the repo).
+const HERE = (() => { try { return dirname(fileURLToPath(import.meta.url)); } catch { return ""; } })();
 const BIN = process.env.AGENTS_BALANCER_BIN
-  ?? [join(homedir(), ".local", "bin", "agents-balancer"), "/opt/homebrew/bin/agents-balancer", "/usr/local/bin/agents-balancer"]
+  ?? [join(homedir(), ".local", "bin", "agents-balancer"), "/opt/homebrew/bin/agents-balancer", "/usr/local/bin/agents-balancer",
+      ...(HERE && process.platform !== "win32" ? [join(HERE, "..", "..", "bin", "agents-balancer")] : [])]
     .find((p) => existsSync(p))
   ?? "agents-balancer";
 
