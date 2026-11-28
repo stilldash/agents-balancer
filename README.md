@@ -1,109 +1,132 @@
 # agents-balancer
 
-A local resource balancer for AI coding agents. Open as many Claude Code, pi or Orca sessions as you
-like before going to bed: before a heavy action (a Blender run, a procedural-generation script, a
-build) each session waits for a slot, and a watchdog keeps the machine out of swap death, thermal
-throttling and full disks. There is no central task list: sessions queue themselves.
-
-Built for a 16 GB MacBook that used to swap, spin its fans at full speed and freeze when a few agents
-started Blender at the same time.
+**A local resource balancer for AI coding agents.** Run as many Claude Code, Codex, pi, Orca,
+OpenCode or Gemini sessions as you like on one machine. Their heavy commands (Blender, builds, test
+suites, data generation, training) wait for a machine-wide slot instead of starting all at once.
+A watchdog keeps the machine out of swap, thermal throttling and full disks. A menu-bar icon shows
+memory, the queue, every agent session on the machine and how much of each subscription is left.
 
 ```
 $ agents-balancer status
 memory normal (41% free)  swap 2.1 GB  thermal nominal  disk 98.0 GB free  gate: open
-capacity: blender 1/1  mem_gb 9/9.6  cpu_heavy 2/3
+capacity: blender 1/1  mem_gb 6/8  cpu_heavy 2/3
 sessions holding work: 2/4  agent processes: 7
   RUN  cc-01Mxgv7Hb46ib8  52s  {'blender': 1, 'mem_gb': 6, 'cpu_heavy': 1}  blender-cli: blender -b -P gen_city.py
   RUN  pi-call_8f2a       11s  {'mem_gb': 3, 'cpu_heavy': 1}  python-gen: python3 tools/procgen_props.py
   WAIT cc-01Q7sd2Lk0aa3b  40s  {'blender': 1, 'mem_gb': 2}  blender-mcp: mcp__blender__execute_blender_code
 ```
 
-## How it works
+Why: agents do not know about each other. Five sessions that each decide to build, render or run
+the full test suite at the same moment push a 16 GB laptop into swap; everything gets slower than
+running one after another, and sometimes the machine freezes. With agents-balancer the same work
+finished 18/18 with no swap growth, where the uncoordinated run was stopped by its safety monitor
+or pushed swap up by 3–4 GB (see [Benchmark](#benchmark)).
 
-```
- Claude Code ──PreToolUse hook──┐
- pi / Orca ────tool_call ext────┼──> slot queue (state.json + flock) <──── watchdog (launchd, every 10 s)
- any script ───agents-balancer run───┘     blender=1, mem_gb, cpu_heavy,         memory, swap, disk, thermal
-                                      gates, session ceiling                pause → resume → kill
-```
+## What it does
 
-1. **Slots.** Rules in the config map tool calls to demands, e.g. `blender -b …` →
-   `{blender: 1, mem_gb: 6, cpu_heavy: 1}`, any `mcp__blender__*` tool → `{blender: 1, mem_gb: 2}`.
-   A call waits until its demand fits the capacity *and* the machine is healthy (available memory,
-   swap, disk, thermal state). Queueing is FIFO with backfill: a build may pass a waiting Blender job
-   but never takes the Blender slot from it.
-2. **Leases always come back.** Released when the tool call ends; if the heavy process keeps running
-   in the background (`blender … &`, Claude's background shells) the lease lasts until it exits; if
-   the agent dies, the slot is freed; a 4 h TTL catches the rest.
-3. **Soft ceiling.** At most `max_active_sessions` sessions do heavy work at once; the others wait
-   before their first heavy action. Light work (reading, editing, tests) is never blocked.
-4. **Watchdog.** If memory runs out anyway (work started outside agents-balancer, a job bigger than
-   declared), it pauses (`SIGSTOP`) the youngest heavy process running under an agent, resumes it
-   when things calm down, and kills only if pausing did not help and memory/disk is still critical.
-   It never touches the agent processes themselves, local LLM servers or anything outside agent
-   process trees. **It is dry-run by default.**
-
-Metrics come without sudo: `kern.memorystatus_level` (available %), `kern.memorystatus_vm_pressure_level`,
-`vm.swapusage`, `NSProcessInfo.thermalState`, per-process physical footprint via `proc_pid_rusage`.
-Fan RPM is not available without root and is not used. Design notes: [docs/decisions.md](docs/decisions.md).
+| | |
+|---|---|
+| **Queue for heavy work** | Rules map tool calls to demands (`blender -b …` → `{blender: 1, mem_gb: 6, cpu_heavy: 1}`). A call waits until its demand fits the capacity *and* the machine is healthy. FIFO with backfill, a soft ceiling on sessions doing heavy work at once, leases that always come back (call ends, agent dies, background process exits, TTL). |
+| **Priorities and the night** | `high > normal > low > night`, per session, project, harness or command. `night` work waits for the night window (23:00–08:00 by default). Under memory pressure the watchdog pauses lower priorities first. |
+| **Watchdog** | Every 10 s: available memory, pressure, swap and its growth, disk, thermal state. Ladder: pause the youngest heavy process under an agent → resume when calm → kill only if memory/disk is still critical. Never touches the agents themselves, local LLM servers or anything outside agent process trees. **Dry-run by default.** |
+| **Sessions across harnesses** | Finds Claude Code, Codex, pi, Orca, OpenCode, Gemini CLI and Cursor sessions on disk, maps live processes to them and shows which ones load the machine (CPU, memory, heavy children). `--deep` scans your home directory for session stores in non-default places. |
+| **Usage and limits** | Tokens per harness/model/day from local logs; subscription windows like CodexBar: Codex 5h/weekly from its session logs, Claude 5h/7-day through a status-line tap. Nothing leaves the machine. |
+| **Menu bar + app** | `agents-balancer tray` runs only the menu-bar/tray icon; `agents-balancer app` opens the full window; both use the same local dashboard (127.0.0.1, random port, per-run token). |
+| **Morning report** | `agents-balancer report`: tasks that ran overnight, queue waits, pauses and kills, lowest memory, tokens, limits. |
+| **Offload (optional)** | Run declared heavy jobs on another machine over ssh (Windows or POSIX), falling back to the local queue when it is unreachable or busy. |
 
 ## Install
 
-Requirements: macOS, Python 3.11+ (no packages), `node` only for running the pi-extension test.
+Python 3.11+.
 
 ```bash
-git clone <this repo> ~/agents-balancer && cd ~/agents-balancer
-./install.sh            # CLI + Claude Code hooks + pi extension + watchdog in dry-run
+uv tool install git+https://github.com/stilldash/agents-balancer   # or: pipx install …
+agents-balancer install            # hooks for Claude Code and pi/Orca + watchdog service (dry-run)
+agents-balancer tray               # menu-bar icon (needs the [tray] extra: uv tool install 'agents-balancer[tray] @ git+…')
 ```
 
-What it changes (all reversible with `./uninstall.sh`, which moves removed files to the Trash):
+`agents-balancer install --print` shows what would change. `agents-balancer uninstall` reverses
+everything (removed files go to the Trash). Watch `agents-balancer status`, the tray and
+`agents-balancer report` for a night or two in dry-run, then `agents-balancer install --enforce`.
 
-| piece | where |
-|---|---|
-| CLI | symlink `~/.local/bin/agents-balancer` |
-| config | `~/.config/agents-balancer/config.toml` (copied from `config.example.toml` if absent) |
-| Claude Code | adds 4 hook entries to `~/.claude/settings.json` (backup `settings.json.bak-agents-balancer`); nothing else in the file is touched |
-| pi / Orca | symlink `~/.pi/agent/extensions/agents-balancer.ts` |
-| watchdog | launchd agent `dev.agents-balancer.watchdog`, log in `~/.local/state/agents-balancer/watchdog.log` |
+### Per harness
 
-Options: `--only claude,pi,watchdog`, `--enforce` (watchdog really signals), `--print` (show, change nothing).
-Watch `agents-balancer status` and the watchdog log for a night or two in dry-run, then
-`./install.sh --enforce` (or `enforce = true` in the config).
+| harness | how it is balanced | install |
+|---|---|---|
+| Claude Code | PreToolUse/PostToolUse hooks (enforced) | `/plugin marketplace add stilldash/agents-balancer` then `/plugin install agents-balancer@agents-balancer` — or `agents-balancer install --only claude` |
+| pi, Orca | `tool_call` extension (enforced); Orca runs pi with the same agent dir | `pi install git:github.com/stilldash/agents-balancer` — or `agents-balancer install --only pi` |
+| Codex CLI, Cursor, Gemini CLI, any MCP client | MCP server `agents-balancer mcp` (cooperative: the agent calls `balancer_acquire`) | add `{"command": "agents-balancer", "args": ["mcp"]}` to the client's MCP config |
+| scripts, Makefiles, anything | `agents-balancer run -- <command>` | — |
 
-### Claude Code by hand
+All harnesses are *observed* (sessions, load, tokens, limits) whether or not they are balanced.
 
-Use [integrations/claude/settings.example.json](integrations/claude/settings.example.json) in
-`~/.claude/settings.json` or a project's `.claude/settings.json`. The PreToolUse hook needs a large
-`timeout` (3600) because it *is* the wait; after `hook_wait_seconds` (3300) it denies the call with
-"retry later". Verified on Claude Code 2.1: the hook blocks the tool call for as long as it runs.
+Claude subscription limits come from Claude Code's status line. Point it at agents-balancer, which
+records the limits and prints your existing status line unchanged:
 
-### pi and Orca
+```jsonc
+// ~/.claude/settings.json
+"statusLine": { "type": "command", "command": "agents-balancer statusline" }
+```
+```toml
+# ~/.config/agents-balancer/config.toml — keep your own status line
+[harnesses.claude-code]
+statusline_chain = "~/.claude/statusline.sh"
+```
 
-Copy or symlink [integrations/pi/agents-balancer.ts](integrations/pi/agents-balancer.ts) into
-`~/.pi/agent/extensions/` (or a project's `.pi/extensions/`) and `/reload`. Orca runs pi with the
-same agent directory, so it is covered. Waiting calls show `⏳ waiting …` in pi's footer; Esc cancels.
-
-### Anything else
+## Everyday commands
 
 ```bash
-agents-balancer run -- blender -b -P gen.py           # demand from the rules
-agents-balancer run -d mem_gb=4,cpu_heavy=1 -- ./bake.sh
-agents-balancer acquire -d blender=1 --owner-pid $$   # → {"granted": true, "lease": "…"}; then
-agents-balancer release <lease>
+agents-balancer status                    # machine, queue, heavy processes
+agents-balancer sessions --live           # agent sessions by load, across harnesses
+agents-balancer limits                    # subscription windows (5h / weekly) per harness
+agents-balancer usage --since 1d          # tokens per harness and model
+agents-balancer priority set project:render-farm night
+agents-balancer priority set session:<id> high
+agents-balancer night on|off|auto         # force night mode or follow the window
+agents-balancer report                    # since the night began; --save writes a markdown file
+agents-balancer run -p low -- make -j8    # wrap any command
 ```
 
 ## Config
 
 `~/.config/agents-balancer/config.toml`; see [config.example.toml](config.example.toml). Main knobs:
-`capacity` (blender, mem_gb, cpu_heavy), `gates`, `watchdog` thresholds, `max_active_sessions`, and
-`[[rules]]` (tool glob + command regex → demand, plus a process regex that keeps the lease alive while
-a background process runs).
+`capacity` (blender, mem_gb, cpu_heavy), `gates`, `watchdog` thresholds, `max_active_sessions`,
+`[[rules]]` (tool glob + command regex → demand), `[priorities]` rules, `[night]` window,
+`[harnesses]` extra roots, `[offload]`.
+
+```toml
+[priorities]
+default = "normal"
+rules = [
+  { harness = "codex", level = "low" },
+  { project = "render-*", level = "night" },
+  { command = "cargo test", level = "high" },
+]
+
+[night]
+start = "23:00"
+end = "08:00"
+```
+
+## Platforms
+
+| | macOS | Linux | Windows |
+|---|---|---|---|
+| queue, hooks, MCP, priorities, report | ✓ | ✓ | ✓ |
+| memory / swap / pressure | memorystatus, vm.swapusage | /proc/meminfo, PSI | GlobalMemoryStatusEx / psutil |
+| thermal | NSProcessInfo.thermalState | /sys/class/thermal | — |
+| pause / resume | SIGSTOP / SIGCONT | SIGSTOP / SIGCONT | NtSuspendProcess (psutil) |
+| service | launchd | systemd --user | Task Scheduler |
+| tray | menu bar | AppIndicator / X11 | notification area |
+
+Fan RPM is not read anywhere (it needs root). Design notes: [docs/decisions.md](docs/decisions.md),
+module map: [docs/architecture.md](docs/architecture.md).
 
 ## Offload (optional)
 
-`agents-balancer offload` runs a heavy job on another machine over ssh (Windows with PowerShell or POSIX)
-and falls back to the local queue when that machine is unreachable, short on memory, lacks Blender
-or already runs one. The core never loads this module.
+`agents-balancer offload` runs a heavy job on another machine over ssh (Windows with PowerShell or
+POSIX) and falls back to the local queue when that machine is unreachable, short on memory, lacks
+Blender or already runs one.
 
 ```toml
 [offload]
@@ -118,11 +141,6 @@ policy = "auto"              # auto: remote first · spill: local first · remot
 agents-balancer offload probe
 agents-balancer offload run --upload gen.py --download out -- {blender} -b -P {gen.py} -- {out}
 ```
-
-Files given with `--upload` are copied to a scratch dir on the remote (`%TEMP%\agents-balancer\<job>`),
-`--download` paths are copied back into `--dest` (default `.`), and the scratch dir is removed.
-Placeholders: `{blender}`, `{python}`, upload basenames, download names. ssh connections are reused
-for 5 minutes (a fresh VPN handshake costs seconds).
 
 ## Benchmark
 
@@ -181,17 +199,24 @@ tasks remote; on that machine the results were dominated by other processes, so 
 python3 -m unittest discover -s tests -v
 ```
 
-Covers the queue (exclusivity, budgets, FIFO/backfill, dead owners, background-process tracking,
-ceiling, gates), the watchdog ladder on real child processes (pause/resume/kill, dry-run, protection
-lists, thermal never kills), the Claude Code hook and pi protocol end to end through the CLI, the pi
-extension loaded in node with a fake pi API, settings merge/unmerge, and offload policy.
+CI runs the suite on Linux, macOS and Windows.
+
+## Related projects
+
+Several tools appeared in 2026 for the same problem: [rada](https://github.com/nerln/rada) (macOS,
+Claude Code hook, memory budget, LLM-ordered queue), [load-lock](https://github.com/aron98/load-lock)
+(counting semaphore for many harnesses via a daemon and MCP), [agent-locks](https://github.com/mfinean/agent-locks)
+(Linux, systemd memory caps), agentgc (Claude Code, core-count slots). agents-balancer differs in
+combining memory-aware admission with a pause/resume/kill watchdog, priorities with a night window,
+cross-harness session and limits tracking, and optional offload to another machine.
 
 ## Limitations
 
-- macOS only for the watchdog metrics (the queue itself is portable).
 - Rules are regexes over the command text: `bash run_everything.sh` that starts Blender inside is not
   recognised unless a rule matches it. The watchdog still sees the Blender process.
 - Pausing a process does not free its memory; only the kill step does.
+- MCP clients cooperate voluntarily; only hooks (Claude Code, pi) enforce the queue.
+- Claude limits are known only after a Claude Code session has drawn its status line.
 - Offload needs jobs that declare their inputs and outputs; it does not move arbitrary shell commands.
 
 ## License
