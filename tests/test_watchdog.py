@@ -5,7 +5,7 @@ import time
 import unittest
 
 from helpers import make_queue
-from agents_balancer import metrics
+from agents_balancer import metrics, procctl
 from agents_balancer.watchdog import Watchdog
 
 HOG = "import time; b = bytearray(64 * 2**20); b[::4096] = b'x' * len(b[::4096]); time.sleep(60)"
@@ -29,10 +29,10 @@ class WatchdogTests(unittest.TestCase):
     def tearDown(self):
         for k in self.kids:
             try:
-                os.kill(k.pid, 18)  # SIGCONT
+                procctl.resume([k.pid])
                 k.kill()
                 k.wait()
-            except ProcessLookupError:
+            except (ProcessLookupError, PermissionError):
                 pass
 
     def spawn(self):

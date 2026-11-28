@@ -12,7 +12,7 @@ import shutil
 from pathlib import Path
 
 MARK = "agents-balancer hook claude"
-_OURS = re.compile(r"agents[-_]balancer(\.exe)?\"?\s+hook\s+claude")
+_OURS = re.compile(r"(?i)agents[-_]balancer(\.exe)?\"?\s+hook\s+claude")
 MATCH = "Bash|mcp__blender__.*"
 EVENTS = {"PreToolUse": (MATCH, 3600), "PostToolUse": (MATCH, 30), "PostToolUseFailure": (MATCH, 30),
           "SessionEnd": (None, 30)}
