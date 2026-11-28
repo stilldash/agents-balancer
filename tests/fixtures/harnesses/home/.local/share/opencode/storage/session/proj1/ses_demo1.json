@@ -1,0 +1,10 @@
+{
+ "id": "ses_demo1",
+ "title": "Opencode demo",
+ "directory": "/tmp/demo-delta",
+ "projectID": "proj1",
+ "time": {
+  "created": 1767337200000,
+  "updated": 1767340800000
+ }
+}
