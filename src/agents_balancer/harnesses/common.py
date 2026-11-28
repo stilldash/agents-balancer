@@ -260,7 +260,7 @@ class Index:
     def forget_missing(self, roots: Iterable[str], listed: Iterable[FileRef] = ()) -> None:
         """Drop entries under scanned roots whose files are gone (not in this listing)."""
         self.seen.update(f.path for f in listed)
-        roots = tuple(r.rstrip("/") + "/" for r in roots)
+        roots = tuple(r.rstrip("/\\") + sep for r in roots for sep in {"/", os.sep})
         for k in list(self.files):
             if k not in self.seen and k.startswith(roots):
                 del self.files[k]
