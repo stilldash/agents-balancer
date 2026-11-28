@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>agents-balancer</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --fg:#1b1f24; --muted:#6a737d; --line:#e3e6ea; --track:#e9ecef;
+  --ok:#1f9d55; --warn:#d98a00; --bad:#d93025; --accent:#3b6fd8; --chip:#f0f2f5; --hover:#f3f5f8;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#121417; --card:#1b1e23; --fg:#e6e8eb; --muted:#9aa3ad; --line:#2c3138; --track:#2a2f36;
+    --ok:#3ec27a; --warn:#f0a92a; --bad:#ff6b5e; --accent:#7aa2ff; --chip:#252a31; --hover:#22262c}
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg)}
+body{font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,select{font:inherit;color:inherit}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono);font-size:12px}
+.top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;
+  padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;margin-right:auto}
+.brand .ver{font-weight:400;font-size:12px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.critical{background:var(--bad)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);
+  background:var(--card);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pill.ok{color:var(--ok)}.pill.bad{color:var(--bad)}
+button.pill{cursor:pointer}
+button.pill:hover{background:var(--hover)}
+button.pill.on{border-color:var(--accent);color:var(--accent)}
+.banner{margin:10px 14px 0;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--bad) 14%,var(--card));
+  color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 40%,transparent)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;padding:12px 14px 24px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0;container-type:inline-size}
+.card.wide{grid-column:1/-1}
+.card h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 10px;
+  display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.card h2 .count{font-weight:500;text-transform:none;letter-spacing:0}
+h3{font-size:12px;font-weight:600;margin:12px 0 6px}
+h3:first-child{margin-top:0}
+.empty{color:var(--muted);padding:4px 0}
+.bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden;flex:1;min-width:40px}
+.bar>i{display:block;height:100%;border-radius:3px;background:var(--ok)}
+.bar.warn>i{background:var(--warn)}.bar.bad>i{background:var(--bad)}.bar.unk>i{background:transparent}
+/* machine */
+.hero{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.hero b{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.tile{background:var(--chip);border-radius:7px;padding:6px 8px;min-width:0}
+.tile .k{font-size:11px;color:var(--muted)}
+.tile .v{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v.warn{color:var(--warn)}.v.bad{color:var(--bad)}
+.gate{padding:6px 8px;border-radius:7px;margin-top:4px}
+.gate.ok{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
+.gate.bad{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+.cap{display:grid;grid-template-columns:max-content 1fr max-content;gap:4px 10px;align-items:center;margin-top:10px}
+.cap .n{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right}
+/* limits */
+.lim{display:grid;grid-template-columns:52px 1fr 44px minmax(0,auto);gap:4px 10px;align-items:center}
+.lim .pct{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.lim .rs{color:var(--muted);font-size:12px;white-space:nowrap}
+.lim .plan{font-weight:400;color:var(--muted)}
+/* rows */
+.rows{display:flex;flex-direction:column}
+.r{display:grid;gap:2px 10px;align-items:center;padding:6px 0;border-top:1px solid var(--line);min-width:0}
+.r:first-child{border-top:0}
+.r .main{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r .sub{color:var(--muted);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q-run{grid-template-columns:1fr auto auto}
+.q-wait{grid-template-columns:28px 1fr auto}
+.pos{font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.prio{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;background:var(--chip);color:var(--muted)}
+.prio.high{color:var(--bad)}.prio.low{color:var(--accent)}.prio.night{color:#8b6fd6}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:4px;background:var(--chip);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.chip{font-family:var(--mono);font-size:11px;background:var(--chip);border-radius:4px;padding:1px 6px;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:2px 8px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.danger{color:var(--bad)}
+select.btn{padding:2px 4px}
+/* sessions */
+.s{grid-template-columns:72px minmax(0,1.6fr) minmax(0,1fr) 90px 120px auto;grid-template-areas:"h who meta act load ctl"}
+.s .h{grid-area:h}.s .who{grid-area:who;min-width:0}.s .meta{grid-area:meta;min-width:0}
+.s .act{grid-area:act}.s .load{grid-area:load;text-align:right}.s .ctl{grid-area:ctl;display:flex;gap:4px;justify-content:flex-end}
+.s .ttl{color:var(--muted)}
+.load .cpu{font-weight:600}
+.live{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block;margin-right:4px;vertical-align:middle}
+@container (max-width:720px){
+  .s{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"h who load" "meta meta act" "ctl ctl ctl"}
+  .s .ctl{justify-content:flex-start;margin-top:2px}
+  .s .act{text-align:right}
+}
+details>summary{cursor:pointer;color:var(--muted);padding:8px 0 2px;list-style-position:inside}
+/* report */
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:3px 12px}
+.kv .k{color:var(--muted)}
+.rep ul{margin:2px 0 6px;padding-left:18px}
+.rep li{margin:1px 0}
+.stat{display:inline-flex;flex-direction:column;background:var(--chip);border-radius:7px;padding:5px 10px;margin:0 6px 6px 0;min-width:70px}
+.stat b{font-size:16px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--muted)}
+#toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:10;
+  width:min(520px,calc(100vw - 32px))}
+.t{padding:8px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 18px rgba(0,0,0,.15);
+  border-left:4px solid var(--ok)}
+.t.bad{border-left-color:var(--bad)}
+/* narrow popover */
+@media (max-width:520px){
+  .top{padding:8px 10px}
+  main{padding:8px 10px 20px;gap:8px;grid-template-columns:1fr}
+  .card{padding:10px 11px}
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .hero b{font-size:22px}
+  .lim{grid-template-columns:44px 1fr 38px}
+  .lim .rs{grid-column:2/-1;margin-top:-3px}
+  #updated{display:none}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span id="dot" class="dot"></span>agents-balancer <span id="ver" class="ver muted"></span></div>
+  <span id="gatepill" class="pill">…</span>
+  <button id="night" class="pill" type="button" title="Toggle night mode">Night</button>
+  <span id="updated" class="muted"></span>
+</header>
+<div id="error" class="banner" hidden></div>
+<main>
+  <section class="card" id="machine"><h2>Machine</h2><div class="empty">Loading…</div></section>
+  <section class="card" id="limits"><h2>Subscription limits</h2></section>
+  <section class="card" id="queue"><h2>Queue</h2></section>
+  <section class="card wide" id="sessions"><h2>Agent sessions</h2></section>
+  <section class="card wide" id="report"><h2>Morning report</h2></section>
+</main>
+<div id="toast" aria-live="polite"></div>
+<script>
+"use strict";
+const TOKEN = new URLSearchParams(location.search).get("token") || "";
+const POLL_MS = 3000;
+const HARNESS = {"claude-code":"Claude","claude":"Claude","codex":"Codex","pi":"pi","orca":"Orca","opencode":"OpenCode",
+  "gemini":"Gemini","gemini-cli":"Gemini","cursor":"Cursor","aider":"Aider"};
+const LEVELS = ["high","normal","low","night"];
+let snap = null, now = Date.now()/1000, recentOpen = false, busy = false, timer = null;
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hname = h => HARNESS[h] || h || "?";
+const num = v => typeof v === "number" && isFinite(v);
+
+function dur(s){
+  if (!num(s)) return "?";
+  s = Math.max(0, Math.round(s));
+  if (s < 60) return s + "s";
+  let m = Math.floor(s/60); if (m < 60) return m + "m";
+  let h = Math.floor(m/60); m %= 60; if (h < 24) return m ? `${h}h ${String(m).padStart(2,"0")}m` : h + "h";
+  const d = Math.floor(h/24); h %= 24; return h ? `${d}d ${h}h` : d + "d";
+}
+const ago = t => num(t) ? dur(now - t) + " ago" : "—";
+function mem(mb){ if (!num(mb) || mb <= 0) return "0 MB"; return mb >= 1024 ? (mb/1024).toFixed(1) + " GB" : Math.round(mb) + " MB"; }
+function tok(n){ if (!num(n) || n <= 0) return "0"; if (n >= 1e6) return (n/1e6).toFixed(1) + "M"; if (n >= 1e3) return (n/1e3).toFixed(n >= 1e4 ? 0 : 1) + "k"; return String(n); }
+function lvl(p){ return p >= 90 ? "bad" : p >= 70 ? "warn" : ""; }
+function bar(frac, cls){ const w = Math.max(0, Math.min(1, frac || 0)) * 100; return `<div class="bar ${cls||""}"><i style="width:${w.toFixed(1)}%"></i></div>`; }
+const prio = p => p ? `<span class="prio ${esc(p)}">${esc(p)}</span>` : "";
+function demandText(d){ if (!d || typeof d !== "object") return ""; return Object.entries(d).map(([k,v]) => v === 1 ? k : `${k}=${v}`).join(", "); }
+
+// ---------------- API ----------------
+async function api(path, opts = {}){
+  const r = await fetch(path + (path.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(TOKEN),
+    {...opts, headers: {"X-AB-Token": TOKEN, "Content-Type": "application/json", ...(opts.headers||{})}, cache: "no-store"});
+  let body = null; try { body = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((body && body.message) || `HTTP ${r.status}`);
+  return body;
+}
+function toast(msg, ok){
+  const el = document.createElement("div"); el.className = "t" + (ok ? "" : " bad"); el.textContent = msg || (ok ? "done" : "failed");
+  $("toast").appendChild(el); setTimeout(() => el.remove(), ok ? 3500 : 7000);
+}
+async function act(action, args, confirmText){
+  if (confirmText && !confirm(confirmText)) return;
+  busy = true;
+  try { const r = await api("/api/action", {method: "POST", body: JSON.stringify({action, args})}); toast(r.message, r.ok); }
+  catch (e) { toast(String(e.message || e), false); }
+  finally { busy = false; poll(true); }
+}
+
+// ---------------- render ----------------
+function renderHeader(s){
+  const m = s.machine || {}, q = s.queue || {}, lims = s.limits || [];
+  let state = "ok";
+  if (m.pressure === "critical" || ["serious","critical"].includes(m.thermal) || Object.keys(q.paused || {}).length) state = "critical";
+  else if ((q.waiting||[]).length || q.gate || m.pressure === "warn" || m.thermal === "fair" || lims.some(l => (l.used_pct||0) >= 90)) state = "warn";
+  $("dot").className = "dot " + state;
+  $("ver").textContent = s.version ? "v" + s.version : "";
+  const g = $("gatepill");
+  g.className = "pill " + (q.gate ? "bad" : "ok");
+  g.textContent = q.gate ? "gate closed: " + q.gate : "gate open";
+  g.title = g.textContent;
+  const n = s.night || {}, nb = $("night");
+  const hours = nightHours(n);
+  const forced = n.override ?? n.forced ?? null;
+  nb.classList.toggle("on", !!n.active);
+  nb.textContent = "☾ Night " + (n.active ? "on" : "off") + (hours ? " · " + hours : "") + (forced === null || forced === undefined ? "" : " (manual)");
+  nb.title = Object.keys(n).length ? "Click to turn night mode " + (n.active ? "off" : "on") + "; Alt-click to follow the schedule" : "Night mode (priorities module not available yet)";
+  $("updated").textContent = "updated " + new Date((s.time || now) * 1000).toLocaleTimeString();
+  document.title = "agents-balancer" + (state === "ok" ? "" : state === "warn" ? " · waiting" : " · critical");
+}
+function nightHours(n){
+  if (!n) return "";
+  if (typeof n.window === "string") return n.window;
+  if (Array.isArray(n.window)) return n.window.join("–");
+  if (n.start && n.end) return `${n.start}–${n.end}`;
+  return "";
+}
+
+function renderMachine(s){
+  const m = s.machine || {}, q = s.queue || {};
+  const free = m.free_pct;
+  const pc = {critical:"bad", warn:"warn"}[m.pressure] || "";
+  const tc = {critical:"bad", serious:"bad", fair:"warn"}[m.thermal] || "";
+  let h = `<h2>Machine</h2>
+    <div class="hero"><b>${num(free) ? Math.round(free) + "%" : "?"}</b><span class="muted">memory available</span></div>
+    ${bar(num(free) ? free/100 : 0, num(free) ? (free < 10 ? "bad" : free < 20 ? "warn" : "") : "unk")}
+    <div class="tiles">
+      <div class="tile"><div class="k">Pressure</div><div class="v ${pc}">${esc(m.pressure ?? "?")}</div></div>
+      <div class="tile"><div class="k">Swap</div><div class="v">${num(m.swap_gb) ? m.swap_gb.toFixed(1) + " GB" : "?"}</div></div>
+      <div class="tile"><div class="k">Thermal</div><div class="v ${tc}">${esc(m.thermal ?? "?")}</div></div>
+      <div class="tile"><div class="k">Disk free</div><div class="v">${num(m.disk_free_gb) ? Math.round(m.disk_free_gb) + " GB" : "?"}</div></div>
+    </div>
+    <div class="gate ${q.gate ? "bad" : "ok"}">${q.gate ? "Gate closed — " + esc(q.gate) : "Gate open — new heavy work is admitted"}</div>`;
+  const cap = q.capacity || {}, use = q.usage || {};
+  const keys = Object.keys(cap);
+  if (keys.length){
+    h += `<div class="cap">`;
+    for (const k of keys){
+      const c = cap[k], u = use[k] || 0, f = c ? u/c : 0;
+      h += `<span class="muted">${esc(k)}</span>${bar(f, f >= 1 ? "bad" : f >= .75 ? "warn" : "")}<span class="n">${+u.toFixed(1)} / ${+(+c).toFixed(1)}</span>`;
+    }
+    if (num(q.max_sessions) && q.max_sessions > 0){
+      const f = (q.sessions_admitted||0) / q.max_sessions;
+      h += `<span class="muted">sessions</span>${bar(f, f >= 1 ? "warn" : "")}<span class="n">${q.sessions_admitted||0} / ${q.max_sessions}</span>`;
+    }
+    h += `</div>`;
+  }
+  $("machine").innerHTML = h;
+}
+
+function renderLimits(s){
+  const lims = s.limits || [];
+  let h = `<h2>Subscription limits</h2>`;
+  if (!lims.length){ $("limits").innerHTML = h + `<div class="empty">unknown — no usage data from any harness yet</div>`; return; }
+  const by = {};
+  for (const l of lims) (by[l.harness] = by[l.harness] || []).push(l);
+  for (const [hn, ls] of Object.entries(by)){
+    const plan = ls.find(l => l.plan)?.plan;
+    h += `<h3>${esc(hname(hn))} ${plan ? `<span class="plan">· ${esc(plan)}</span>` : ""}</h3><div class="lim">`;
+    for (const l of ls){
+      const p = l.used_pct, known = num(p);
+      const rs = num(l.resets_at) ? "resets in " + dur(l.resets_at - now) : "";
+      const src = `source: ${l.source || "?"}` + (num(l.observed_at) ? `, seen ${ago(l.observed_at)}` : "");
+      h += `<span title="${esc(src)}">${esc(l.name)}</span>${bar(known ? p/100 : 0, known ? lvl(p) : "unk")}
+        <span class="pct">${known ? Math.round(p) + "%" : `<span class="muted">unknown</span>`}</span><span class="rs">${esc(rs)}</span>`;
+    }
+    h += `</div>`;
+  }
+  $("limits").innerHTML = h;
+}
+
+function renderQueue(s){
+  const q = s.queue || {}, run = q.running || [], wait = q.waiting || [], paused = Object.entries(q.paused || {});
+  let h = `<h2>Queue <span class="sp"></span><span class="count muted">${run.length} running · ${wait.length} waiting${paused.length ? " · " + paused.length + " paused" : ""}</span></h2>`;
+  h += `<h3>Running</h3>`;
+  if (!run.length) h += `<div class="empty">Nothing heavy is running.</div>`;
+  else h += `<div class="rows">` + run.map(r => `<div class="r q-run">
+      <div class="main" title="${esc(r.label)}">${esc(r.label || r.id)} ${r.background ? `<span class="prio">background</span>` : ""}</div>
+      <span class="num">${dur(r.age_s)}</span>
+      <button class="btn danger" data-act="release" data-id="${esc(r.id)}" title="Release this lease">Release</button>
+      <div class="sub" style="grid-column:1/-1">${prio(r.priority)} ${esc(demandText(r.demand))}${r.session ? " · " + esc(r.session) : ""}</div>
+    </div>`).join("") + `</div>`;
+  h += `<h3>Waiting</h3>`;
+  if (!wait.length) h += `<div class="empty">No one is waiting.</div>`;
+  else h += `<div class="rows">` + wait.map((w, i) => `<div class="r q-wait">
+      <span class="pos">#${i+1}</span>
+      <div class="main" title="${esc(w.label)}">${esc(w.label || w.id)}</div>
+      <span class="num">${dur(w.age_s)}</span>
+      <div class="sub" style="grid-column:2/-1">${prio(w.priority)} ${esc(w.reason || "")}${w.session ? " · " + esc(w.session) : ""}</div>
+    </div>`).join("") + `</div>`;
+  if (paused.length){
+    h += `<h3>Paused processes</h3><div class="rows">` + paused.map(([pid, p]) => `<div class="r q-run">
+      <div class="main mono" title="${esc(p.command)}">${esc(p.command || "pid " + pid)}</div>
+      <span class="num">${num(p.since) ? dur(now - p.since) : ""}</span><span class="muted">pid ${esc(pid)}</span>
+      <div class="sub" style="grid-column:1/-1">${esc(p.why || "")}${p.dry_run ? " · dry run (not enforced)" : ""}</div>
+    </div>`).join("") + `</div>`;
+  }
+  $("queue").innerHTML = h;
+}
+
+function prioSelect(x){
+  const cur = x.priority || "";
+  const proj = x.project;
+  let o = `<option value="" disabled selected>${cur ? "priority: " + esc(cur) : "priority…"}</option><optgroup label="This session">`;
+  o += LEVELS.map(l => `<option value="session:${l}">${l}${l === cur ? " ✓" : ""}</option>`).join("");
+  o += `<option value="session:clear">clear override</option></optgroup>`;
+  if (proj) o += `<optgroup label="Project ${esc(proj)}">` + LEVELS.map(l => `<option value="project:${l}">${l}</option>`).join("") + `<option value="project:clear">clear override</option></optgroup>`;
+  return `<select class="btn" data-act="prio" data-h="${esc(x.harness)}" data-id="${esc(x.id)}" data-p="${esc(proj || "")}" aria-label="Set priority">${o}</select>`;
+}
+
+function sessionRow(x){
+  const tokens = (x.tokens_in||0) + (x.tokens_out||0);
+  const meta = [x.model, tokens ? tok(tokens) + " tok" : null, x.tokens_cache ? tok(x.tokens_cache) + " cached" : null].filter(Boolean).join(" · ");
+  const heavy = (x.heavy || []).length ? `<div class="chips">${x.heavy.slice(0, 6).map(c => `<span class="chip" title="${esc(c)}">${esc(c)}</span>`).join("")}</div>` : "";
+  const ctl = x.live ? `${prioSelect(x)}
+      <button class="btn" data-act="pause" data-h="${esc(x.harness)}" data-id="${esc(x.id)}" ${(x.heavy||[]).length ? "" : "disabled"} title="Pause heavy child processes (never the agent)">Pause</button>
+      <button class="btn" data-act="resume" data-h="${esc(x.harness)}" data-id="${esc(x.id)}">Resume</button>` : prioSelect(x);
+  return `<div class="r s">
+    <span class="h"><span class="badge">${esc(hname(x.harness))}</span></span>
+    <div class="who"><div class="main">${x.live ? `<span class="live" title="live"></span>` : ""}<b>${esc(x.project || "—")}</b> <span class="ttl" title="${esc(x.title)}">${esc(x.title || x.id)}</span></div>${heavy}</div>
+    <div class="meta sub" title="${esc(meta)}">${esc(meta) || "&nbsp;"} ${prio(x.priority)}</div>
+    <span class="act sub">${ago(x.last_active)}</span>
+    <span class="load num">${x.live ? `<span class="cpu">${Math.round(x.cpu_pct||0)}%</span> cpu · ${mem(x.mem_mb)}` : `<span class="muted">—</span>`}</span>
+    <div class="ctl">${ctl}</div>
+  </div>`;
+}
+
+function renderSessions(s){
+  const all = s.sessions || [];
+  const key = x => [x.cpu_pct || 0, x.mem_mb || 0];
+  const live = all.filter(x => x.live).sort((a, b) => { const [ac, am] = key(a), [bc, bm] = key(b); return bc - ac || bm - am; });
+  const recent = all.filter(x => !x.live).sort((a, b) => (b.last_active || 0) - (a.last_active || 0));
+  let h = `<h2>Agent sessions <span class="sp"></span><span class="count muted">${live.length} live · ${recent.length} recent</span></h2>`;
+  if (!all.length){ $("sessions").innerHTML = h + `<div class="empty">No agent sessions found yet.</div>`; return; }
+  h += live.length ? `<div class="rows">${live.map(sessionRow).join("")}</div>` : `<div class="empty">No live sessions.</div>`;
+  if (recent.length) h += `<details id="recent" ${recentOpen ? "open" : ""}><summary>Recent sessions (${recent.length})</summary><div class="rows">${recent.slice(0, 50).map(sessionRow).join("")}</div></details>`;
+  $("sessions").innerHTML = h;
+  const d = $("recent"); if (d) d.addEventListener("toggle", () => recentOpen = d.open);
+}
+
+const LABELS = {ran:"Ran", runs:"Ran", completed:"Completed", waits:"Waits", waited:"Waits", pauses:"Pauses", paused:"Pauses",
+  kills:"Kills", killed:"Kills", period:"Period", since:"Since", until:"Until"};
+function label(k){ return LABELS[k] || k.replace(/_(s|seconds)$/, "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase()); }
+function fmtScalar(k, v){
+  if (typeof v === "number" && /(^|_)(at|since|until|start|end|time)$/.test(k) && v > 1e9) return new Date(v * 1000).toLocaleString();
+  if (typeof v === "number" && /(_s|seconds)$/.test(k)) return dur(v);
+  if (typeof v === "boolean") return v ? "yes" : "no";
+  return String(v);
+}
+function fmtItem(v){
+  if (v === null || typeof v !== "object") return esc(v);
+  const main = v.label || v.command || v.name || v.title || v.session || v.id;
+  const rest = Object.entries(v).filter(([k, x]) => x !== main && x !== null && typeof x !== "object").map(([k, x]) => `${esc(label(k))}: ${esc(fmtScalar(k, x))}`);
+  return (main ? `<b>${esc(main)}</b> ` : "") + `<span class="muted">${rest.join(" · ")}</span>`;
+}
+function renderReport(s){
+  const r = s.report;
+  let h = `<h2>Morning report</h2>`;
+  if (!r || (typeof r === "object" && !Object.keys(r).length)){ $("report").innerHTML = h + `<div class="empty">No overnight report yet.</div>`; return; }
+  if (typeof r === "string"){ $("report").innerHTML = h + `<pre class="mono">${esc(r)}</pre>`; return; }
+  const stats = [], kv = [], lists = [];
+  for (const [k, v] of Object.entries(r)){
+    if (typeof v === "number" && !/(^|_)(at|since|until|start|end|time)$/.test(k)) stats.push([k, v]);
+    else if (Array.isArray(v)) { stats.push([k, v.length]); lists.push([k, v]); }
+    else if (v && typeof v === "object") lists.push([k, Object.entries(v).map(([a, b]) => b && typeof b === "object" ? {name: a, ...b} : `${a}: ${b}`)]);
+    else if (v !== null && v !== "") kv.push([k, v]);
+  }
+  h += `<div class="rep">`;
+  const text = r.text || r.summary;
+  if (typeof text === "string") h += `<p>${esc(text)}</p>`;
+  if (stats.length) h += `<div>` + stats.map(([k, v]) => `<span class="stat"><b>${esc(fmtScalar(k, v))}</b><span>${esc(label(k))}</span></span>`).join("") + `</div>`;
+  const kvs = kv.filter(([k]) => k !== "text" && k !== "summary");
+  if (kvs.length) h += `<div class="kv">` + kvs.map(([k, v]) => `<span class="k">${esc(label(k))}</span><span>${esc(fmtScalar(k, v))}</span>`).join("") + `</div>`;
+  for (const [k, v] of lists){
+    if (!v.length) continue;
+    h += `<h3>${esc(label(k))}</h3><ul>` + v.slice(0, 30).map(x => `<li>${fmtItem(x)}</li>`).join("") + (v.length > 30 ? `<li class="muted">… ${v.length - 30} more</li>` : "") + `</ul>`;
+  }
+  $("report").innerHTML = h + `</div>`;
+}
+
+function render(s){
+  now = num(s.time) ? s.time : Date.now()/1000;
+  for (const f of [renderHeader, renderMachine, renderLimits, renderQueue, renderSessions, renderReport]){
+    try { f(s); } catch (e) { console.error(f.name, e); }
+  }
+}
+
+async function poll(force){
+  clearTimeout(timer);
+  const a = document.activeElement;
+  const interacting = a && a.tagName === "SELECT";
+  if ((!interacting && !busy) || force){
+    try {
+      snap = await api("/api/snapshot");
+      $("error").hidden = true;
+      if (!interacting || force) render(snap);
+    } catch (e) {
+      $("error").hidden = false;
+      $("error").textContent = "Cannot reach the agents-balancer dashboard server: " + (e.message || e);
+    }
+  }
+  timer = setTimeout(poll, document.hidden ? POLL_MS * 4 : POLL_MS);
+}
+
+// ---------------- events ----------------
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]");
+  if (!b || b.disabled) return;
+  const {act: a, id, h} = b.dataset;
+  if (a === "release") act("release_lease", {lease_id: id}, "Release this lease? The process keeps running but no longer counts against capacity.");
+  else if (a === "pause") act("pause_session", {harness: h, session_id: id});
+  else if (a === "resume") act("resume_session", {harness: h, session_id: id});
+});
+document.addEventListener("change", e => {
+  const sel = e.target.closest("select[data-act=prio]");
+  if (!sel) return;
+  const [scope, level] = sel.value.split(":");
+  const {h, id, p} = sel.dataset;
+  const target = scope === "project" ? "project:" + p : `session:${h}:${id}`;
+  sel.blur();
+  if (level === "clear") act("clear_priority", {target});
+  else act("set_priority", {target, level});
+});
+$("night").addEventListener("click", e => {
+  const n = (snap && snap.night) || {};
+  act("set_night_mode", {on: e.altKey ? null : !n.active});
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+poll();
+</script>
+</body>
+</html>

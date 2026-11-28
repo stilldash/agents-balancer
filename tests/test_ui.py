@@ -1,0 +1,202 @@
+import json
+import time
+import unittest
+import urllib.error
+import urllib.request
+
+import helpers  # noqa: F401  (sets sys.path and test env)
+from agents_balancer.ui import demo, model, server
+
+
+def _req(url, data=None, headers=None, method=None):
+    r = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    try:
+        with urllib.request.urlopen(r, timeout=5) as resp:
+            return resp.status, resp.headers, resp.read()
+    except urllib.error.HTTPError as e:
+        with e:
+            return e.code, e.headers, e.read()
+
+
+class ServerTests(unittest.TestCase):
+    def setUp(self):
+        self.calls = 0
+        self.actions = []
+
+        def provider():
+            self.calls += 1
+            return demo.snapshot()
+
+        def dispatch(name, args):
+            self.actions.append((name, args))
+            if name == "boom":
+                raise RuntimeError("kaboom")
+            if name == "missing":
+                raise ImportError("no priorities", name="agents_balancer.priorities")
+            return {"ok": True, "message": f"did {name}"}
+
+        self.provider = server.CachedProvider(provider, ttl=60)
+        self.srv = server.DashboardServer(self.provider, dispatch, port=0).start()
+        self.base = f"http://127.0.0.1:{self.srv.port}"
+        self.tok = self.srv.token
+
+    def tearDown(self):
+        self.srv.stop()
+
+    def test_port_is_random_and_never_8765(self):
+        self.assertNotEqual(self.srv.port, 8765)
+        self.assertGreater(self.srv.port, 0)
+        with self.assertRaises(ValueError):
+            server.DashboardServer(self.provider, lambda n, a: {}, port=8765)
+
+    def test_token_required(self):
+        for path in ("/", "/api/snapshot", "/api/snapshot?token=wrong"):
+            code, _, _ = _req(self.base + path)
+            self.assertEqual(code, 403, path)
+        code, _, _ = _req(self.base + "/api/action", data=b'{"action":"x"}', method="POST",
+                          headers={"Content-Type": "application/json"})
+        self.assertEqual(code, 403)
+        self.assertEqual(self.actions, [])
+
+    def test_foreign_host_header_rejected(self):
+        code, _, _ = _req(f"{self.base}/api/snapshot?token={self.tok}", headers={"Host": "evil.example:80"})
+        self.assertEqual(code, 403)
+
+    def test_snapshot_json_and_cache(self):
+        code, hdr, body = _req(f"{self.base}/api/snapshot", headers={server.TOKEN_HEADER: self.tok})
+        self.assertEqual(code, 200)
+        self.assertIn("application/json", hdr["Content-Type"])
+        snap = json.loads(body)
+        for key in ("machine", "queue", "sessions", "limits", "night", "report"):
+            self.assertIn(key, snap)
+        _req(f"{self.base}/api/snapshot?token={self.tok}")
+        self.assertEqual(self.calls, 1)  # second request served from the cache
+
+    def test_post_action(self):
+        body = json.dumps({"action": "set_priority", "args": {"target": "project:x", "level": "low"}}).encode()
+        code, _, out = _req(f"{self.base}/api/action?token={self.tok}", data=body, method="POST",
+                            headers={"Content-Type": "application/json"})
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(out), {"ok": True, "message": "did set_priority"})
+        self.assertEqual(self.actions, [("set_priority", {"target": "project:x", "level": "low"})])
+
+    def test_action_errors_become_messages(self):
+        for name, want in (("boom", "kaboom"), ("missing", "not available")):
+            body = json.dumps({"action": name, "args": {}}).encode()
+            code, _, out = _req(f"{self.base}/api/action", data=body, method="POST",
+                                headers={server.TOKEN_HEADER: self.tok})
+            res = json.loads(out)
+            self.assertEqual(code, 200)
+            self.assertFalse(res["ok"])
+            self.assertIn(want, res["message"])
+        code, _, _ = _req(f"{self.base}/api/action?token={self.tok}", data=b"not json", method="POST")
+        self.assertEqual(code, 400)
+
+    def test_index_served(self):
+        code, hdr, body = _req(f"{self.base}/?token={self.tok}")
+        self.assertEqual(code, 200)
+        self.assertIn("text/html", hdr["Content-Type"])
+        self.assertIn(b"/api/snapshot", body)
+        self.assertIn("frame-ancestors 'none'", hdr["Content-Security-Policy"])
+        self.assertNotIn(b"http://", body.replace(b"http://127.0.0.1", b""))  # no CDN
+
+
+class DispatcherTests(unittest.TestCase):
+    def test_unknown_action_and_bad_level(self):
+        d = server.make_dispatcher({})
+        self.assertFalse(server.safe_dispatch(d, "nope", {})["ok"])
+        self.assertIn("unknown level", server.safe_dispatch(d, "set_priority", {"target": "x", "level": "max"})["message"])
+        self.assertIn("missing argument", server.safe_dispatch(d, "release_lease", {})["message"])
+
+    def test_pause_all_without_heavy_sessions(self):
+        r = server.pause_all({}, {"sessions": [{"live": True, "heavy": []}]})
+        self.assertTrue(r["ok"])
+        self.assertIn("no live sessions", r["message"])
+
+    def test_cached_provider_ttl(self):
+        n = []
+        p = server.CachedProvider(lambda: n.append(1) or {"n": len(n)}, ttl=0.05)
+        p(), p()
+        self.assertEqual(len(n), 1)
+        time.sleep(0.06)
+        p()
+        self.assertEqual(len(n), 2)
+        p.invalidate()
+        p()
+        self.assertEqual(len(n), 3)
+
+
+class ModelTests(unittest.TestCase):
+    def setUp(self):
+        self.snap = demo.snapshot()
+
+    def test_icon_state(self):
+        self.assertEqual(model.icon_state(None), model.WARN)
+        s = {"machine": {"pressure": "normal", "free_pct": 60, "thermal": "nominal"}, "queue": {}, "limits": []}
+        self.assertEqual(model.icon_state(s), model.OK)
+        s["queue"]["waiting"] = [{"id": "w"}]
+        self.assertEqual(model.icon_state(s), model.WARN)
+        s["queue"]["paused"] = {"123": {}}
+        self.assertEqual(model.icon_state(s), model.CRITICAL)
+        self.assertEqual(model.icon_state({"machine": {"pressure": "critical"}}), model.CRITICAL)
+        self.assertEqual(model.icon_state({"limits": [{"used_pct": 95}]}), model.WARN)
+
+    def test_status_line(self):
+        self.assertEqual(model.status_line(self.snap), "mem 41% free · 2 running · 2 waiting")
+        self.assertEqual(model.status_line({}), "no data yet")
+        self.assertEqual(model.status_line({"machine": {}, "queue": {}}), "mem ? · 0 running · 0 waiting")
+
+    def test_limit_lines(self):
+        self.assertEqual(model.limit_lines(self.snap),
+                         ["Claude 5h 23% · 7d 41%", "Codex 5h 19% · wk 92%", "pi spend unknown"])
+        self.assertEqual(model.limit_lines({"limits": []}), [])
+
+    def test_top_sessions_sorted_by_load(self):
+        lines = model.top_session_lines(self.snap)
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(lines[0].startswith("Claude · web-shop"))
+        self.assertIn("3.8 GB", lines[0])
+        self.assertTrue(lines[1].startswith("Codex · data-pipeline"))
+        self.assertEqual(model.top_session_lines({"sessions": [{"live": False}]}), [])
+
+    def test_gauge_and_title(self):
+        g = model.gauge_levels(self.snap)
+        self.assertEqual(len(g), 3)
+        self.assertAlmostEqual(g[0], 0.59)
+        self.assertEqual(g[1], 1.0)  # someone is waiting
+        self.assertAlmostEqual(g[2], 0.92)
+        self.assertEqual(model.gauge_levels(None), [0.0, 0.0, 0.0])
+        self.assertEqual(model.title_text(self.snap), "41% ·2w")
+
+    def test_fmt(self):
+        self.assertEqual(model.fmt_duration(45), "45s")
+        self.assertEqual(model.fmt_duration(2 * 3600 + 13 * 60), "2h 13m")
+        self.assertEqual(model.fmt_duration(3 * 86400), "3d")
+        self.assertEqual(model.fmt_mem(512), "512 MB")
+        self.assertIn("resets in", model.resets_in({"resets_at": time.time() + 600}))
+
+
+class TrayIconTests(unittest.TestCase):
+    def test_render_icon_if_pillow(self):
+        try:
+            import PIL  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        from agents_balancer.ui import tray
+        img = tray.render_icon(demo.snapshot(), size=32)
+        self.assertEqual(img.size, (32, 32))
+        self.assertEqual(tray.render_icon(None).size, (64, 64))
+
+    def test_tray_without_pystray_exits_2(self):
+        try:
+            import pystray  # noqa: F401
+            import PIL  # noqa: F401
+            self.skipTest("tray extras installed")
+        except ImportError:
+            pass
+        from agents_balancer.ui import tray
+        self.assertEqual(tray.run({}), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
