@@ -1,0 +1,18 @@
+{
+ "id": "msg_2",
+ "role": "assistant",
+ "modelID": "oc-model",
+ "providerID": "p",
+ "tokens": {
+  "input": 7,
+  "output": 8,
+  "reasoning": 2,
+  "cache": {
+   "read": 9,
+   "write": 1
+  }
+ },
+ "time": {
+  "created": 1767340800000
+ }
+}

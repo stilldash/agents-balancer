@@ -1,0 +1,29 @@
+{
+ "sessionId": "gem-demo-1",
+ "projectHash": "543dc7020a39a931526185a485de22be4f91197c28e78c279a7b70feda63abd4",
+ "startTime": "2026-01-02T07:00:00.000Z",
+ "lastUpdated": "2026-01-02T07:05:00.000Z",
+ "messages": [
+  {
+   "id": "1",
+   "timestamp": "2026-01-02T07:00:00.000Z",
+   "type": "user",
+   "content": "List the files"
+  },
+  {
+   "id": "2",
+   "timestamp": "2026-01-02T07:00:03.000Z",
+   "type": "gemini",
+   "content": "ok",
+   "model": "gemini-test",
+   "tokens": {
+    "input": 50,
+    "output": 6,
+    "cached": 20,
+    "thoughts": 4,
+    "tool": 0,
+    "total": 60
+   }
+  }
+ ]
+}
