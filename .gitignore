@@ -3,3 +3,5 @@ __pycache__/
 .DS_Store
 bench/results/raw/
 bench/out/
+.venv/
+*.egg-info/

@@ -1,0 +1,83 @@
+"""Add or remove agents-balancer hooks in a Claude Code settings.json without touching anything else.
+
+Our entries are recognised by their command: `agents-balancer hook claude` (any path, optionally
+quoted, optionally `.exe`) or `... -m agents_balancer hook claude`. A backup is written next to the
+file before the first change (SETTINGS_JSON.bak-agents-balancer).
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from pathlib import Path
+
+MARK = "agents-balancer hook claude"
+_OURS = re.compile(r"agents[-_]balancer(\.exe)?\"?\s+hook\s+claude")
+MATCH = "Bash|mcp__blender__.*"
+EVENTS = {"PreToolUse": (MATCH, 3600), "PostToolUse": (MATCH, 30), "PostToolUseFailure": (MATCH, 30),
+          "SessionEnd": (None, 30)}
+
+
+def is_ours(command: str) -> bool:
+    return bool(_OURS.search(command or ""))
+
+
+def strip(settings: dict) -> dict:
+    hooks = settings.get("hooks", {})
+    for ev in list(hooks):
+        groups = []
+        for g in hooks[ev]:
+            hs = [h for h in g.get("hooks", []) if not is_ours(h.get("command", ""))]
+            if hs:
+                groups.append({**g, "hooks": hs})
+        if groups:
+            hooks[ev] = groups
+        else:
+            del hooks[ev]
+    if "hooks" in settings and not settings["hooks"]:
+        del settings["hooks"]
+    return settings
+
+
+def merged(settings: dict, action: str, command: str = "") -> dict:
+    """Settings with our hooks removed, then (for install) added back with `command`."""
+    settings = strip(json.loads(json.dumps(settings)))
+    if action == "install":
+        hooks = settings.setdefault("hooks", {})
+        for ev, (matcher, timeout) in EVENTS.items():
+            g = {"hooks": [{"type": "command", "command": command, "timeout": timeout}]}
+            if matcher:
+                g = {"matcher": matcher, **g}
+            hooks.setdefault(ev, []).append(g)
+    return settings
+
+
+def apply(action: str, path: str | Path, command: str = "", dry_run: bool = False, log=print) -> bool:
+    """install | uninstall our hooks in the settings file. Returns True when the file changed (or would)."""
+    path = Path(path).expanduser()
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    settings = json.loads(text) if text.strip() else {}
+    new = merged(settings, action, command)
+    if json.dumps(new, sort_keys=True) == json.dumps(settings, sort_keys=True):
+        log(f"  claude: {path} already up to date")
+        return False
+    verb = "add hooks to" if action == "install" else "remove hooks from"
+    if dry_run:
+        log(f"  would: {verb} {path} (backup .bak-agents-balancer)")
+        return True
+    path.parent.mkdir(parents=True, exist_ok=True)
+    bak = path.with_name(path.name + ".bak-agents-balancer")
+    if path.exists() and not bak.exists():
+        shutil.copy2(path, bak)
+    tmp = path.with_name(path.name + ".tmp-agents-balancer")
+    tmp.write_text(json.dumps(new, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    log(f"  claude: {'added hooks to' if action == 'install' else 'removed hooks from'} {path}")
+    return True
+
+
+def main(argv: list[str]) -> int:
+    """python3 settings_merge.py install|uninstall SETTINGS_JSON "COMMAND" """
+    action, path = argv[0], argv[1]
+    apply(action, path, argv[2] if len(argv) > 2 else "")
+    return 0

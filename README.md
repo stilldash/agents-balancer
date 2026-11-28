@@ -49,14 +49,20 @@ Fan RPM is not available without root and is not used. Design notes: [docs/decis
 
 ## Install
 
-Requirements: macOS, Python 3.11+ (no packages), `node` only for running the pi-extension test.
+Requirements: macOS, Linux or Windows, Python 3.11+. `psutil` is used when installed (required on
+Windows; optional on macOS/Linux). `node` only for running the pi-extension test.
 
 ```bash
 git clone <this repo> ~/agents-balancer && cd ~/agents-balancer
 ./install.sh            # CLI + Claude Code hooks + pi extension + watchdog in dry-run
 ```
 
-What it changes (all reversible with `./uninstall.sh`, which moves removed files to the Trash):
+Without a checkout (any OS, including Windows): `pip install .` then `agents-balancer install`
+(`--only claude,pi,service`, `--enforce`, `--with-tray`, `--print`); `agents-balancer uninstall` reverses it.
+`install.sh` / `uninstall.sh` are thin wrappers around these commands that also add the CLI symlink.
+
+What it changes (all reversible with `./uninstall.sh`, which moves removed files to the trash;
+on Windows they are renamed to `*.bak`):
 
 | piece | where |
 |---|---|
@@ -64,9 +70,9 @@ What it changes (all reversible with `./uninstall.sh`, which moves removed files
 | config | `~/.config/agents-balancer/config.toml` (copied from `config.example.toml` if absent) |
 | Claude Code | adds 4 hook entries to `~/.claude/settings.json` (backup `settings.json.bak-agents-balancer`); nothing else in the file is touched |
 | pi / Orca | symlink `~/.pi/agent/extensions/agents-balancer.ts` |
-| watchdog | launchd agent `dev.agents-balancer.watchdog`, log in `~/.local/state/agents-balancer/watchdog.log` |
+| watchdog | macOS: launchd agent `dev.agents-balancer.watchdog` (log `~/.local/state/agents-balancer/watchdog.log`); Linux: systemd --user unit `dev.agents-balancer.watchdog.service`; Windows: logon task `dev.agents-balancer.watchdog` (`pythonw -m agents_balancer watchdog`). Manage alone with `agents-balancer service install\|uninstall\|status` |
 
-Options: `--only claude,pi,watchdog`, `--enforce` (watchdog really signals), `--print` (show, change nothing).
+Options: `--only claude,pi,service`, `--with-tray`, `--enforce` (watchdog really signals), `--print` (show, change nothing).
 Watch `agents-balancer status` and the watchdog log for a night or two in dry-run, then
 `./install.sh --enforce` (or `enforce = true` in the config).
 
@@ -188,7 +194,8 @@ extension loaded in node with a fake pi API, settings merge/unmerge, and offload
 
 ## Limitations
 
-- macOS only for the watchdog metrics (the queue itself is portable).
+- Metrics are tuned on macOS; Linux (PSI, /proc, /sys/class/thermal) is tested in a container, Windows
+  (psutil) is not yet tested on a real machine. Thermal state is unknown on Windows.
 - Rules are regexes over the command text: `bash run_everything.sh` that starts Blender inside is not
   recognised unless a rule matches it. The watchdog still sees the Blender process.
 - Pausing a process does not free its memory; only the kill step does.

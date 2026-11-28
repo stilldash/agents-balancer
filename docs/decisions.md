@@ -95,3 +95,16 @@ The first calm-machine series used a bench gate of "available at start − 12 po
 machine), which with headroom projection let only one 1.5 GB hog run at a time and made agents-balancer
 look 4× slower than baseline. The bench now uses the real defaults (gate 20%, pause 10%) and only
 tightens them when the machine starts already loaded. That series is kept in `bench/results/archive-v2`.
+
+## 15. Platform layer: Linux and Windows
+Linux has no "available %" sysctl, so `free_pct` is MemAvailable / MemTotal and pressure comes from
+PSI (`/proc/pressure/memory`): `full avg10 > 10` (all tasks stalled on memory) or < 5% available is
+critical, `some avg10 > 10` is warn. Without PSI and on Windows pressure is derived from available %
+alone (< 5% critical, < 10% warn). Linux footprint is VmRSS + VmSwap, the closest cheap analogue of
+macOS's physical footprint (it counts pages pushed out to swap). Linux thermal maps the hottest zone
+against its own trip points (active -> fair, passive -> serious, hot/critical -> critical); Windows
+thermal is unknown (-1) because there is no unprivileged API. The Windows watchdog is a Task Scheduler
+logon task registered from XML rather than `schtasks /SC ONLOGON` flags: the flag form defaults to
+"don't start on battery" and a 72-hour run limit, both wrong for a daemon. If the task can't be
+created, a hidden-window script in the Startup folder is used. A Windows task is ended with
+TerminateProcess, so `uninstall` resumes anything still recorded as paused after stopping it.
