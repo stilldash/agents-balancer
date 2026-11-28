@@ -80,7 +80,7 @@ class Gemini(Adapter):
     @staticmethod
     def project_dir(tmp_dir: Path, hint_dirs: set[str]) -> str | None:
         try:
-            return (tmp_dir / ".project_root").read_text().strip() or None
+            return (tmp_dir / ".project_root").read_text(encoding="utf-8", errors="replace").strip() or None
         except OSError:
             pass
         for d in hint_dirs:

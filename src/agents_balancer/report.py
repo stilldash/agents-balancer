@@ -152,7 +152,7 @@ def save(cfg: dict, r: dict, home: Path | None = None) -> Path:
     d = (home or cfgmod.home()) / "reports"
     d.mkdir(parents=True, exist_ok=True)
     p = d / (datetime.fromtimestamp(r["until"]).strftime("%Y-%m-%d") + ".md")
-    p.write_text(render(r))
+    p.write_text(render(r), encoding="utf-8")
     return p
 
 

@@ -43,7 +43,7 @@ class Queue:
     def _locked(self):
         with locked(self.lock_path):
             try:
-                st = json.loads(self.state_path.read_text())
+                st = json.loads(self.state_path.read_text(encoding="utf-8"))
             except (FileNotFoundError, json.JSONDecodeError):
                 st = {}
             st.setdefault("leases", {})
@@ -52,7 +52,7 @@ class Queue:
             st.setdefault("paused", {})
             yield st
             tmp = self.state_path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(st, indent=1))
+            tmp.write_text(json.dumps(st, indent=1), encoding="utf-8")
             os.replace(tmp, self.state_path)
 
     def read(self) -> dict:
@@ -62,7 +62,7 @@ class Queue:
 
     def log(self, event: str, **kw) -> None:
         kw = {"t": round(time.time(), 2), "event": event, **kw}
-        with open(self.log_path, "a") as f:
+        with open(self.log_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(kw) + "\n")
 
     # ---------- garbage collection ----------

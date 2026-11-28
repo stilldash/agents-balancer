@@ -293,7 +293,19 @@ def build_parser() -> argparse.ArgumentParser:
 EXTENSIONS = ["service", "harnesses.cli", "ui.cli", "priorities", "report", "mcp_server"]
 
 
+def _utf8_stdio() -> None:
+    """Hooks and harnesses speak UTF-8 JSON; Windows consoles and pipes default to a code page."""
+    if os.name != "nt":
+        return
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_stdio()
     argv = list(sys.argv[1:] if argv is None else argv)
     tail = None
     if "--" in argv and argv[0] in ("run", "offload"):

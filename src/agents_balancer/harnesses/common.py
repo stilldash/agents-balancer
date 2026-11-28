@@ -143,7 +143,7 @@ def atomic_write_json(path: Path, data, indent: int | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix="." + path.name, dir=str(path.parent))
     try:
-        with os.fdopen(fd, "w") as f:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=indent, separators=None if indent else (",", ":"))
         os.replace(tmp, path)
     except BaseException:
@@ -177,7 +177,7 @@ class Index:
         self.stats = {"hit": 0, "grow": 0, "full": 0, "partial": 0}
         if path is not None:
             try:
-                with open(path) as f:
+                with open(path, encoding="utf-8", errors="replace") as f:
                     data = json.load(f)
                 if data.get("version") == INDEX_VERSION and isinstance(data.get("files"), dict):
                     self.files = data["files"]

@@ -1,3 +1,4 @@
+import sys
 """Claude Code hook and pi extension, driven end to end through the CLI."""
 import json
 import os
@@ -11,6 +12,8 @@ from pathlib import Path
 from helpers import ROOT
 
 BIN = str(ROOT / "bin" / "agents-balancer")
+# bin/agents-balancer is a POSIX shell script; Windows runs the module (or the installed .exe)
+CLI = [BIN] if os.name != "nt" else [sys.executable, "-m", "agents_balancer"]
 
 
 class HookTests(unittest.TestCase):
@@ -18,12 +21,12 @@ class HookTests(unittest.TestCase):
         self.env = dict(os.environ, AGENTS_BALANCER_HOME=tempfile.mkdtemp(prefix="ns-hook-"))
 
     def hook(self, agent, payload, timeout=20):
-        r = subprocess.run([BIN, "hook", agent], input=json.dumps(payload), capture_output=True, text=True,
+        r = subprocess.run([*CLI, "hook", agent], input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8",
                            env=self.env, timeout=timeout)
         return r
 
     def status(self):
-        return json.loads(subprocess.run([BIN, "status", "--json"], capture_output=True, text=True,
+        return json.loads(subprocess.run([*CLI, "status", "--json"], capture_output=True, text=True, encoding="utf-8",
                                          env=self.env).stdout)
 
     def test_claude_light_command_passes_silently(self):
@@ -46,8 +49,8 @@ class HookTests(unittest.TestCase):
         cfg = Path(self.env["AGENTS_BALANCER_HOME"]) / "config.toml"
         cfg.write_text("[general]\nhook_wait_seconds = 2\n")
         self.env["AGENTS_BALANCER_CONFIG"] = str(cfg)
-        holder = subprocess.Popen([BIN, "acquire", "-d", "blender=1", "--owner-pid", str(os.getpid()), "-q"],
-                                  env=self.env, stdout=subprocess.PIPE, text=True)
+        holder = subprocess.Popen([*CLI, "acquire", "-d", "blender=1", "--owner-pid", str(os.getpid()), "-q"],
+                                  env=self.env, stdout=subprocess.PIPE, text=True, encoding="utf-8")
         self.assertTrue(json.loads(holder.communicate(timeout=10)[0])["granted"])
         t = time.time()
         r = self.hook("claude", {"hook_event_name": "PreToolUse", "tool_name": "mcp__blender__execute_blender_code",
@@ -77,7 +80,7 @@ class PiExtensionTests(unittest.TestCase):
         home = tempfile.mkdtemp(prefix="ns-pi-")
         harness = Path(home) / "harness.mjs"
         harness.write_text(f"""
-import ext from {json.dumps(str(ROOT / 'integrations' / 'pi' / 'agents-balancer.ts'))};
+import ext from {json.dumps((ROOT / 'integrations' / 'pi' / 'agents-balancer.ts').as_uri())};
 const h = {{}};
 ext({{ on: (n, f) => {{ h[n] = f; }} }});
 const status = [];
@@ -94,9 +97,9 @@ await h.tool_execution_end({{ toolCallId: 'h3' }});
 console.log(JSON.stringify({{ light, heavy, skipped, second, waited, third, status }}));
 """)
         Path(home, "config.toml").write_text("[general]\nhook_wait_seconds = 2\n")
-        env = dict(os.environ, AGENTS_BALANCER_HOME=home, AGENTS_BALANCER_BIN=BIN,
+        env = dict(os.environ, AGENTS_BALANCER_HOME=home, AGENTS_BALANCER_BIN=BIN if os.name != "nt" else (shutil.which("agents-balancer") or BIN),
                    AGENTS_BALANCER_CONFIG=str(Path(home, "config.toml")))
-        r = subprocess.run(["node", str(harness)], capture_output=True, text=True, env=env, timeout=60)
+        r = subprocess.run(["node", str(harness)], capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         out = json.loads(r.stdout.strip().splitlines()[-1])
         self.assertIsNone(out.get("light"))

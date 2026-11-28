@@ -31,7 +31,7 @@ def store_path() -> Path:
 
 def _load(path: Path) -> dict:
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             d = json.load(f)
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
@@ -98,7 +98,7 @@ def limits(path: Path | None = None, now: float | None = None) -> list[LimitInfo
 def queue_waiting() -> int:
     from .. import config
     try:
-        with open(config.home() / "state.json") as f:
+        with open(config.home() / "state.json", encoding="utf-8") as f:
             st = json.load(f)
         return len(st.get("waiters") or {})
     except (OSError, ValueError, AttributeError):

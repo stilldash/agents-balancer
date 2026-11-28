@@ -63,9 +63,10 @@ DEFAULTS: dict = {
         "heavy_rss_mb": 1500,
         # ...but a heavy_process match also needs at least this much RSS (skips small MCP servers).
         "heavy_min_rss_mb": 200,
-        "heavy_process": [r"(^|/)blender(\.app)?( |$)", r"(^|/)Blender( |$)", r"(?i)(^|/)python[0-9.]*( |$)"],
+        "heavy_process": [r"(?i)(^|[/\\])blender(\.app|\.exe)?( |$)", r"(?i)(^|[/\\])python[0-9.]*(w?\.exe)?( |$)"],
         # Agent sessions: their descendants are candidates; they themselves are never touched.
-        "agent_process": [r"(^|/)claude( |$)", r"(^|/)pi( |$)", r"pi-coding-agent", r"(^|/)orca( |$)"],
+        "agent_process": [r"(^|[/\\])claude(\.exe)?( |$)", r"(^|[/\\])pi(\.cmd|\.exe)?( |$)", r"pi-coding-agent",
+                          r"(^|[/\\])orca(\.exe)?( |$)"],
         # Never signal anything matching these, even under an agent.
         "never_touch": [r"ollama", r"llama-server", r"llama\.cpp", r"(?i)lm ?studio", r"mlx_lm", r"vllm", r"Claude\.app/Contents/MacOS/Claude( |$)",
                         r"Orca\.app/Contents/MacOS/Orca( |$)", r"(^|/)(ssh|git|sshd|launchd|login|zsh|bash|sh)( |$)"],

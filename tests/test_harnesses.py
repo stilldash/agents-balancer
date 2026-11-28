@@ -36,6 +36,8 @@ SID2 = "11111111-2222-4111-8111-111111111111"
 CID = "22222222-2222-4222-8222-222222222222"
 PID = "33333333-3333-4333-8333-333333333333"
 BIN = str(ROOT / "bin" / "agents-balancer")
+# bin/agents-balancer is a POSIX shell script; Windows runs the module (or the installed .exe)
+CLI = [BIN] if os.name != "nt" else [sys.executable, "-m", "agents_balancer"]
 
 
 def proc(pid, ppid, command, rss=100.0, cpu=1.0, age=600):
@@ -248,10 +250,10 @@ class LimitTests(FakeHome):
         env = dict(self.env, AGENTS_BALANCER_CONFIG=str(conf))
         data = {"session_id": "x", "rate_limits": {"five_hour": {"used_percentage": 50, "resets_at": time.time() + 99}}}
         t = time.time()
-        r = subprocess.run([BIN, "statusline"], input=json.dumps(data), capture_output=True, text=True, env=env, timeout=20)
+        r = subprocess.run([*CLI, "statusline"], input=json.dumps(data), capture_output=True, text=True, encoding="utf-8", env=env, timeout=20)
         self.assertLess(time.time() - t, 5)
         self.assertEqual((r.returncode, r.stdout.strip(), r.stderr), (0, "chained", ""))
-        r = subprocess.run([BIN, "limits", "--json"], capture_output=True, text=True, env=env, timeout=20)
+        r = subprocess.run([*CLI, "limits", "--json"], capture_output=True, text=True, encoding="utf-8", env=env, timeout=20)
         self.assertEqual([x["used_pct"] for x in json.loads(r.stdout) if x["harness"] == "claude-code"], [50])
 
 
@@ -408,7 +410,7 @@ class DeepScanTests(FakeHome):
 
 class CliTests(FakeHome):
     def run_cli(self, *args):
-        r = subprocess.run([BIN, *args], capture_output=True, text=True, env=self.env, timeout=60)
+        r = subprocess.run([*CLI, *args], capture_output=True, text=True, encoding="utf-8", env=self.env, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout
 

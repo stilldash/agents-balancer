@@ -37,7 +37,7 @@ def _path() -> Path:
 
 def load_state() -> dict:
     try:
-        st = json.loads(_path().read_text())
+        st = json.loads(_path().read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError):
         st = {}
     st.setdefault("overrides", {})
@@ -49,7 +49,7 @@ def _save(st: dict) -> None:
     p = _path()
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(st, indent=1))
+    tmp.write_text(json.dumps(st, indent=1), encoding="utf-8")
     os.replace(tmp, p)
 
 

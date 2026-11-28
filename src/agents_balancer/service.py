@@ -152,7 +152,7 @@ PLIST_FALLBACK = """<?xml version="1.0" encoding="UTF-8"?>
 
 def _plist_template() -> str:
     p = REPO / "integrations" / "launchd" / "watchdog.plist.in"
-    return p.read_text() if p.exists() else PLIST_FALLBACK
+    return p.read_text(encoding="utf-8") if p.exists() else PLIST_FALLBACK
 
 
 def render_launchd(lbl: str, prefix: list[str], sub_args: list[str], env: dict[str, str], log: Path) -> str:
