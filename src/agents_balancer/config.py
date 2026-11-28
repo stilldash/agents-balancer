@@ -84,6 +84,19 @@ DEFAULTS: dict = {
          "command": r"\b(cargo (build|test)|xcodebuild|swift build|cmake --build|ninja|gradle\w* (build|assemble)|npm run build|pnpm (run )?build|make( -j\S*)?( |$))",
          "demand": {"mem_gb": 2, "cpu_heavy": 1}, "process": ""},
     ],
+    # Priorities: high > normal > low > night. Rules (first match wins) match harness, project,
+    # session, cwd (globs) or command (regex). Manual overrides: `agents-balancer priority set`.
+    "priorities": {
+        "default": "normal",
+        "rules": [],
+    },
+    # `night` work starts only inside this window (local time), or when night mode is forced on.
+    "night": {
+        "start": "23:00",
+        "end": "08:00",
+        # Also start night work outside the window when nothing else heavy is running.
+        "run_when_idle": False,
+    },
     "offload": {
         "enabled": False,
         "host": "",                 # e.g. "user@pc.tailnet" — an ssh destination with key auth

@@ -22,7 +22,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import config as cfgmod
-from . import metrics
+from . import metrics, priorities
 
 
 # Resource classes that live on another machine (see offload.py).
@@ -165,8 +165,20 @@ class Queue:
         min_free = self.cfg["gates"]["min_free_pct"]
         maxs = self.cfg["general"]["max_active_sessions"]
         admitted = {k for k in st["sessions"]}
-        for oid, w in sorted(st["waiters"].items(), key=lambda kv: kv[1]["enqueued"]):
+        night = None
+        order = sorted(st["waiters"].items(), key=lambda kv: (priorities.rank(kv[1].get("priority")), kv[1]["enqueued"]))
+        for oid, w in order:
             needs = {k for k, v in w["demand"].items() if v > 0}
+            if w.get("priority") == "night":
+                if night is None:
+                    night = priorities.night_active(self.cfg) or (
+                        self.cfg.get("night", {}).get("run_when_idle") and not st["leases"])
+                if not night:
+                    n = self.cfg.get("night", {})
+                    reason = f"night task: waits for the night window {n.get('start', '23:00')}-{n.get('end', '08:00')}"
+                    if oid == wid:
+                        return (False, reason)
+                    continue  # does not hold anything up
             short = self._fits(w["demand"], used, cap)
             local = bool(needs - REMOTE_CLASSES)  # remote-only demands skip local gates and the ceiling
             reason = None
@@ -198,7 +210,8 @@ class Queue:
 
     # ---------- public API ----------
     def try_acquire(self, wid: str, demand: dict, owner_pid: int, *, label: str = "", session: str = "",
-                    track: str = "", client_pid: int | None = None, snap: metrics.Snapshot | None = None) -> dict:
+                    track: str = "", client_pid: int | None = None, snap: metrics.Snapshot | None = None,
+                    priority: str = "normal") -> dict:
         """Register/refresh waiter `wid`; grant it if possible. Returns {granted, reason, position}."""
         snap = snap or metrics.snapshot()
         with self._locked() as st:
@@ -207,28 +220,33 @@ class Queue:
             w = st["waiters"].get(wid)
             if w is None:
                 w = st["waiters"][wid] = {"demand": demand, "pid": client_pid or os.getpid(), "owner_pid": owner_pid,
-                                          "label": label, "session": session, "enqueued": now, "track": track}
-                self.log("enqueue", waiter=wid, label=label, demand=demand, session=session)
+                                          "label": label, "session": session, "enqueued": now, "track": track,
+                                          "priority": priority}
+                self.log("enqueue", waiter=wid, label=label, demand=demand, session=session, priority=priority)
             w["seen"] = now
             ok, reason = self._decide(st, wid, snap)
+            w["reason"] = None if ok else reason
             pos = 1 + sum(1 for x in st["waiters"].values() if x["enqueued"] < w["enqueued"])
             if ok:
                 del st["waiters"][wid]
                 st["leases"][wid] = {"demand": demand, "owner_pid": owner_pid, "label": label, "session": session,
-                                     "created": now, "track": track, "waited": round(now - w["enqueued"], 1)}
+                                     "created": now, "track": track, "waited": round(now - w["enqueued"], 1),
+                                     "priority": w.get("priority", "normal")}
                 if session:
                     st["sessions"].setdefault(session, {"pid": owner_pid, "since": now})
-                self.log("grant", lease=wid, label=label, demand=demand, waited=round(now - w["enqueued"], 1))
+                self.log("grant", lease=wid, label=label, demand=demand, waited=round(now - w["enqueued"], 1),
+                         session=session, priority=w.get("priority", "normal"))
             return {"granted": ok, "reason": reason, "position": pos}
 
     def acquire(self, demand: dict, owner_pid: int, *, label: str = "", session: str = "", track: str = "",
-                timeout: float | None = None, poll: float = 1.0, on_wait=None, lease_id: str | None = None) -> str | None:
+                timeout: float | None = None, poll: float = 1.0, on_wait=None, lease_id: str | None = None,
+                priority: str = "normal") -> str | None:
         """Block until granted. Returns lease id, or None on timeout."""
         wid = lease_id or uuid.uuid4().hex[:12]
         start = time.time()
         last_reason = None
         while True:
-            r = self.try_acquire(wid, demand, owner_pid, label=label, session=session, track=track)
+            r = self.try_acquire(wid, demand, owner_pid, label=label, session=session, track=track, priority=priority)
             if r["granted"]:
                 return wid
             if on_wait and r["reason"] != last_reason:

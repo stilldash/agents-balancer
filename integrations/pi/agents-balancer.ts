@@ -52,7 +52,7 @@ export default function (pi: any) {
     if (!WATCHED.test(event.toolName)) return;
     const command = typeof event.input?.command === "string" ? event.input.command : "";
     const r = await call(
-      { event: "tool_call", tool: event.toolName, command, id: event.toolCallId, session, pid: process.pid },
+      { event: "tool_call", tool: event.toolName, command, id: event.toolCallId, session, pid: process.pid, cwd: ctx?.cwd ?? process.cwd() },
       ctx?.signal,
       (line) => ctx?.ui?.setStatus?.("agents-balancer", line.replace(/^agents-balancer: /, "⏳ ")),
     );

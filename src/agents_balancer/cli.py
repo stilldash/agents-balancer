@@ -10,7 +10,7 @@ import sys
 import time
 
 from . import config as cfgmod
-from . import metrics
+from . import metrics, priorities
 from .slots import Queue, classify
 from .watchdog import Watchdog
 
@@ -44,8 +44,10 @@ def cmd_run(args, cfg) -> int:
         demand = dict(rule["demand"]) if rule else {"cpu_heavy": 1}
     q = Queue(cfg)
     session = args.session or os.environ.get("AGENTS_BALANCER_SESSION", "")
+    level = args.priority or priorities.level_for(cfg, harness="cli", session=session or None, cwd=os.getcwd(),
+                                                  command=" ".join(cmd))
     lid = q.acquire(demand, os.getpid(), label=args.label or " ".join(cmd)[:80], session=session,
-                    timeout=args.timeout, on_wait=(None if args.quiet else
+                    timeout=args.timeout, priority=level, on_wait=(None if args.quiet else
                                                    lambda r: eprint(f"agents-balancer: waiting (#{r['position']}): {r['reason']}")))
     if lid is None:
         eprint("agents-balancer: timed out waiting for a slot")
@@ -75,7 +77,7 @@ def cmd_acquire(args, cfg) -> int:
     demand = parse_demand(args.demand)
     owner = args.owner_pid or os.getppid()
     lid = q.acquire(demand, owner, label=args.label or "", session=args.session or "", track=args.track or "",
-                    timeout=args.timeout, lease_id=args.id,
+                    timeout=args.timeout, lease_id=args.id, priority=args.priority or "normal",
                     on_wait=None if args.quiet else lambda r: eprint(f"agents-balancer: waiting: {r['reason']}"))
     if lid is None:
         print(json.dumps({"granted": False}))
@@ -101,13 +103,16 @@ def cmd_classify(args, cfg) -> int:
 
 
 # ---------------- agent hooks ----------------
-def _pre_tool(cfg, q, tool: str, command: str, lid: str, session: str, agent: int, wait: float):
+def _pre_tool(cfg, q, tool: str, command: str, lid: str, session: str, agent: int, wait: float,
+              harness: str = "", cwd: str | None = None):
     """Shared by both agents. Returns (rule, granted)."""
     rule = classify(cfg, tool, command)
     if rule is None:
         return None, True
+    sid = session.split(":", 1)[-1]
+    level = priorities.level_for(cfg, harness=harness, session=sid, cwd=cwd, command=command, lease=lid)
     got = q.acquire(dict(rule["demand"]), agent, label=f"{rule['name']}: {command or tool}"[:100],
-                    session=session, track=rule.get("process", ""), timeout=wait, lease_id=lid,
+                    session=session, track=rule.get("process", ""), timeout=wait, lease_id=lid, priority=level,
                     on_wait=lambda r: eprint(f"agents-balancer: waiting (#{r['position']}): {r['reason']}"))
     return rule, got is not None
 
@@ -130,7 +135,7 @@ def cmd_hook(args, cfg) -> int:
         e = ev.get("event")
         if e == "tool_call":
             rule, ok = _pre_tool(cfg, q, ev.get("tool", ""), ev.get("command", ""), lid, session,
-                                 int(ev.get("pid") or os.getppid()), wait)
+                                 int(ev.get("pid") or os.getppid()), wait, harness="pi", cwd=ev.get("cwd"))
             print(json.dumps({"heavy": rule is not None, "granted": ok,
                               "reason": None if ok else deny_text(rule, wait)}))
         elif e == "tool_end":
@@ -146,7 +151,8 @@ def cmd_hook(args, cfg) -> int:
         tin = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
         command = tin.get("command", "") if isinstance(tin.get("command", ""), str) else ""
         agent = metrics.find_agent_ancestor(cfg["watchdog"]["agent_process"])
-        rule, ok = _pre_tool(cfg, q, ev.get("tool_name", ""), command, lid, session, agent, wait)
+        rule, ok = _pre_tool(cfg, q, ev.get("tool_name", ""), command, lid, session, agent, wait,
+                             harness="claude-code", cwd=ev.get("cwd"))
         if not ok:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                                      "permissionDecisionReason": deny_text(rule, wait)}}))
@@ -226,6 +232,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--session")
     r.add_argument("--timeout", type=float)
     r.add_argument("-q", "--quiet", action="store_true")
+    r.add_argument("-p", "--priority", choices=priorities.LEVELS, help="default: from priority rules")
     r.add_argument("command", nargs=argparse.REMAINDER)
 
     a = sub.add_parser("acquire", help="wait for a lease and print it as JSON")
@@ -237,6 +244,7 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--track", help="regex: keep lease while a matching process runs under the owner")
     a.add_argument("--timeout", type=float)
     a.add_argument("-q", "--quiet", action="store_true")
+    a.add_argument("-p", "--priority", choices=priorities.LEVELS)
 
     rl = sub.add_parser("release")
     rl.add_argument("lease", nargs="?")
