@@ -1,9 +1,14 @@
 """Watchdog: the escalation ladder.
 
 Every tick:
-  trigger firing  -> SIGSTOP the youngest running heavy process (with its subtree)
+  trigger firing  -> SIGSTOP the lowest-priority, youngest running heavy process (with its subtree)
   calm N ticks    -> SIGCONT the oldest paused process (one per tick)
   paused > K s and a memory/disk trigger still firing -> SIGTERM (then SIGKILL) the youngest paused
+
+Priority comes from the lease whose owner the process runs under (night < low < normal < high), so
+night and low work is paused first. Processes the user paused by hand (`manual`) are never resumed
+or killed by the watchdog. With enforce, heavy processes of low/night leases are reniced. Every
+tick of `run()` appends one machine sample to <home>/samples.log for the morning report.
 
 Candidates are heavy processes that run *under* an agent session (claude / pi / orca) or under a
 `agents-balancer run` wrapper. Agent processes themselves, their ancestors and `never_touch` matches
@@ -11,12 +16,13 @@ are never signalled. Without enforce the watchdog only logs what it would do.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import signal
 import time
 
-from . import metrics, procctl
+from . import metrics, priorities, procctl
 from .slots import Queue
 
 
@@ -31,6 +37,7 @@ class Watchdog:
         self.swap_hist: list[tuple[float, float]] = []
         self.out = log
         self.stats = {"paused": 0, "resumed": 0, "killed": 0}
+        self.reniced: dict[int, str] = {}
         self._rx = {k: [re.compile(p) for p in self.w[k]] for k in ("heavy_process", "agent_process", "never_touch")}
 
     # ---------- triggers ----------
@@ -104,7 +111,45 @@ class Watchdog:
         # skip children of another candidate: pausing the parent subtree covers them
         ids = {p.pid for p in out}
         out = [p for p in out if not set(metrics.ancestors(procs, p.pid)) & ids]
-        return sorted(out, key=lambda p: (p.age_s, -p.pid))  # youngest first; pid breaks 1 s ties
+        levels = self.levels(procs, out)
+        for p in out:
+            p.level = levels.get(p.pid, "normal")  # type: ignore[attr-defined]
+        # lowest priority first (night, low, normal, high), then youngest; pid breaks 1 s ties
+        return sorted(out, key=lambda p: (-priorities.rank(p.level), p.age_s, -p.pid))  # type: ignore[attr-defined]
+
+    def levels(self, procs: dict, cands: list) -> dict[int, str]:
+        """Priority of each candidate: the level of the lease whose owner it runs under (nearest
+        ancestor wins), else the configured default."""
+        default = (self.cfg.get("priorities") or {}).get("default", "normal")
+        owners: dict[int, str] = {}
+        for l in self.q.read()["leases"].values():
+            lvl = l.get("priority") or default
+            o = l.get("owner_pid")
+            if o and (o not in owners or priorities.rank(lvl) < priorities.rank(owners[o])):
+                owners[o] = lvl
+        out = {}
+        for p in cands:
+            out[p.pid] = default
+            for a in [p.pid, *metrics.ancestors(procs, p.pid)]:
+                if a in owners:
+                    out[p.pid] = owners[a]
+                    break
+        return out
+
+    def renice(self, cands: list) -> None:
+        """Lower the CPU priority of heavy low/night work (enforce only; never raises priority)."""
+        if not self.enforce:
+            return
+        want = {"low": "low", "night": "background"}
+        for p in cands:
+            lvl = want.get(getattr(p, "level", "normal"))
+            if lvl and self.reniced.get(p.pid) != lvl:
+                try:
+                    if procctl.set_priority(p.pid, lvl):
+                        self.q.log("watchdog-renice", pid=p.pid, level=lvl, command=p.command[:120])
+                except Exception:
+                    pass
+                self.reniced[p.pid] = lvl
 
     # ---------- actions ----------
     @staticmethod
@@ -139,10 +184,14 @@ class Watchdog:
         snap = snap or metrics.snapshot()
         procs = procs if procs is not None else metrics.process_table()
         self.record(snap)
+        self.last_snap = snap
         self.q.gc()
         paused = self.q.read()["paused"]
         trig = self.triggers(snap)
         action = None
+        auto = {pid: i for pid, i in paused.items() if not i.get("manual")}  # the user's pauses stay
+        if self.enforce:
+            self.renice([p for p in self.candidates(procs) if str(p.pid) not in paused])
         if trig:
             self.calm = 0
             mem_trig = [t for t in trig if t.startswith(("mem:", "disk:"))]
@@ -155,9 +204,9 @@ class Watchdog:
                                            "dry_run": not self.enforce})
                 self.stats["paused"] += 1
                 action = ("pause", p.pid)
-            elif mem_trig and paused:
+            elif mem_trig and auto:
                 # nothing left to pause: kill the youngest paused one that has waited long enough
-                old = [(pid, i) for pid, i in paused.items()
+                old = [(pid, i) for pid, i in auto.items()
                        if time.time() - i["since"] >= self.w["kill_after_seconds"]]
                 if old:
                     pid, info = max(old, key=lambda kv: kv[1].get("started", kv[1]["since"]))  # youngest process
@@ -165,11 +214,11 @@ class Watchdog:
                     self.q.unmark_paused(int(pid))
                     self.stats["killed"] += 1
                     action = ("kill", int(pid))
-        elif paused:
+        elif auto:
             if self.is_calm(snap):
                 self.calm += 1
             if self.calm >= self.w["resume_calm_ticks"]:
-                pid, info = min(paused.items(), key=lambda kv: kv[1]["since"])
+                pid, info = min(auto.items(), key=lambda kv: kv[1]["since"])
                 self._act("resume", procs.get(int(pid)), int(pid), procs, "calm")
                 self.q.unmark_paused(int(pid))
                 self.stats["resumed"] += 1
@@ -190,6 +239,7 @@ class Watchdog:
         try:
             while not stop["flag"] and (max_ticks is None or n < max_ticks):
                 r = self.tick()
+                self.sample(self.last_snap)
                 if r["triggers"] and not r["action"]:
                     self.q.log("watchdog-trigger", triggers=r["triggers"])
                 n += 1
@@ -199,11 +249,30 @@ class Watchdog:
         finally:
             self.resume_all()
 
+    def sample(self, snap: metrics.Snapshot, max_bytes: int = 5 * 2**20) -> None:
+        """Append one machine sample to <home>/samples.log (rotated to samples.log.1 past max_bytes)."""
+        try:
+            path = self.q.home / "samples.log"
+            if path.exists() and path.stat().st_size > max_bytes:
+                os.replace(path, path.with_suffix(".log.1"))
+            st = self.q.read()
+            # raw numbers (pressure 1/2/4, thermal 0-3), which report.summary aggregates
+            row = {"t": round(time.time(), 1), "pressure": snap.pressure, "free_pct": round(snap.free_pct, 1),
+                   "swap_gb": round(snap.swap_gb, 2), "thermal": snap.thermal,
+                   "disk_free_gb": round(snap.disk_free_gb, 1),
+                   "leases": len(st["leases"]), "waiters": len(st["waiters"]), "paused": len(st["paused"])}
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(row) + "\n")
+        except OSError:
+            pass
+
     def resume_all(self) -> None:
         """Never leave processes stopped behind us."""
         if not self.enforce:
             return
         procs = metrics.process_table()
-        for pid in list(self.q.read()["paused"]):
+        for pid, info in list(self.q.read()["paused"].items()):
+            if info.get("manual"):
+                continue  # paused by the user: it stays paused until they resume it
             self._act("resume", procs.get(int(pid)), int(pid), procs, "watchdog-exit")
             self.q.unmark_paused(int(pid))

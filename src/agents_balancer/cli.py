@@ -57,8 +57,9 @@ def cmd_run(args, cfg) -> int:
     def fwd(sig, _):
         if child:
             child.send_signal(sig)
-    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        signal.signal(s, fwd)
+    for name in ("SIGTERM", "SIGINT", "SIGHUP", "SIGBREAK"):  # SIGHUP is POSIX-only, SIGBREAK Windows-only
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), fwd)
     try:
         child = subprocess.Popen(cmd)
         while True:

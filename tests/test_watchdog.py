@@ -96,6 +96,34 @@ class WatchdogTests(unittest.TestCase):
         wd.record(metrics.Snapshot(now, 1, 50, 4.0, 0, 100))
         self.assertTrue(any("swap +" in t for t in wd.triggers(metrics.Snapshot(now, 1, 50, 4.0, 0, 100))))
 
+    def test_lower_priority_paused_first(self):
+        old = self.spawn()
+        time.sleep(1.1)
+        young = self.spawn()
+        # a low lease owned by the older process: it is paused before the younger normal one
+        self.assertTrue(self.q.try_acquire("n", {"cpu_heavy": 1}, old.pid, priority="low")["granted"])
+        wd = Watchdog(self.q, enforce=False, only_tree=os.getpid(), log=lambda s: None)
+        self.assertEqual(wd.tick(snap(free=3))["action"], ("pause", old.pid))
+
+    def test_manual_pause_is_not_resumed_or_killed(self):
+        p = self.spawn()
+        self.q.mark_paused(p.pid, {"since": time.time() - 999, "manual": True, "command": "x"})
+        wd = Watchdog(self.q, enforce=False, only_tree=99999999, log=lambda s: None)
+        self.assertIsNone(wd.tick(snap(free=3))["action"])  # memory trigger: no kill
+        for _ in range(3):
+            self.assertIsNone(wd.tick(snap())["action"])     # calm: no resume
+        self.assertIn(str(p.pid), self.q.read()["paused"])
+
+    def test_samples_log(self):
+        from agents_balancer import report
+        home = self.q.home
+        wd = Watchdog(self.q, enforce=False, only_tree=99999999, log=lambda s: None)
+        wd.run(interval=0.01, max_ticks=2)
+        rows = (home / "samples.log").read_text().splitlines()
+        self.assertEqual(len(rows), 2)
+        r = report.summary(self.q.cfg, time.time() - 60, home=home, with_harnesses=False)
+        self.assertEqual(r["machine"]["samples"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

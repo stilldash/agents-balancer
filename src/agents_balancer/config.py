@@ -139,9 +139,15 @@ def _merge(base: dict, over: dict) -> dict:
 
 def physical_ram_gb() -> float:
     try:
+        import psutil
+        return psutil.virtual_memory().total / 2**30
+    except Exception:
+        pass
+    try:
         return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
-    except (ValueError, OSError):
-        return 16.0
+    except (AttributeError, ValueError, OSError):  # os.sysconf does not exist on Windows
+        pass
+    return 16.0
 
 
 def load(path: Path | None = None) -> dict:
