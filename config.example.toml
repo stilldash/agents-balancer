@@ -34,6 +34,26 @@ heavy_rss_mb = 1500
 # demand = { blender = 1, mem_gb = 6, cpu_heavy = 1 }
 # process = '(^|/)[Bb]lender'     # keep the slot while this runs under the agent (background jobs)
 
+[priorities]                 # high > normal > low > night; first matching rule wins
+default = "normal"
+# rules = [
+#   { harness = "codex", level = "low" },
+#   { project = "render-*", level = "night" },
+#   { command = "cargo test", level = "high" },
+# ]
+# Manual overrides: `agents-balancer priority set session:<id>|project:<name>|harness:<name> <level>`
+
+[night]                      # `night` work starts only inside this window (wraps past midnight)
+start = "23:00"
+end = "08:00"
+run_when_idle = false        # also start night work by day when nothing else holds a slot
+
+[harnesses]
+extra_roots = []             # more directories with session logs (e.g. a synced copy); `harnesses --deep` finds candidates
+
+[harnesses.claude-code]
+# statusline_chain = "~/.claude/statusline.sh"   # your previous status line, printed by `agents-balancer statusline`
+
 [offload]                    # optional; see README "Offload"
 enabled = false
 host = "user@your-pc"        # ssh destination with key auth (e.g. a Tailscale name)
