@@ -49,6 +49,18 @@ agents-balancer tray               # menu-bar icon (needs the [tray] extra: uv t
 everything (removed files go to the Trash). Watch `agents-balancer status`, the tray and
 `agents-balancer report` for a night or two in dry-run, then `agents-balancer install --enforce`.
 
+What `install` changes (all reversed by `agents-balancer uninstall`; removed files go to the Trash,
+on Windows they are renamed to `*.bak`):
+
+| piece | where |
+|---|---|
+| config | `~/.config/agents-balancer/config.toml` (copied from `config.example.toml` if absent) |
+| Claude Code | 4 hook entries in `~/.claude/settings.json` (backup `settings.json.bak-agents-balancer`); nothing else in the file is touched |
+| pi / Orca | `~/.pi/agent/extensions/agents-balancer.ts` |
+| watchdog | macOS: launchd agent `dev.agents-balancer.watchdog`; Linux: systemd --user unit `dev.agents-balancer.watchdog.service`; Windows: logon task `dev.agents-balancer.watchdog` (`pythonw -m agents_balancer watchdog`). Alone: `agents-balancer service install\|uninstall\|status` |
+
+Options: `--only claude,pi,service`, `--with-tray`, `--enforce` (the watchdog really signals), `--print`.
+
 ### Per harness
 
 | harness | how it is balanced | install |
