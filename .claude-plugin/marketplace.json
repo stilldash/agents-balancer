@@ -1,0 +1,17 @@
+{
+  "name": "agents-balancer",
+  "owner": {
+    "name": "agents-balancer contributors"
+  },
+  "metadata": {
+    "description": "agents-balancer: a local resource balancer for parallel AI agent sessions",
+    "version": "0.2.0"
+  },
+  "plugins": [
+    {
+      "name": "agents-balancer",
+      "source": "./",
+      "description": "Queue heavy tool calls across agent sessions; memory/swap/thermal watchdog; usage and limits."
+    }
+  ]
+}
