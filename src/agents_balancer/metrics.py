@@ -315,10 +315,40 @@ def pid_alive(pid: int) -> bool:
     return True
 
 
+_LAUNCHERS = {"python.exe", "pythonw.exe", "py.exe", "agents-balancer.exe", "agb.exe"}
+
+
+def real_parent(procs: dict | None = None, pid: int | None = None) -> int:
+    """The process that started us, skipping Windows launcher shims.
+
+    On Windows a venv's python.exe and pip's console-script .exe (agents-balancer.exe) are small
+    launchers that start the real interpreter as a child and exit with it. Holding a lease for the
+    launcher would release it as soon as the hook returns, so skip parents that are such a launcher
+    running our own arguments."""
+    ppid = os.getppid()
+    if os.name != "nt":
+        return ppid
+    procs = procs if procs is not None else process_table()
+    me = procs.get(pid or os.getpid())
+    tail = " ".join(sys.argv[1:]).strip()
+    for _ in range(3):
+        p = procs.get(ppid)
+        if not p or not p.command:
+            break
+        m = re.search(r'([^\\/"]+?\.exe)\b', p.command, re.I)  # program name, even under "Program Files"
+        exe = m.group(1).lower() if m else ""
+        same_args = (tail and p.command.rstrip().endswith(tail)) or (me and p.command == me.command)
+        if exe in _LAUNCHERS and same_args and p.ppid and p.ppid != ppid:
+            ppid = p.ppid
+            continue
+        break
+    return ppid
+
+
 def find_agent_ancestor(agent_patterns: list[str], pid: int | None = None, procs: dict | None = None) -> int:
     """Nearest ancestor (or self) whose command looks like an agent session; else the parent pid."""
-    pid = pid or os.getppid()
     procs = procs or process_table()
+    pid = pid or real_parent(procs)
     rx = [re.compile(p) for p in agent_patterns]
     for cand in [pid] + ancestors(procs, pid):
         p = procs.get(cand)

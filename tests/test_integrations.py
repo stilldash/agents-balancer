@@ -14,6 +14,10 @@ from helpers import ROOT
 BIN = str(ROOT / "bin" / "agents-balancer")
 # bin/agents-balancer is a POSIX shell script; Windows runs the module (or the installed .exe)
 CLI = [BIN] if os.name != "nt" else [sys.executable, "-m", "agents_balancer"]
+# the console-script .exe next to this interpreter (venv or not), else whatever is on PATH
+WIN_EXE = next((str(x) for x in (Path(sys.executable).parent / "agents-balancer.exe",
+                                 Path(sys.executable).parent / "Scripts" / "agents-balancer.exe") if x.exists()),
+               shutil.which("agents-balancer") or BIN)
 
 
 class HookTests(unittest.TestCase):
@@ -97,7 +101,7 @@ await h.tool_execution_end({{ toolCallId: 'h3' }});
 console.log(JSON.stringify({{ light, heavy, skipped, second, waited, third, status }}));
 """)
         Path(home, "config.toml").write_text("[general]\nhook_wait_seconds = 2\n")
-        env = dict(os.environ, AGENTS_BALANCER_HOME=home, AGENTS_BALANCER_BIN=BIN if os.name != "nt" else (shutil.which("agents-balancer") or BIN),
+        env = dict(os.environ, AGENTS_BALANCER_HOME=home, AGENTS_BALANCER_BIN=BIN if os.name != "nt" else WIN_EXE,
                    AGENTS_BALANCER_CONFIG=str(Path(home, "config.toml")))
         r = subprocess.run(["node", str(harness)], capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -105,6 +109,7 @@ console.log(JSON.stringify({{ light, heavy, skipped, second, waited, third, stat
         self.assertIsNone(out.get("light"))
         self.assertIsNone(out.get("heavy"))
         self.assertIsNone(out.get("skipped"))
+        self.assertIn("second", out, f"heavy call was not blocked: {out}\n{r.stderr}")
         self.assertTrue(out["second"]["block"])
         self.assertIn("blender", out["second"]["reason"])
         self.assertGreaterEqual(out["waited"], 1500)

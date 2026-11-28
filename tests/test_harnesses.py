@@ -266,6 +266,16 @@ class LiveTests(FakeHome):
         self.assertEqual(live.program_of(app + " --output-format x", exists=lambda p: p == app), app)
         self.assertEqual(live.program_of("pi"), "pi")
 
+    def test_program_of_windows(self):
+        no = lambda p: False  # noqa: E731
+        claude = r"C:\Users\u\AppData\Local\Claude-Data\c\claude-code\2.1\x\claude.exe"
+        self.assertTrue(live.program_of(claude + " --output-format stream-json", exists=no).endswith("/x/claude"))
+        pi = (r"C:\Users\u\AppData\Local\pi-node\current\node.exe "
+              r"C:\Users\u\.pi\agent\node_modules\@earendil-works\pi-coding-agent\dist\bundle\cli")
+        self.assertIn("/pi-coding-agent/", live.program_of(pi, exists=no))
+        quoted = r'"C:\Program Files\nodejs\node.exe" C:\x\@openai\codex\bin\codex.js resume'
+        self.assertEqual(live.program_of(quoted, exists=no), "C:/x/@openai/codex/bin/codex.js")
+
     def test_mapping(self):
         procs = table(
             proc(900001, 1, "/Applications/Fake.app/Contents/MacOS/Fake"),

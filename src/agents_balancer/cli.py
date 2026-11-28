@@ -76,7 +76,7 @@ def cmd_run(args, cfg) -> int:
 def cmd_acquire(args, cfg) -> int:
     q = Queue(cfg)
     demand = parse_demand(args.demand)
-    owner = args.owner_pid or os.getppid()
+    owner = args.owner_pid or metrics.real_parent()
     lid = q.acquire(demand, owner, label=args.label or "", session=args.session or "", track=args.track or "",
                     timeout=args.timeout, lease_id=args.id, priority=args.priority or "normal",
                     on_wait=None if args.quiet else lambda r: eprint(f"agents-balancer: waiting: {r['reason']}"))
@@ -136,7 +136,7 @@ def cmd_hook(args, cfg) -> int:
         e = ev.get("event")
         if e == "tool_call":
             rule, ok = _pre_tool(cfg, q, ev.get("tool", ""), ev.get("command", ""), lid, session,
-                                 int(ev.get("pid") or os.getppid()), wait, harness="pi", cwd=ev.get("cwd"))
+                                 int(ev.get("pid") or metrics.real_parent()), wait, harness="pi", cwd=ev.get("cwd"))
             print(json.dumps({"heavy": rule is not None, "granted": ok,
                               "reason": None if ok else deny_text(rule, wait)}))
         elif e == "tool_end":

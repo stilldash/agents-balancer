@@ -115,10 +115,10 @@ class DispatcherTests(unittest.TestCase):
 
     def test_cached_provider_ttl(self):
         n = []
-        p = server.CachedProvider(lambda: n.append(1) or {"n": len(n)}, ttl=0.05)
+        p = server.CachedProvider(lambda: n.append(1) or {"n": len(n)}, ttl=0.1)
         p(), p()
         self.assertEqual(len(n), 1)
-        time.sleep(0.06)
+        time.sleep(0.2)  # Windows monotonic clock ticks every ~16 ms
         p()
         self.assertEqual(len(n), 2)
         p.invalidate()
