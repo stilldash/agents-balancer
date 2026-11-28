@@ -421,7 +421,7 @@ def install_pi(dry_run: bool = False, log=print, osname: str | None = None) -> b
         log(f"  pi: {dest} already up to date")
         return True
     if dry_run:
-        log(f"  would: {'symlink' if link else 'copy'} {dest} -> {src}")
+        log(f"  would: symlink {dest} -> {src}" if link else f"  would: copy {src} to {dest}")
         return True
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() or dest.is_symlink():

@@ -40,22 +40,39 @@ class LiveProc:
     heavy: list[str] = field(default_factory=list)
 
 
+_WIN_ABS = re.compile(r"^[A-Za-z]:[\\/]")
+_WIN_EXT = re.compile(r"\.(exe|cmd|bat)$", re.I)
+
+
+def _norm(path: str) -> str:
+    """Windows paths look like POSIX ones to the patterns: `C:\\x\\claude.exe` -> `C:/x/claude`."""
+    return _WIN_EXT.sub("", path.replace("\\", "/"))
+
+
 def program_of(command: str, exists: Callable[[str], bool] = os.path.isfile) -> str:
-    """argv0 of a `ps` command line (paths may contain spaces); for interpreters, the script."""
-    toks = command.split(" ")
-    if not toks:
-        return ""
-    end = 1
-    if toks[0].startswith("/") and len(toks) > 1:
-        for i in range(1, min(len(toks), 12) + 1):  # shortest prefix that is an existing file
-            if exists(" ".join(toks[:i])):
-                end = i
-                break
-    prog = " ".join(toks[:end])
-    if INTERPRETERS.match(os.path.basename(prog)):
+    """argv0 of a `ps` command line (paths may contain spaces); for interpreters, the script.
+    Windows paths (drive letters, backslashes, quotes, .exe/.cmd) are normalised to forward slashes
+    without the extension."""
+    if command.startswith('"') and '"' in command[1:]:  # "C:\Program Files\x\node.exe" args
+        q = command.index('"', 1)
+        toks, first = command[q + 1:].split(" "), command[1:q]
+        toks = [first] + [t for t in toks if t]
+        end = 1
+    else:
+        toks = command.split(" ")
+        if not toks:
+            return ""
+        end = 1
+        if (toks[0].startswith("/") or _WIN_ABS.match(toks[0])) and len(toks) > 1:
+            for i in range(1, min(len(toks), 12) + 1):  # shortest prefix that is an existing file
+                if exists(" ".join(toks[:i])):
+                    end = i
+                    break
+    prog = _norm(" ".join(toks[:end]))
+    if INTERPRETERS.match(os.path.basename(prog).lower()):
         rest = [t for t in toks[end:] if t and not t.startswith("-")]
         if rest:
-            return rest[0]
+            return _norm(rest[0].strip('"'))
     return prog
 
 

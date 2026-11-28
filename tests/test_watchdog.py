@@ -39,14 +39,17 @@ class WatchdogTests(unittest.TestCase):
         p = subprocess.Popen([sys.executable, "-c", HOG])
         self.kids.append(p)
         time.sleep(0.6)
+        # a venv's python.exe on Windows is a launcher: the interpreter holding the memory is its child
+        kids = metrics.descendants(metrics.process_table(), p.pid)
+        p.hog = kids[-1] if kids else p.pid
         return p
 
     def test_dry_run_never_signals(self):
         p = self.spawn()
         wd = Watchdog(self.q, enforce=False, only_tree=os.getpid(), log=lambda s: None)
         r = wd.tick(snap(free=3))
-        self.assertEqual(r["action"], ("pause", p.pid))
-        self.assertNotIn("T", state(p.pid))
+        self.assertEqual(r["action"], ("pause", p.hog))
+        self.assertNotIn("T", state(p.hog))
 
     def test_pause_resume_kill_ladder(self):
         old = self.spawn()
@@ -54,31 +57,31 @@ class WatchdogTests(unittest.TestCase):
         young = self.spawn()
         wd = Watchdog(self.q, enforce=True, only_tree=os.getpid(), log=lambda s: None)
         # 1. youngest is paused first
-        self.assertEqual(wd.tick(snap(free=3))["action"], ("pause", young.pid))
-        self.assertIn("T", state(young.pid))
-        self.assertNotIn("T", state(old.pid))
+        self.assertEqual(wd.tick(snap(free=3))["action"], ("pause", young.hog))
+        self.assertIn("T", state(young.hog))
+        self.assertNotIn("T", state(old.hog))
         # 2. calm: resumed after two calm ticks
         self.assertIsNone(wd.tick(snap(free=40))["action"])
-        self.assertEqual(wd.tick(snap(free=40))["action"], ("resume", young.pid))
-        self.assertNotIn("T", state(young.pid))
+        self.assertEqual(wd.tick(snap(free=40))["action"], ("resume", young.hog))
+        self.assertNotIn("T", state(young.hog))
         # 3. sustained pressure: pause both, then kill the youngest paused
         wd.tick(snap(free=3))
         wd.tick(snap(free=3))
         r = wd.tick(snap(free=3))
         self.assertEqual(r["action"][0], "kill")
-        self.assertEqual(r["action"][1], young.pid)
+        self.assertEqual(r["action"][1], young.hog)
         young.wait(timeout=10)
-        self.assertFalse(metrics.pid_alive(young.pid))
-        self.assertTrue(metrics.pid_alive(old.pid))
+        self.assertFalse(metrics.pid_alive(young.hog))
+        self.assertTrue(metrics.pid_alive(old.hog))
         wd.resume_all()
-        self.assertNotIn("T", state(old.pid))
+        self.assertNotIn("T", state(old.hog))
 
     def test_thermal_pauses_but_never_kills(self):
         p = self.spawn()
         wd = Watchdog(self.q, enforce=True, only_tree=os.getpid(), log=lambda s: None)
-        self.assertEqual(wd.tick(snap(thermal=2))["action"], ("pause", p.pid))
+        self.assertEqual(wd.tick(snap(thermal=2))["action"], ("pause", p.hog))
         self.assertIsNone(wd.tick(snap(thermal=2))["action"])
-        self.assertTrue(metrics.pid_alive(p.pid))
+        self.assertTrue(metrics.pid_alive(p.hog))
         wd.resume_all()
 
     def test_agents_and_never_touch_are_protected(self):
@@ -103,7 +106,7 @@ class WatchdogTests(unittest.TestCase):
         # a low lease owned by the older process: it is paused before the younger normal one
         self.assertTrue(self.q.try_acquire("n", {"cpu_heavy": 1}, old.pid, priority="low")["granted"])
         wd = Watchdog(self.q, enforce=False, only_tree=os.getpid(), log=lambda s: None)
-        self.assertEqual(wd.tick(snap(free=3))["action"], ("pause", old.pid))
+        self.assertEqual(wd.tick(snap(free=3))["action"], ("pause", old.hog))
 
     def test_manual_pause_is_not_resumed_or_killed(self):
         p = self.spawn()
