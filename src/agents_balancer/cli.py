@@ -285,8 +285,10 @@ def build_parser() -> argparse.ArgumentParser:
     for name in EXTENSIONS:
         try:
             mod = importlib.import_module(f"agents_balancer.{name}")
-        except ImportError:
-            continue
+        except ImportError as e:
+            if (e.name or "").startswith("agents_balancer"):
+                raise  # our own module is missing (a broken bundle): fail loudly, not silently
+            continue  # an optional third-party dependency is not installed
         mod.register(sub)
     return ap
 
