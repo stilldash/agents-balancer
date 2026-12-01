@@ -1,0 +1,10 @@
+name = "agents-balancer-stilldash"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./public"
+html_handling = "drop-trailing-slash"
+
+[[routes]]
+pattern = "balancer.stilldash.com"
+custom_domain = true
