@@ -117,7 +117,7 @@ h3 { font-size: 1.05rem; font-weight: 620; }
 .mb-dot { width: 34px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
 .mb-dot:first-child { width: 14px; }
 .mb-spacer { flex: 1; }
-.mb-tray { width: 18px; height: 18px; border-radius: 4px; }
+.mb-tray { width: 23px; height: 16px; color: currentColor; }
 .mb-clock { font-variant-numeric: tabular-nums; }
 
 .shot-panel {
@@ -197,7 +197,6 @@ h3 { font-size: 1.05rem; font-weight: 620; }
 /* dark mode: give the charcoal icon a faint edge so it doesn't melt into the page */
 @media (prefers-color-scheme: dark) {
   .hero-icon { filter: drop-shadow(0 0 1px rgba(241, 239, 232, .35)) drop-shadow(0 12px 28px rgba(0, 0, 0, .5)); }
-  .mb-tray { filter: drop-shadow(0 0 .5px rgba(241, 239, 232, .6)); }
 }
 .stage picture { display: contents; }
 
