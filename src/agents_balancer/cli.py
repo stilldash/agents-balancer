@@ -10,7 +10,7 @@ import sys
 import time
 
 from . import config as cfgmod
-from . import metrics, priorities
+from . import __version__, metrics, priorities
 from .slots import Queue, classify
 from .watchdog import Watchdog
 
@@ -225,6 +225,7 @@ def cmd_offload(args, cfg) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="agents-balancer", description="Local resource balancer for AI agent sessions")
+    ap.add_argument("--version", action="version", version=f"agents-balancer {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("run", help="run a command once a slot is free")
@@ -290,7 +291,7 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
-EXTENSIONS = ["service", "harnesses.cli", "ui.cli", "priorities", "report", "mcp_server"]
+EXTENSIONS = ["service", "harnesses.cli", "ui.cli", "priorities", "report", "mcp_server", "loadtest", "ui.appserver"]
 
 
 def _utf8_stdio() -> None:
