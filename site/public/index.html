@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>agents-balancer — a resource balancer for AI coding agents</title>
+  <meta name="description" content="agents-balancer is a free, open-source tray app for people who run many AI coding agents on one machine. Heavy commands wait for a slot instead of starting at once, and a watchdog keeps the machine out of swap. macOS, Windows and Linux. Nothing leaves your machine.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F1EFE8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1F1F1D" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://balancer.stilldash.com/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="agents-balancer">
+  <meta property="og:url" content="https://balancer.stilldash.com/">
+  <meta property="og:title" content="agents-balancer — a resource balancer for AI coding agents">
+  <meta property="og:description" content="Free, open-source tray app. Heavy work from many AI coding agents waits for a slot instead of freezing your machine. macOS, Windows, Linux.">
+  <meta property="og:image" content="https://balancer.stilldash.com/img/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="agents-balancer app icon, three bars balanced on a beam, next to the line: heavy work from many AI coding agents waits for a slot instead of freezing your machine.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="agents-balancer — a resource balancer for AI coding agents">
+  <meta name="twitter:description" content="Free, open-source tray app. Heavy work from many AI coding agents waits for a slot instead of freezing your machine.">
+  <meta name="twitter:image" content="https://balancer.stilldash.com/img/og.png">
+
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="img/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <main id="main">
+    <header class="hero wrap">
+      <img class="hero-icon" src="img/icon-256.png" srcset="img/icon-256.png 1x, img/icon-512.png 2x" width="128" height="128" alt="">
+      <h1>agents-balancer</h1>
+      <p class="lede">Run many AI coding agents on one machine. Their heavy commands wait for a free slot instead of starting all at once and freezing it.</p>
+
+      <div class="download" id="download">
+        <a class="btn" id="dl-primary" href="https://github.com/stilldash/agents-balancer/releases/latest">
+          <svg class="btn-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="dl-label">Download agents-balancer</span>
+        </a>
+        <p class="dl-meta" id="dl-meta">Free · MIT licensed · macOS, Windows and Linux</p>
+        <p class="dl-others" id="dl-others">
+          <a href="https://github.com/stilldash/agents-balancer/releases/latest" data-os="mac">macOS</a>
+          <a href="https://github.com/stilldash/agents-balancer/releases/latest" data-os="windows">Windows</a>
+          <a href="https://github.com/stilldash/agents-balancer/releases/latest" data-os="linux">Linux</a>
+          <a href="https://github.com/stilldash/agents-balancer/releases">All releases</a>
+        </p>
+        <p class="dl-note" id="dl-note" hidden></p>
+      </div>
+    </header>
+
+    <section class="shot wrap" aria-label="Screenshot">
+      <figure class="stage">
+        <div class="menubar" aria-hidden="true">
+          <span class="mb-dot"></span><span class="mb-dot"></span><span class="mb-dot"></span>
+          <span class="mb-spacer"></span>
+          <img class="mb-tray" src="img/favicon.svg" width="18" height="18" alt="">
+          <span class="mb-clock">9:41</span>
+        </div>
+        <picture><source srcset="img/panel-dark.png" media="(prefers-color-scheme: dark)"><img class="shot-panel" src="img/panel.png" width="380" height="780" alt="The agents-balancer panel: memory, the queue of heavy work, every agent session on the machine with its load, and subscription limits."></picture>
+        <figcaption>Click the icon in your menu bar or tray. Memory, the queue, your agents and their limits, in one place.</figcaption>
+      </figure>
+    </section>
+
+    <section class="how wrap" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <ol class="steps">
+        <li>
+          <span class="step-n" aria-hidden="true">1</span>
+          <h3>Install the app</h3>
+          <p>It lives in your menu bar or tray. It finds the agent sessions already on your machine and shows what each one is doing.</p>
+        </li>
+        <li>
+          <span class="step-n" aria-hidden="true">2</span>
+          <h3>Connect your agents</h3>
+          <p>Click the icon in your menu bar, then <strong>Connect</strong>. Claude Code and pi/Orca get hooks; Codex, Cursor and Gemini use the MCP server. <strong>Disconnect</strong> undoes it.</p>
+        </li>
+        <li>
+          <span class="step-n" aria-hidden="true">3</span>
+          <h3>Heavy work takes turns</h3>
+          <p>A build, a Blender render or a full test suite waits for a slot when the machine is busy, then runs. The agent waits a little; your laptop stays usable.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="features wrap" aria-labelledby="feat-title">
+      <h2 id="feat-title">What it does</h2>
+      <ul class="feat">
+        <li>
+          <h3>A queue for heavy work</h3>
+          <p>Builds, renders, test suites, data generation and training wait for a machine-wide slot. Light commands run as usual.</p>
+        </li>
+        <li>
+          <h3>A watchdog that pauses, not kills</h3>
+          <p>When memory runs low it pauses the youngest heavy process, resumes it when things calm down, and kills only if it is still critical. Starts in dry-run, so you can watch first.</p>
+        </li>
+        <li>
+          <h3>Every agent on the machine</h3>
+          <p>Each live session from every harness, with the CPU and memory it and its child processes use. You see which one is heavy.</p>
+        </li>
+        <li>
+          <h3>Subscription limits</h3>
+          <p>How much of your Claude 5-hour and weekly window is used, and Codex's, read from local logs. Like CodexBar, next to everything else.</p>
+        </li>
+        <li>
+          <h3>Priorities and night tasks</h3>
+          <p>High, normal, low and night. Night work waits for the night window, and a short report in the morning says what ran.</p>
+        </li>
+        <li>
+          <h3>Local and open</h3>
+          <p>No account, no cloud, no telemetry; nothing leaves your machine. MIT licensed. An MCP server lets any harness take part.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="works wrap" aria-labelledby="works-title">
+      <h2 id="works-title">Works with</h2>
+      <p><strong>Claude Code</strong>, <strong>Codex CLI</strong>, <strong>pi</strong>, <strong>Orca</strong>, <strong>OpenCode</strong>, <strong>Gemini CLI</strong>, <strong>Cursor</strong> and any MCP client. Claude Code and pi are balanced through hooks; the others through the MCP server. All of them are shown in the panel either way.</p>
+    </section>
+
+    <section class="install wrap" aria-labelledby="install-title">
+      <h2 id="install-title">First launch, honestly</h2>
+      <dl class="notes">
+        <div>
+          <dt>macOS</dt>
+          <dd>Apple Silicon. Not notarized yet. Open the app once, then go to System Settings → Privacy &amp; Security and click <strong>Open Anyway</strong>.</dd>
+        </div>
+        <div>
+          <dt>Windows</dt>
+          <dd>The installer isn't code-signed yet, so SmartScreen may warn you. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</dd>
+        </div>
+        <div>
+          <dt>Linux</dt>
+          <dd>AppImage or <code>.deb</code>. Make the AppImage executable with <code>chmod +x</code> and run it.</dd>
+        </div>
+      </dl>
+      <p class="again"><a class="btn btn-quiet" href="#download">Back to download</a></p>
+    </section>
+
+    <section class="cli wrap" aria-labelledby="cli-title">
+      <h2 id="cli-title">Prefer the terminal?</h2>
+      <div class="cli-box">
+        <p>The same balancer is a command-line tool. Python 3.11 or newer.</p>
+        <pre><code>uv tool install git+https://github.com/stilldash/agents-balancer
+agents-balancer install --print   # shows what would change
+agents-balancer install
+agents-balancer status</code></pre>
+        <p>Also a Claude Code plugin and an MCP server (<code>agents-balancer mcp</code>). See the <a href="https://github.com/stilldash/agents-balancer#install">README</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot wrap">
+    <p>Built by <a href="https://stilldash.com">Still Dash</a>.</p>
+    <p class="foot-links">
+      <a href="https://github.com/stilldash/agents-balancer">Source on GitHub</a>
+      <a href="https://github.com/stilldash/agents-balancer/issues/new">Give feedback</a>
+      <a href="https://github.com/stilldash/agents-balancer/blob/main/LICENSE">MIT License</a>
+    </p>
+  </footer>
+</body>
+</html>

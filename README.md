@@ -37,6 +37,24 @@ or pushed swap up by 3–4 GB (see [Benchmark](#benchmark)).
 
 ## Install
 
+### Desktop app (recommended)
+
+Download it from [balancer.stilldash.com](https://balancer.stilldash.com) or the
+[latest release](https://github.com/stilldash/agents-balancer/releases/latest):
+
+- **macOS** (Apple Silicon): DMG. Not notarized yet: open the app once, then System Settings →
+  Privacy & Security → **Open Anyway**.
+- **Windows:** installer (`.exe`). Unsigned for now: SmartScreen → **More info** → **Run anyway**.
+- **Linux:** AppImage or `.deb`.
+
+Open it and click the icon in your menu bar (tray). The panel shows memory, the heavy-work queue,
+every agent session on the machine and your subscription limits. Click **Connect** to add the hooks
+for Claude Code and pi/Orca; **Disconnect** removes them. The app runs the watchdog in dry-run while
+it is open, and **Open at login** in the icon's menu keeps it running. Everything the app does is
+the CLI below, bundled inside it.
+
+### CLI
+
 Python 3.11+.
 
 ```bash
@@ -49,17 +67,17 @@ agents-balancer tray               # menu-bar icon (needs the [tray] extra: uv t
 everything (removed files go to the Trash). Watch `agents-balancer status`, the tray and
 `agents-balancer report` for a night or two in dry-run, then `agents-balancer install --enforce`.
 
-What `install` changes (all reversed by `agents-balancer uninstall`; removed files go to the Trash,
-on Windows they are renamed to `*.bak`):
+### Try it: load test
 
-| piece | where |
-|---|---|
-| config | `~/.config/agents-balancer/config.toml` (copied from `config.example.toml` if absent) |
-| Claude Code | 4 hook entries in `~/.claude/settings.json` (backup `settings.json.bak-agents-balancer`); nothing else in the file is touched |
-| pi / Orca | `~/.pi/agent/extensions/agents-balancer.ts` |
-| watchdog | macOS: launchd agent `dev.agents-balancer.watchdog`; Linux: systemd --user unit `dev.agents-balancer.watchdog.service`; Windows: logon task `dev.agents-balancer.watchdog` (`pythonw -m agents_balancer watchdog`). Alone: `agents-balancer service install\|uninstall\|status` |
+```bash
+agents-balancer loadtest                  # 4 fake agents x 3 heavy tasks, ~1.3x your free memory
+agents-balancer loadtest --mode baseline  # the same work without the queue, for comparison
+```
 
-Options: `--only claude,pi,service`, `--with-tray`, `--enforce` (the watchdog really signals), `--print`.
+Or press **Run load test** in the panel. Each fake agent asks the queue for a slot and then runs a
+task that really allocates memory and burns a CPU core, so you can watch them queue, see the
+watchdog react and read the result in `agents-balancer report`. Only processes the test started are
+ever touched, and it stops itself if available memory drops below 5%.
 
 ### Per harness
 

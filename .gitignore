@@ -8,3 +8,11 @@ bench/out/
 *.egg-info/
 build/
 dist/
+
+# desktop app (Tauri)
+app/node_modules/
+app/src-tauri/target/
+app/src-tauri/gen/
+app/src-tauri/resources/
+app/build-sidecar/
+site/.wrangler/

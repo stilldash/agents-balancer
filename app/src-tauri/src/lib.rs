@@ -1,0 +1,403 @@
+//! Agents Balancer desktop app: a tray icon, a popover panel and a dashboard window.
+//!
+//! The app itself holds no logic. It starts the bundled agents-balancer CLI as
+//! `agents-balancer app-server`, which prints one JSON line with the local URLs
+//! (127.0.0.1, random port, per-run token) and serves the panel, the dashboard and
+//! the watchdog loop. The backend exits when its stdin closes, so it never
+//! outlives the app.
+
+use std::io::{BufRead, BufReader};
+use std::path::PathBuf;
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use serde::Deserialize;
+use tauri::image::Image;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_positioner::{Position, WindowExt};
+
+const TRAY_ID: &str = "main";
+#[cfg(target_os = "macos")]
+const IDLE_PNG: &[u8] = include_bytes!("../icons/tray/idle.png");
+#[cfg(target_os = "macos")]
+const BUSY_PNG: &[u8] = include_bytes!("../icons/tray/busy.png");
+#[cfg(not(target_os = "macos"))]
+const IDLE_PNG: &[u8] = include_bytes!("../icons/tray/idle-light.png");
+#[cfg(not(target_os = "macos"))]
+const BUSY_PNG: &[u8] = include_bytes!("../icons/tray/busy-light.png");
+const REOPEN_GUARD: Duration = Duration::from_millis(250);
+const PANEL_W: f64 = 380.0;
+const PANEL_H: f64 = 600.0;
+
+#[derive(Deserialize, Clone, Default)]
+struct Urls {
+    url: String,
+    panel: String,
+}
+
+#[derive(Default)]
+struct Backend {
+    child: Mutex<Option<Child>>,
+    // Held open so the backend sees EOF (and exits) only when the app is gone.
+    stdin: Mutex<Option<ChildStdin>>,
+    urls: Mutex<Option<Urls>>,
+    error: Mutex<Option<String>>,
+}
+
+#[derive(Default)]
+struct LastBlurHide(Mutex<Option<Instant>>);
+
+#[derive(Deserialize)]
+struct TrayInfo {
+    state: String,
+    title: String,
+    tooltip: String,
+}
+
+// ------------------------------------------------------------------ backend
+fn exe_name() -> &'static str {
+    if cfg!(windows) {
+        "agents-balancer.exe"
+    } else {
+        "agents-balancer"
+    }
+}
+
+/// The CLI to run: $AGENTS_BALANCER_BACKEND, the bundled one, or (debug builds) the source checkout.
+fn backend_command(app: &AppHandle) -> Command {
+    if let Ok(p) = std::env::var("AGENTS_BALANCER_BACKEND") {
+        return Command::new(p);
+    }
+    if let Ok(dir) = app.path().resource_dir() {
+        let bundled = dir.join("backend").join(exe_name());
+        if bundled.exists() {
+            return Command::new(bundled);
+        }
+    }
+    let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../src");
+    let mut c = Command::new(if cfg!(windows) { "python" } else { "python3" });
+    c.args(["-m", "agents_balancer"]).env("PYTHONPATH", src);
+    c
+}
+
+fn start_backend(app: &AppHandle) -> Result<Urls, String> {
+    let mut cmd = backend_command(app);
+    cmd.arg("app-server")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("cannot start the backend: {e}"))?;
+    let stdout = child.stdout.take().ok_or("no backend stdout")?;
+    let stdin = child.stdin.take();
+    let mut line = String::new();
+    BufReader::new(stdout)
+        .read_line(&mut line)
+        .map_err(|e| format!("backend did not answer: {e}"))?;
+    let urls: Urls = serde_json::from_str(line.trim())
+        .map_err(|e| format!("backend said {:?}: {e}", line.trim()))?;
+    let b = app.state::<Backend>();
+    *b.child.lock().unwrap() = Some(child);
+    *b.stdin.lock().unwrap() = stdin;
+    *b.urls.lock().unwrap() = Some(urls.clone());
+    Ok(urls)
+}
+
+fn stop_backend(app: &AppHandle) {
+    let b = app.state::<Backend>();
+    b.stdin.lock().unwrap().take(); // EOF: the backend resumes anything it paused and exits
+    let child = b.child.lock().unwrap().take();
+    if let Some(mut child) = child {
+        for _ in 0..30 {
+            if let Ok(Some(_)) = child.try_wait() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let _ = child.kill();
+    }
+}
+
+fn base_url(app: &AppHandle) -> Option<String> {
+    let urls = app.state::<Backend>().urls.lock().unwrap().clone()?;
+    let token = urls.url.split("token=").nth(1)?.to_string();
+    let base = urls.url.split("/?").next()?.to_string();
+    Some(format!("{base}/api/tray?token={token}"))
+}
+
+// ------------------------------------------------------------------ windows
+fn ensure_panel(app: &AppHandle) -> Option<tauri::WebviewWindow> {
+    if let Some(w) = app.get_webview_window("panel") {
+        return Some(w);
+    }
+    let url = match app.state::<Backend>().urls.lock().unwrap().clone() {
+        Some(u) => WebviewUrl::External(u.panel.parse().ok()?),
+        None => WebviewUrl::App("index.html".into()),
+    };
+    WebviewWindowBuilder::new(app, "panel", url)
+        .title("Agents Balancer")
+        .inner_size(PANEL_W, PANEL_H)
+        .resizable(false)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible(false)
+        .build()
+        .ok()
+}
+
+fn open_dashboard_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    let Some(urls) = app.state::<Backend>().urls.lock().unwrap().clone() else {
+        return;
+    };
+    let Ok(parsed) = urls.url.parse() else {
+        return;
+    };
+    let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(parsed))
+        .title("Agents Balancer")
+        .inner_size(1180.0, 800.0)
+        .min_inner_size(420.0, 560.0)
+        .build();
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+const PANEL_POSITION: Position = Position::TrayCenter;
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+const PANEL_POSITION: Position = Position::TopRight;
+
+fn show_panel(app: &AppHandle) {
+    let Some(panel) = ensure_panel(app) else {
+        return;
+    };
+    let _ = panel.as_ref().window().move_window(PANEL_POSITION);
+    let _ = panel.show();
+    let _ = panel.set_focus();
+}
+
+fn toggle_panel(app: &AppHandle) {
+    if let Some(panel) = app.get_webview_window("panel") {
+        if panel.is_visible().unwrap_or(false) {
+            let _ = panel.hide();
+            return;
+        }
+    }
+    let recently = app
+        .state::<LastBlurHide>()
+        .0
+        .lock()
+        .unwrap()
+        .is_some_and(|t| t.elapsed() < REOPEN_GUARD);
+    if !recently {
+        show_panel(app);
+    }
+}
+
+// ------------------------------------------------------------------ tray
+fn icon(busy: bool) -> Option<Image<'static>> {
+    Image::from_bytes(if busy { BUSY_PNG } else { IDLE_PNG }).ok()
+}
+
+fn set_icon(tray: &TrayIcon, busy: bool) {
+    if let Some(img) = icon(busy) {
+        #[cfg(target_os = "macos")]
+        let _ = tray.set_icon_templated(Some(img));
+        #[cfg(not(target_os = "macos"))]
+        let _ = tray.set_icon(Some(img));
+    }
+}
+
+fn init_tray(app: &AppHandle) -> tauri::Result<()> {
+    let open = MenuItem::with_id(app, "open", "Open panel", true, None::<&str>)?;
+    let dash = MenuItem::with_id(app, "dashboard", "Open dashboard", true, None::<&str>)?;
+    let login_on = app.autolaunch().is_enabled().unwrap_or(false);
+    let login =
+        CheckMenuItem::with_id(app, "login", "Open at login", true, login_on, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Agents Balancer", true, None::<&str>)?;
+    let sep = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(app, &[&open, &dash, &sep, &login, &sep, &quit])?;
+    let login_item = login.clone();
+    let mut builder = TrayIconBuilder::with_id(TRAY_ID)
+        .tooltip("Agents Balancer")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(move |app, event| match event.id.as_ref() {
+            "open" => show_panel(app),
+            "dashboard" => open_dashboard_window(app),
+            "login" => {
+                let al = app.autolaunch();
+                let on = al.is_enabled().unwrap_or(false);
+                let _ = if on { al.disable() } else { al.enable() };
+                let _ = login_item.set_checked(al.is_enabled().unwrap_or(!on));
+            }
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray: &TrayIcon, event| {
+            tauri_plugin_positioner::on_tray_event(tray.app_handle(), &event);
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                toggle_panel(tray.app_handle());
+            }
+        });
+    if let Some(img) = icon(false) {
+        #[cfg(target_os = "macos")]
+        {
+            builder = builder.icon_templated(img);
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            builder = builder.icon(img);
+        }
+    }
+    builder.build(app)?;
+    Ok(())
+}
+
+/// Every few seconds: tray icon (calm / busy), menu-bar title and tooltip from /api/tray.
+fn spawn_tray_poller(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut last_busy = None;
+        loop {
+            std::thread::sleep(Duration::from_secs(4));
+            let Some(url) = base_url(&app) else { continue };
+            let info: Option<TrayInfo> = ureq::get(&url)
+                .timeout(Duration::from_secs(10))
+                .call()
+                .ok()
+                .and_then(|r| r.into_string().ok())
+                .and_then(|s| serde_json::from_str(&s).ok());
+            let Some(tray) = app.tray_by_id(TRAY_ID) else {
+                continue;
+            };
+            match info {
+                Some(i) => {
+                    let busy = i.state != "ok";
+                    if last_busy != Some(busy) {
+                        set_icon(&tray, busy);
+                        last_busy = Some(busy);
+                    }
+                    let _ = tray.set_tooltip(Some(format!("Agents Balancer — {}", i.tooltip)));
+                    #[cfg(target_os = "macos")]
+                    let _ = tray.set_title(if busy { Some(i.title) } else { None });
+                    #[cfg(not(target_os = "macos"))]
+                    let _ = i.title;
+                }
+                None => {
+                    let err = app.state::<Backend>().error.lock().unwrap().clone();
+                    let _ = tray.set_tooltip(Some(format!(
+                        "Agents Balancer — backend not running{}",
+                        err.map(|e| format!(": {e}")).unwrap_or_default()
+                    )));
+                }
+            }
+        }
+    });
+}
+
+// ------------------------------------------------------------------ commands
+#[tauri::command]
+fn open_dashboard(app: AppHandle) {
+    open_dashboard_window(&app);
+}
+
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
+fn hide_panel(app: AppHandle) {
+    if let Some(p) = app.get_webview_window("panel") {
+        let _ = p.hide();
+    }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_panel(app);
+        }))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--hidden"]),
+        ))
+        .plugin(tauri_plugin_positioner::init())
+        .plugin(tauri_plugin_opener::init())
+        .manage(Backend::default())
+        .manage(LastBlurHide::default())
+        .on_window_event(|window, event| {
+            if window.label() == "panel" {
+                if let tauri::WindowEvent::Focused(false) = event {
+                    let app = window.app_handle();
+                    *app.state::<LastBlurHide>().0.lock().unwrap() = Some(Instant::now());
+                    let _ = window.hide();
+                }
+            }
+        })
+        .setup(|app| {
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            init_tray(app.handle())?;
+            let handle = app.handle().clone();
+            std::thread::spawn(move || match start_backend(&handle) {
+                Ok(urls) => {
+                    if let (Some(p), Ok(u)) =
+                        (handle.get_webview_window("panel"), urls.panel.parse())
+                    {
+                        let _ = p.navigate(u);
+                    }
+                    // Started at login: stay in the tray. Opened by hand: show what it does.
+                    if !std::env::args().any(|a| a == "--hidden") {
+                        let h = handle.clone();
+                        let _ = handle.run_on_main_thread(move || show_panel(&h));
+                    }
+                }
+                Err(e) => {
+                    eprintln!("agents-balancer: {e}");
+                    *handle.state::<Backend>().error.lock().unwrap() = Some(e);
+                }
+            });
+            spawn_tray_poller(app.handle().clone());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            open_dashboard,
+            quit_app,
+            hide_panel
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building Agents Balancer");
+    app.run(|app, event| match event {
+        RunEvent::ExitRequested { api, code, .. } => {
+            // Closing the dashboard window must not quit a tray app.
+            if code.is_none() {
+                api.prevent_exit();
+            }
+        }
+        // Opening the app again (Finder, Spotlight, Launchpad) shows the panel.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => show_panel(app),
+        RunEvent::Exit => stop_backend(app),
+        _ => {}
+    });
+}

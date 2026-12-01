@@ -91,3 +91,14 @@ The watchdog renices live agent trees to their level and pauses lower levels fir
 `agents-balancer tray` runs only the menu-bar/tray icon (pystray), `agents-balancer dashboard`
 serves the dashboard on 127.0.0.1 (random port by default; never 8765). Actions go through
 POST endpoints that call the same functions as the CLI.
+
+### Desktop app (`app/`)
+A Tauri 2 shell (Rust, `app/src-tauri/src/lib.rs`) with no logic of its own: a tray icon, a
+frameless popover panel and the dashboard window. On start it runs the bundled CLI (PyInstaller
+one-folder build in `Resources/backend/`, made by `app/scripts/build-sidecar.py`) as
+`agents-balancer app-server`, reads one JSON line `{url, panel, port, token}` from its stdout, loads
+`panel` (`ui/static/panel.html`) in the popover and polls `/api/tray` for the icon state. The backend
+also runs the watchdog loop (unless the watchdog service is installed) and exits when its stdin
+closes. Panel actions (`connect`, `disconnect`, `loadtest_start`, …) are the same POST
+`/api/action` dispatcher the dashboard uses; when frozen, the hooks it installs point at the bundled
+CLI (`service.frozen()`, `service.self_argv()`).

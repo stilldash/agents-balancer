@@ -5,6 +5,8 @@ loopback Host header, so other local web pages (CSRF, DNS rebinding) cannot read
 
 Routes:
   GET  /               single-page dashboard (ui/static/index.html)
+  GET  /panel          compact menu-bar panel (ui/static/panel.html), used by the desktop app
+  GET  /api/tray       {state, title, tooltip} for the tray icon
   GET  /api/snapshot   the read model (api.snapshot), cached for ~2 s
   POST /api/action     {"action": name, "args": {...}} -> actions.<name>(cfg, **args)
 """
@@ -25,6 +27,7 @@ HOST = "127.0.0.1"
 TOKEN_HEADER = "X-AB-Token"
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BODY = 64 * 1024
+PAGES = {"/": "index.html", "/index.html": "index.html", "/panel": "panel.html"}
 
 Provider = Callable[[], dict]
 Dispatcher = Callable[[str, dict], dict]
@@ -78,6 +81,52 @@ def pause_all(cfg: dict, snap: dict | None = None, resume: bool = False) -> dict
     return {"ok": ok, "message": "; ".join(msgs)}
 
 
+def _loadtest():
+    from .. import loadtest
+    return loadtest
+
+
+def _captured(fn) -> tuple[list[str], object]:
+    lines: list[str] = []
+    r = fn(lambda *x: lines.append(" ".join(str(i) for i in x).strip()))
+    return lines, r
+
+
+def connect(components: str = "claude,pi") -> dict:
+    """Install the hooks for the chosen agents (and optionally the watchdog service) from the UI."""
+    from .. import integrations_claude, service
+    comps = [c.strip() for c in components.split(",") if c.strip()]
+    bad = [c for c in comps if c not in service.COMPONENTS]
+    if bad:
+        return {"ok": False, "message": f"unknown component {bad[0]!r}"}
+    msgs, ok = [], True
+    if "claude" in comps:
+        lines, r = _captured(lambda log: integrations_claude.apply("install", service.claude_settings_path(),
+                                                                   service.hook_command(), log=log))
+        msgs += lines
+        ok = ok and r is not False
+    if "pi" in comps:
+        lines, r = _captured(lambda log: service.install_pi(log=log))
+        msgs += lines
+        ok = ok and bool(r)
+    if "service" in comps:
+        lines, r = _captured(lambda log: service.service_install(False, False, False, log=log))
+        msgs += lines
+        ok = ok and r == 0
+    return {"ok": ok, "message": "; ".join(m for m in msgs if m) or "connected"}
+
+
+def disconnect(cfg: dict) -> dict:
+    from .. import integrations_claude, service
+    msgs: list[str] = []
+    log = lambda *x: msgs.append(" ".join(str(i) for i in x).strip())  # noqa: E731
+    service.service_uninstall(cfg, False, log=log)
+    if service.claude_settings_path().exists():
+        integrations_claude.apply("uninstall", service.claude_settings_path(), log=log)
+    service.uninstall_pi(log=log)
+    return {"ok": True, "message": "; ".join(m for m in msgs if m) or "disconnected"}
+
+
 def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
     """Map UI action names onto actions.* (the same functions the CLI and MCP use)."""
 
@@ -93,6 +142,12 @@ def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
             "set_night_mode": lambda: actions.set_night_mode(cfg, _bool_or_none(a.get("on"))),
             "pause_all": lambda: pause_all(cfg, provider() if provider else None),
             "resume_all": lambda: pause_all(cfg, provider() if provider else None, resume=True),
+            "connect": lambda: connect(str(a.get("components") or "claude,pi")),
+            "disconnect": lambda: disconnect(cfg),
+            "loadtest_start": lambda: _loadtest().start_background(
+                int(a.get("agents") or 4), int(a.get("tasks") or 3), float(a["gb"]) if a.get("gb") else None,
+                float(a.get("seconds") or 15), "baseline" if a.get("mode") == "baseline" else "balanced"),
+            "loadtest_stop": lambda: _loadtest().stop_running(),
         }
         if name == "set_priority" and a.get("level") not in actions.LEVELS:
             return {"ok": False, "message": f"unknown level {a.get('level')!r}"}
@@ -157,15 +212,24 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if not self._authorized():
             return self._json(403, {"ok": False, "message": "forbidden: missing or wrong token"})
-        if path in ("/", "/index.html"):
+        page = PAGES.get(path)
+        if page:
             try:
-                body = (STATIC / "index.html").read_bytes()
+                body = (STATIC / page).read_bytes()
             except OSError:
-                return self._json(500, {"ok": False, "message": "index.html missing"})
+                return self._json(500, {"ok": False, "message": f"{page} missing"})
             csp = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
                    "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
                    "frame-ancestors 'none'")
             return self._send(200, body, "text/html; charset=utf-8", {"Content-Security-Policy": csp})
+        if path == "/api/tray":
+            try:
+                from . import model
+                snap = self.server.provider()
+                return self._json(200, {"state": model.icon_state(snap), "title": model.title_text(snap),
+                                        "tooltip": model.status_line(snap)})
+            except Exception as e:  # noqa: BLE001
+                return self._json(500, {"ok": False, "message": f"tray failed: {type(e).__name__}: {e}"})
         if path == "/api/snapshot":
             try:
                 return self._json(200, self.server.provider())

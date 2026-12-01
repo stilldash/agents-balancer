@@ -39,3 +39,49 @@ jobs:
           agents-balancer classify Bash "blender -b -P x.py"
           agents-balancer night
           agents-balancer report --since 1h
+
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux dependencies
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - name: Bundled CLI (PyInstaller)
+        shell: bash
+        env:
+          NO_UV: "1"
+          AGENTS_BALANCER_HOME: ${{ runner.temp }}/ab-home
+        run: |
+          python -m pip install "pyinstaller>=6.11" "psutil>=5.9"
+          python app/scripts/build-sidecar.py
+          app/src-tauri/resources/agents-balancer/agents-balancer status
+      - name: Rust format and lint
+        working-directory: app/src-tauri
+        run: |
+          cargo fmt --check
+          cargo clippy -- -D warnings
+      - name: Build the app
+        working-directory: app
+        run: |
+          npm ci
+          npx tauri build --no-bundle

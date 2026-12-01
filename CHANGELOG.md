@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to this project are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+
+- Desktop app for macOS, Windows and Linux: a tray / menu-bar icon that opens a panel with
+  memory, the heavy-work queue, every live agent session and subscription limits, plus the full
+  dashboard window. Installers on every push to `main`.
+- **Connect** and **Disconnect** in the panel install or remove the Claude Code hooks and the pi
+  extension, pointing at the CLI bundled inside the app.
+- `agents-balancer loadtest`: fake agents compete for heavy-work slots through the real queue,
+  with a safety stop; also a button in the panel.
+- `agents-balancer app-server`, the backend the desktop app runs (dashboard, panel, watchdog loop).
+- Website at balancer.stilldash.com.
+- `--version`.
+
+## [0.2.0]
+
+- Queue with priorities and a night window, watchdog (dry-run by default), harness adapters for
+  Claude Code, Codex, pi, Orca, OpenCode, Gemini CLI and Cursor, usage and limits, MCP server,
+  tray and dashboard, morning report, optional ssh offload. macOS, Linux and Windows.
