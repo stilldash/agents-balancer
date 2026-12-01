@@ -119,24 +119,26 @@ class ConnectTests(TempHome):
 class ExtensionImportTests(unittest.TestCase):
     def test_missing_own_module_fails_loudly(self):
         from agents_balancer import cli
-        real = cli.importlib.import_module
+        import importlib
+        real = importlib.import_module
 
         def fake(name, *a, **k):
             if name == "agents_balancer.loadtest":
                 raise ImportError("gone", name="agents_balancer.loadtest")
             return real(name, *a, **k)
-        with mock.patch.object(cli.importlib, "import_module", fake), self.assertRaises(ImportError):
+        with mock.patch.object(importlib, "import_module", fake), self.assertRaises(ImportError):
             cli.build_parser()
 
     def test_missing_optional_dependency_is_skipped(self):
         from agents_balancer import cli
-        real = cli.importlib.import_module
+        import importlib
+        real = importlib.import_module
 
         def fake(name, *a, **k):
             if name == "agents_balancer.mcp_server":
                 raise ImportError("no mcp", name="mcp")
             return real(name, *a, **k)
-        with mock.patch.object(cli.importlib, "import_module", fake):
+        with mock.patch.object(importlib, "import_module", fake):
             cli.build_parser()
 
 
