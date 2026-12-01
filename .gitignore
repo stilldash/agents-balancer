@@ -16,3 +16,7 @@ app/src-tauri/gen/
 app/src-tauri/resources/
 app/build-sidecar/
 site/.wrangler/
+
+# The global "Icon?" ignore (macOS Icon\r files) matches "icons/" on case-insensitive filesystems.
+!icons/
+!icon/
