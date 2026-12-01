@@ -61,7 +61,11 @@ def snapshot() -> dict:
              "window_minutes": None, "plan": None, "source": "estimate", "observed_at": t},
         ],
         "priorities": {},
-        "night": {"active": False, "window": "23:00–08:00", "override": None},
+        "night": {"active": False, "start": "23:00", "end": "08:00", "window": "23:00–08:00", "override": None},
+        "integrations": {"claude": True, "pi": True, "service": False},
+        "loadtest": {"status": "finished", "mode": "balanced", "agents": 4, "tasks": 3, "gb": 2.1, "done": 12,
+                     "total": 12, "wall_s": 214, "min_free_pct": 18.0, "swap_growth_gb": 0.0, "max_wait_s": 41,
+                     "why": None},
         "report": {"since": t - 10 * 3600, "until": t - 3600, "ran": [
             {"label": "build: cargo build --release", "session": "cc:demo-1", "duration_s": 840},
             {"label": "render: blender -b scene.blend", "session": "pi:demo-3", "duration_s": 3120}],

@@ -67,9 +67,23 @@ def _from_checkout() -> bool:
     return not any(p in ("site-packages", "dist-packages") for p in PKG_DIR.parts)
 
 
+def frozen() -> bool:
+    """True inside the desktop app's bundled CLI (PyInstaller)."""
+    return bool(getattr(sys, "frozen", False))
+
+
+def self_argv() -> list[str]:
+    """argv prefix that runs this very CLI again (bundled binary, or this interpreter)."""
+    if frozen():
+        return [sys.executable]
+    return [sys.executable, "-m", "agents_balancer"]
+
+
 def entry_command(osname: str | None = None) -> tuple[list[str], dict[str, str]]:
     """(argv prefix, extra env) that runs the CLI from a service manager."""
     osname = osname or current_os()
+    if frozen():
+        return [sys.executable], {}
     if osname == "windows":
         exe = Path(sys.executable)
         w = exe.with_name("pythonw.exe")
@@ -87,6 +101,8 @@ def _shell_quote(s: str) -> str:
 
 def hook_command() -> str:
     """Command Claude Code runs for its hooks. Forward slashes work in both cmd and Git Bash on Windows."""
+    if frozen():
+        return f'"{Path(sys.executable).as_posix()}" hook claude'
     found = shutil.which("agents-balancer")
     if found:
         return f"{_shell_quote(Path(found).as_posix())} hook claude"
@@ -406,6 +422,43 @@ def pi_extension_source() -> Path | None:
     return None
 
 
+PIN_MARK = "const PINNED_BIN"
+
+
+def pinned_pi_extension(src: Path, exe: str | None = None) -> str:
+    """The pi extension with the bundled CLI's absolute path filled in."""
+    import json as _json
+    text = src.read_text(encoding="utf-8")
+    line = f"{PIN_MARK}: string | undefined = undefined;"
+    return text.replace(line, f"{PIN_MARK}: string | undefined = {_json.dumps(exe or sys.executable)};", 1)
+
+
+def integration_status() -> dict:
+    """Which integrations are installed: {claude, pi, service} -> bool."""
+    out = {"claude": False, "pi": False, "service": False}
+    try:
+        st = _json_load(claude_settings_path())
+        out["claude"] = any(integrations_claude.is_ours(h.get("command", ""))
+                            for groups in (st.get("hooks") or {}).values() for g in groups for h in g.get("hooks", []))
+    except Exception:  # noqa: BLE001 - a broken settings file means "not installed"
+        pass
+    out["pi"] = (pi_ext_dir() / "agents-balancer.ts").exists()
+    try:
+        u = plan("watchdog")
+        out["service"] = bool(u.path and u.path.exists())
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _json_load(path: Path) -> dict:
+    import json as _json
+    try:
+        return _json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+
+
 def install_pi(dry_run: bool = False, log=print, osname: str | None = None) -> bool:
     osname = osname or current_os()
     src = pi_extension_source()
@@ -413,6 +466,20 @@ def install_pi(dry_run: bool = False, log=print, osname: str | None = None) -> b
         log("  pi: extension source not found (install from a source checkout)")
         return False
     dest = pi_ext_dir() / "agents-balancer.ts"
+    if frozen():  # desktop app: copy with the bundled CLI's path pinned
+        text = pinned_pi_extension(src)
+        if dest.exists() and not dest.is_symlink() and dest.read_text(encoding="utf-8") == text:
+            log(f"  pi: {dest} already up to date")
+            return True
+        if dry_run:
+            log(f"  would: write {dest} (pinned to {sys.executable})")
+            return True
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists() or dest.is_symlink():
+            to_trash(dest, osname, log=log)
+        dest.write_text(text, encoding="utf-8")
+        log(f"  pi: {dest} (Orca's pi uses the same directory; /reload in open sessions)")
+        return True
     link = osname != "windows"  # symlinks need extra privileges on Windows
     if link and dest.is_symlink() and dest.resolve() == src.resolve():
         log(f"  pi: {dest} already up to date")
@@ -438,6 +505,9 @@ def uninstall_pi(dry_run: bool = False, log=print, osname: str | None = None) ->
     dest = pi_ext_dir() / "agents-balancer.ts"
     src = pi_extension_source()
     ours = dest.is_symlink() or (dest.exists() and src is not None and dest.read_bytes() == src.read_bytes())
+    if not ours and dest.exists():  # a copy the desktop app wrote, with its CLI path pinned
+        ours = any(line.startswith(PIN_MARK) and not line.rstrip().endswith("= undefined;")
+                   for line in dest.read_text(encoding="utf-8", errors="replace").splitlines()[:40])
     if not ours:
         return
     if dry_run:

@@ -45,4 +45,12 @@ def snapshot(cfg: dict, sessions_since_s: float = 2 * 86400) -> dict:
         out["report"] = report.summary(cfg)
     except ImportError:
         out["report"] = {}
+    try:
+        from . import loadtest, service
+        out["integrations"] = service.integration_status()
+        out["loadtest"] = loadtest.read_state()
+        out["frozen"] = service.frozen()
+    except Exception:  # noqa: BLE001 - optional panels must never break the snapshot
+        out.setdefault("integrations", {})
+        out.setdefault("loadtest", {"status": "idle"})
     return out
