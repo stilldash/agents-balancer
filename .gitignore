@@ -8,6 +8,3 @@ bench/out/
 *.egg-info/
 build/
 dist/
-
-# website (Cloudflare)
-site/.wrangler/
