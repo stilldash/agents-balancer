@@ -68,7 +68,7 @@ h2 .c{text-transform:none;letter-spacing:0;font-weight:500}
 .chip{font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--chip)}
 .chip.on{color:var(--ok)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
-.seg button{border:0;background:transparent;padding:3px 9px;font-size:12px}
+.seg{flex:none}.seg button{border:0;background:transparent;padding:3px 12px;font-size:12px;white-space:nowrap}
 .seg button.on{background:var(--fg);color:var(--bg)}
 footer{display:flex;gap:6px;align-items:center;padding:4px 14px 12px;flex-wrap:wrap}
 footer .sp{flex:1}
@@ -133,10 +133,8 @@ footer .sp{flex:1}
 
 <section>
   <h2>Night mode</h2>
-  <div style="display:flex;align-items:center;gap:8px">
-    <span class="seg" id="night"><button data-v="auto">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></span>
-    <span class="muted" style="font-size:12px" id="nightText"></span>
-  </div>
+  <span class="seg" id="night"><button data-v="auto">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></span>
+  <div class="muted" style="font-size:12px;margin-top:6px" id="nightText"></div>
   <div class="chips" style="margin-top:8px;align-items:center" id="integrations"></div>
 </section>
 
@@ -275,7 +273,8 @@ $("pauseAll").onclick = () => act("pause_all", {});
 for (const b of $("night").children) b.onclick = () => act("set_night_mode", {on: b.dataset.v === "auto" ? "auto" : b.dataset.v === "on"});
 $("openDash").onclick = () => { const t = tauri(); if (t) t.invoke("open_dashboard"); else window.open("/?token=" + encodeURIComponent(TOKEN), "_blank"); };
 $("quit").onclick = () => { const t = tauri(); if (t) t.invoke("quit_app"); else window.close(); };
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { window.scrollTo(0, 0); refresh(); } });
+window.scrollTo(0, 0);
 refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, 3000);
 </script>

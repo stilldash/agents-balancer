@@ -184,7 +184,10 @@ fn show_panel(app: &AppHandle) {
     let Some(panel) = ensure_panel(app) else {
         return;
     };
-    let _ = panel.as_ref().window().move_window(PANEL_POSITION);
+    // Before the first tray click the tray position is unknown: fall back to the top-right corner.
+    if panel.as_ref().window().move_window(PANEL_POSITION).is_err() {
+        let _ = panel.as_ref().window().move_window(Position::TopRight);
+    }
     let _ = panel.show();
     let _ = panel.set_focus();
 }
