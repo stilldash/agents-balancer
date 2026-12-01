@@ -1,0 +1,14 @@
+{
+  "name": "agents-balancer-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "sidecar": "python3 scripts/build-sidecar.py",
+    "icons": "tauri icon ../assets/icon/agents-balancer-1024.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
