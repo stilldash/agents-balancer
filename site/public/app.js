@@ -71,7 +71,7 @@
       primary.href = assets[target] || FALLBACK;
       primary.setAttribute("data-os", target);
     } else {
-      label.textContent = "Download agents-balancer";
+      label.textContent = "Download Agents Balancer";
       primary.href = FALLBACK;
     }
 
