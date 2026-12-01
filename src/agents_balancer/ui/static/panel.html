@@ -7,80 +7,107 @@
 <title>Agents Balancer</title>
 <style>
 :root{
-  --bg:#F1EFE8; --card:#FBFAF6; --fg:#1F1F1D; --muted:#6F6C63; --line:#E2DED3; --track:#E6E2D8;
-  --ok:#2E8B57; --warn:#C27C0E; --bad:#C8402F; --accent:#3D5A80; --chip:#ECE8DE; --hover:#E8E4D9;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --bg:#F1EFE8; --card:#FBFAF6; --fg:#1F1F1D; --muted:#76736A; --faint:#A29E93; --line:#E4E0D5; --track:#E6E2D8;
+  --ok:#3F8A5C; --warn:#B87A1E; --bad:#C24A36; --ochre:#D4A05A; --chip:#ECE8DE; --hover:#E8E4D9;
 }
 @media (prefers-color-scheme: dark){
-  :root{--bg:#1F1F1D; --card:#272724; --fg:#ECEAE3; --muted:#A09C91; --line:#36352F; --track:#3A3933;
-    --ok:#5BBE86; --warn:#E5A43A; --bad:#EE7B6B; --accent:#8FB0DA; --chip:#30302B; --hover:#33322D}
+  :root{--bg:#1C1C1A; --card:#252522; --fg:#ECEAE3; --muted:#A3A094; --faint:#6F6C63; --line:#33322D; --track:#3A3933;
+    --ok:#6CC08F; --warn:#E3A84A; --bad:#EE7F6D; --ochre:#D9A862; --chip:#2F2F2B; --hover:#33322D}
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--fg);height:100%}
-body{font:13px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;
-  overflow-y:auto;user-select:none;-webkit-user-select:none}
+html,body{margin:0;background:var(--bg);color:var(--fg)}
+body{font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;padding-bottom:52px}
 button{font:inherit;color:inherit;cursor:pointer}
 .muted{color:var(--muted)}
 .num{font-variant-numeric:tabular-nums}
-header{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}
+
+header{display:flex;align-items:center;gap:8px;padding:12px 14px 10px}
+header svg{flex:none}
 header .name{font-weight:650;font-size:14px;letter-spacing:-.01em}
 header .sp{flex:1}
-.state{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 9px;border-radius:999px;background:var(--chip)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
-.ok .dot,.dot.ok{background:var(--ok)}.warn .dot,.dot.warn{background:var(--warn)}.critical .dot,.dot.critical{background:var(--bad)}
-section{margin:0 10px 8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-h2{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);display:flex;gap:6px;align-items:center}
+.state{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 10px 3px 8px;border-radius:999px;background:var(--chip);font-weight:500}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.state.ok .dot{background:var(--ok)}.state.warn .dot{background:var(--warn)}.state.critical .dot{background:var(--bad)}
+.state.critical{color:var(--bad)}
+
+section{margin:0 10px 8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+h2{margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);display:flex;gap:6px;align-items:baseline}
 h2 .sp{flex:1}
-h2 .c{text-transform:none;letter-spacing:0;font-weight:500}
-.mem{display:flex;align-items:baseline;gap:6px}
-.mem b{font-size:28px;font-weight:650;letter-spacing:-.02em}
+h2 .c{text-transform:none;letter-spacing:0;font-weight:450;color:var(--faint)}
+
+/* machine */
+.mem{display:flex;align-items:baseline;gap:6px;margin:2px 0 7px}
+.mem b{font-size:30px;font-weight:650;letter-spacing:-.03em;line-height:1}
 .bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
-.bar>i{display:block;height:100%;border-radius:3px;background:var(--ok);transition:width .4s}
+.bar>i{display:block;height:100%;border-radius:3px;background:var(--ok)}
 .bar.warn>i{background:var(--warn)}.bar.bad>i{background:var(--bad)}
-.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
-.fact{background:var(--chip);border-radius:7px;padding:5px 8px;min-width:0}
-.fact .k{font-size:10.5px;color:var(--muted)}
-.fact .v{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.v.warn{color:var(--warn)}.v.bad{color:var(--bad)}
-.gate{margin-top:8px;font-size:12px}
-.gate.bad{color:var(--bad)}
-.row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-top:1px solid var(--line);align-items:center;min-width:0}
-.row:first-of-type{border-top:0}
+.facts{display:flex;gap:14px;margin-top:8px;font-size:12px;color:var(--muted)}
+.facts b{color:var(--fg);font-weight:600}
+.facts .warn{color:var(--warn)}.facts .bad{color:var(--bad)}
+.gate{margin-top:8px;font-size:12px;color:var(--bad)}
+
+/* rows */
+.row{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:1px 6px;padding:7px 0;border-top:1px solid var(--line);align-items:baseline}
+.row:first-child{border-top:0;padding-top:2px}
+.row .i{font-size:11px;font-weight:600;text-align:center}
 .row .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row .s{grid-column:1/-1;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tag{display:inline-block;font-size:10.5px;padding:0 6px;border-radius:4px;background:var(--chip);color:var(--muted);margin-right:4px;vertical-align:1px}
-.tag.run{color:var(--ok)}.tag.wait{color:var(--warn)}.tag.paused{color:var(--bad)}
-.tag.high{color:var(--bad)}.tag.low{color:var(--accent)}.tag.night{color:#8b6fd6}
+.row .r{color:var(--muted);font-size:12px}
+.row .s{grid-column:2/-1;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.i.run{color:var(--ok)}.i.wait{color:var(--warn)}.i.paused{color:var(--bad)}
+.p{font-size:11px;color:var(--muted);margin-left:5px}
 .h{font-weight:600}
-.empty{color:var(--muted);font-size:12px;padding:2px 0}
-.lim{display:grid;grid-template-columns:minmax(0,1fr) 90px 36px;gap:6px 8px;align-items:center;margin:4px 0}
-.lim .p{text-align:right;font-weight:600}
-.lim .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.btn{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:5px 10px;font-size:12px}
+.hv{color:var(--warn)}
+.empty{color:var(--muted);font-size:12px;line-height:1.45;padding:1px 0}
+.row.sess{grid-template-columns:minmax(0,1fr) auto}
+.row.sess .s{grid-column:1/-1}
+
+/* limits */
+.lim{padding:5px 0}
+.lim .top{display:flex;align-items:baseline;gap:6px;margin-bottom:4px}
+.lim .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lim .rs{color:var(--faint);font-size:11.5px}
+.lim .pc{font-weight:600;min-width:34px;text-align:right}
+.lim .pc.warn{color:var(--warn)}.lim .pc.bad{color:var(--bad)}
+
+/* controls */
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 11px;font-size:12px;font-weight:500}
 .btn:hover{background:var(--hover)}
 .btn.primary{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-.btn.primary:hover{opacity:.9}
+.btn.primary:hover{opacity:.88}
 .btn:disabled{opacity:.5;cursor:default}
-.connect p{margin:0 0 6px;font-size:12.5px}
-.chk{display:flex;gap:6px;align-items:center;font-size:12.5px;margin:3px 0}
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.chip{font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--chip)}
-.chip.on{color:var(--ok)}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
-.seg{flex:none}.seg button{border:0;background:transparent;padding:3px 12px;font-size:12px;white-space:nowrap}
-.seg button.on{background:var(--fg);color:var(--bg)}
-footer{display:flex;gap:6px;align-items:center;padding:4px 14px 12px;flex-wrap:wrap}
+.connect{border-color:var(--ochre)}
+.connect p{margin:0 0 8px;font-size:12.5px;line-height:1.45}
+.chk{display:flex;gap:7px;align-items:center;font-size:12.5px;margin:4px 0}
+.setting{display:flex;align-items:center;gap:10px}
+.setting .l{flex:1;min-width:0}
+.setting .l b{display:block;font-weight:600;font-size:12.5px}
+.setting .l>span{display:block;color:var(--muted);font-size:11.5px}
+.seg{display:inline-flex;background:var(--chip);border-radius:8px;padding:2px;flex:none}
+.seg button{border:0;background:transparent;padding:3px 10px;font-size:12px;border-radius:6px;white-space:nowrap;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.divider{height:1px;background:var(--line);margin:10px 0}
+.lt{font-size:12px;color:var(--muted);line-height:1.45}
+.progress{margin-top:7px}
+.conn{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 14px 10px;font-size:11.5px;color:var(--muted)}
+.conn .on{color:var(--fg)}.conn .on::before{content:"✓ ";color:var(--ok)}
+.conn .off::before{content:"○ "}
+.link{background:none;border:0;padding:0;color:var(--muted);font-size:11.5px;text-decoration:underline;text-underline-offset:2px}
+.link:hover{color:var(--fg)}
+
+footer{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;align-items:center;padding:9px 10px;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line)}
 footer .sp{flex:1}
-.link{background:none;border:0;padding:0;color:var(--accent);font-size:12px}
-.toast{position:fixed;left:10px;right:10px;bottom:10px;background:var(--fg);color:var(--bg);border-radius:8px;padding:8px 10px;font-size:12px;
-  opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+footer .link{text-decoration:none;font-size:12px;padding:5px 6px}
+.toast{position:fixed;left:10px;right:10px;bottom:58px;background:var(--fg);color:var(--bg);border-radius:9px;padding:8px 11px;font-size:12px;
+  opacity:0;transform:translateY(6px);transition:.2s;pointer-events:none}
 .toast.show{opacity:1;transform:none}
-.progress{margin-top:6px}
 </style>
 </head>
 <body>
 <header>
+  <svg width="26" height="18" viewBox="4 18 92 64" aria-hidden="true"><path d="M50 62 L62 76 L38 76 Z" fill="currentColor" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"/><rect x="8" y="53" width="84" height="9" rx="4.5" fill="currentColor"/><circle cx="28" cy="37.5" r="15.5" fill="var(--ochre)"/><circle cx="56.5" cy="44.5" r="8.5" fill="currentColor"/><circle cx="79.5" cy="44.5" r="8.5" fill="currentColor"/></svg>
   <span class="name">Agents Balancer</span>
   <span class="sp"></span>
   <span class="state" id="state"><span class="dot"></span><span id="stateText">…</span></span>
@@ -88,31 +115,31 @@ footer .sp{flex:1}
 
 <section id="connect" class="connect" hidden>
   <h2>Connect your agents</h2>
-  <p>Heavy commands of these agents will wait for a free slot instead of all starting at once. Nothing else changes.</p>
-  <label class="chk"><input type="checkbox" id="c-claude" checked> Claude Code <span class="muted">(hooks in ~/.claude/settings.json)</span></label>
-  <label class="chk"><input type="checkbox" id="c-pi" checked> pi and Orca <span class="muted">(extension in ~/.pi)</span></label>
+  <p>Heavy commands from these agents (builds, test suites, renders) wait for a free slot instead of all starting at once. Nothing else changes, and Disconnect undoes it.</p>
+  <label class="chk"><input type="checkbox" id="c-claude" checked> Claude Code <span class="muted">· hooks in ~/.claude/settings.json</span></label>
+  <label class="chk"><input type="checkbox" id="c-pi" checked> pi and Orca <span class="muted">· extension in ~/.pi</span></label>
   <div class="btns"><button class="btn primary" id="connectBtn">Connect</button></div>
 </section>
 
 <section>
-  <h2>Machine <span class="sp"></span><span class="c muted num" id="ver"></span></h2>
-  <div class="mem"><b class="num" id="free">–</b><span class="muted">memory available</span></div>
+  <h2>Machine <span class="sp"></span><span class="c num" id="ver"></span></h2>
+  <div class="mem"><b class="num" id="free">–</b><span class="muted">memory free</span></div>
   <div class="bar" id="memBar"><i style="width:0"></i></div>
   <div class="facts">
-    <div class="fact"><div class="k">swap</div><div class="v num" id="swap">–</div></div>
-    <div class="fact"><div class="k">heat</div><div class="v" id="thermal">–</div></div>
-    <div class="fact"><div class="k">disk free</div><div class="v num" id="disk">–</div></div>
+    <span>Swap <b class="num" id="swap">–</b></span>
+    <span>Heat <b id="thermal">–</b></span>
+    <span>Disk <b class="num" id="disk">–</b></span>
   </div>
-  <div class="gate" id="gate"></div>
+  <div class="gate" id="gate" hidden></div>
 </section>
 
 <section>
-  <h2>Heavy work <span class="sp"></span><span class="c muted" id="qcount"></span></h2>
+  <h2>Heavy work <span class="sp"></span><span class="c" id="qcount"></span></h2>
   <div id="queue"></div>
 </section>
 
 <section>
-  <h2>Agent sessions <span class="sp"></span><span class="c muted" id="scount"></span></h2>
+  <h2>Agent sessions <span class="sp"></span><span class="c" id="scount"></span></h2>
   <div id="sessions"></div>
 </section>
 
@@ -122,21 +149,21 @@ footer .sp{flex:1}
 </section>
 
 <section>
-  <h2>Load test <span class="sp"></span><span class="c muted" id="ltState"></span></h2>
-  <div id="lt" class="muted" style="font-size:12px"></div>
-  <div class="bar progress" id="ltBar" hidden><i style="width:0"></i></div>
-  <div class="btns">
+  <div class="setting">
+    <div class="l"><b>Night mode</b><span id="nightText"></span></div>
+    <span class="seg" id="night"><button data-v="auto">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></span>
+  </div>
+  <div class="divider"></div>
+  <div class="setting">
+    <div class="l"><b>Load test <span class="muted num" id="ltState" style="font-weight:400"></span></b></div>
     <button class="btn" id="ltStart">Run load test</button>
     <button class="btn" id="ltStop" hidden>Stop</button>
   </div>
+  <div id="lt" class="lt" style="margin-top:5px"></div>
+  <div class="bar progress" id="ltBar" hidden><i style="width:0"></i></div>
 </section>
 
-<section>
-  <h2>Night mode</h2>
-  <span class="seg" id="night"><button data-v="auto">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></span>
-  <div class="muted" style="font-size:12px;margin-top:6px" id="nightText"></div>
-  <div class="chips" style="margin-top:8px;align-items:center" id="integrations"></div>
-</section>
+<div class="conn" id="integrations"></div>
 
 <footer>
   <button class="btn" id="openDash">Open dashboard</button>
@@ -152,7 +179,7 @@ const TOKEN = new URLSearchParams(location.search).get("token") || "";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const H = {"claude-code":"Claude","claude":"Claude","codex":"Codex","pi":"pi","orca":"Orca","opencode":"OpenCode","gemini":"Gemini","gemini-cli":"Gemini","cursor":"Cursor","aider":"Aider"};
-const W = {"weekly":"week","week":"week","5h":"5 hours","spend":"spend","daily":"day","monthly":"month"};
+const W = {"weekly":"week","week":"week","7d":"week","5h":"5 hours","spend":"spend","daily":"day","monthly":"month"};
 const tauri = () => (window.__TAURI__ && window.__TAURI__.core) ? window.__TAURI__.core : null;
 let snap = null, busy = false;
 
@@ -187,23 +214,22 @@ function render(s){
   $("ver").textContent = /^\d/.test(s.version || "") ? "v" + s.version : "";
   const free = m.free_pct;
   $("free").textContent = typeof free === "number" ? Math.round(free) + "%" : "–";
-  const used = typeof free === "number" ? 100 - free : 0;
   $("memBar").className = "bar " + (m.pressure === "critical" || free < 8 ? "bad" : m.pressure === "warn" || free < 20 ? "warn" : "");
-  $("memBar").firstElementChild.style.width = used + "%";
+  $("memBar").firstElementChild.style.width = (typeof free === "number" ? Math.max(2, free) : 0) + "%";
   $("swap").textContent = m.swap_gb != null ? m.swap_gb.toFixed(1) + " GB" : "–";
   $("thermal").textContent = m.thermal || "–";
-  $("thermal").className = "v " + (["serious","critical"].includes(m.thermal) ? "bad" : m.thermal === "fair" ? "warn" : "");
+  $("thermal").className = (["serious","critical"].includes(m.thermal) ? "bad" : m.thermal === "fair" ? "warn" : "");
   $("disk").textContent = m.disk_free_gb != null ? Math.round(m.disk_free_gb) + " GB" : "–";
-  $("gate").className = "gate " + (q.gate ? "bad" : "muted");
-  $("gate").textContent = q.gate ? "New heavy work waits: " + q.gate : "Open for heavy work";
+  $("gate").hidden = !q.gate;
+  $("gate").textContent = q.gate ? "New heavy work waits: " + q.gate : "";
 
   // queue
   const run = q.running || [], wait = q.waiting || [], paused = Object.entries(q.paused || {});
-  $("qcount").textContent = run.length + " running · " + wait.length + " waiting";
+  $("qcount").textContent = (run.length || wait.length) ? run.length + " running · " + wait.length + " waiting" : "";
   let h = "";
-  for (const r of run) h += `<div class="row"><span class="t"><span class="tag run">run</span>${prioTag(r.priority)}${esc(r.label)}</span><span class="muted num">${dur(r.age_s)}</span><span class="s">${esc(r.session||"")} ${demand(r.demand)}</span></div>`;
-  wait.forEach((w, i) => { h += `<div class="row"><span class="t"><span class="tag wait">#${i+1}</span>${prioTag(w.priority)}${esc(w.label)}</span><span class="muted num">${dur(w.age_s)}</span><span class="s">${esc(w.reason||"")}</span></div>`; });
-  for (const [pid, p] of paused) h += `<div class="row"><span class="t"><span class="tag paused">${p.dry_run ? "would pause" : "paused"}</span>${esc((p.command||"").slice(0,80))}</span><span class="muted num">${dur(Date.now()/1000 - p.since)}</span><span class="s">pid ${esc(pid)} · ${esc((p.why||[]).join(", "))}</span></div>`;
+  for (const r of run) h += `<div class="row"><span class="i run" title="running">●</span><span class="t">${esc(r.label)}${prioTag(r.priority)}</span><span class="r num">${dur(r.age_s)}</span><span class="s">running · ${esc(r.session||"")} ${demand(r.demand)}</span></div>`;
+  wait.forEach((w, i) => { h += `<div class="row"><span class="i wait num" title="place in the queue">${i+1}</span><span class="t">${esc(w.label)}${prioTag(w.priority)}</span><span class="r num">${dur(w.age_s)}</span><span class="s">waiting · ${esc(w.reason||"")}</span></div>`; });
+  for (const [pid, p] of paused) h += `<div class="row"><span class="i paused">‖</span><span class="t">${esc((p.command||"").slice(0,80))}</span><span class="r num">${dur(Date.now()/1000 - p.since)}</span><span class="s">${p.dry_run ? "would pause (dry run)" : "paused"} · pid ${esc(pid)} · ${esc((p.why||[]).join(", "))}</span></div>`;
   $("queue").innerHTML = h || `<div class="empty">No heavy work right now. Builds, renders and test suites your agents start will show up here.</div>`;
 
   // sessions
@@ -213,8 +239,8 @@ function render(s){
   h = "";
   for (const x of live.slice(0, 8)) {
     const who = x.project || (x.title || x.id || "?").slice(0, 32);
-    const heavy = (x.heavy||[]).length ? ` · <span style="color:var(--warn)">${(x.heavy||[]).length} heavy</span>` : "";
-    h += `<div class="row"><span class="t"><span class="h">${esc(H[x.harness] || x.harness)}</span> · ${esc(who)}</span><span class="num muted">${Math.round(x.cpu_pct||0)}% · ${mem(x.mem_mb)}</span><span class="s">${esc(x.title || x.model || "")}${heavy}</span></div>`;
+    const heavy = (x.heavy||[]).length ? ` · <span class="hv">${(x.heavy||[]).length} heavy</span>` : "";
+    h += `<div class="row sess"><span class="t"><span class="h">${esc(H[x.harness] || x.harness)}</span> <span class="muted">·</span> ${esc(who)}</span><span class="r num">${cores(x.cpu_pct)} · ${mem(x.mem_mb)}</span><span class="s">${esc(x.title || x.model || "")}${heavy}</span></div>`;
   }
   $("sessions").innerHTML = h || `<div class="empty">No agent is running right now. Start Claude Code, Codex, pi or another agent and it appears here.</div>`;
 
@@ -223,16 +249,16 @@ function render(s){
   $("limitsBox").hidden = !lims.length;
   $("limits").innerHTML = lims.map(l => {
     const p = l.used_pct, cls = p >= 90 ? "bad" : p >= 70 ? "warn" : "";
-    const rs = l.resets_at ? " · resets in " + dur(l.resets_at - Date.now()/1000) : "";
-    return `<div class="lim"><span class="n"><span class="h">${esc(H[l.harness]||l.harness)}</span> ${esc(W[l.name]||l.name)}<span class="muted">${esc(rs)}</span></span><span class="bar ${cls}"><i style="width:${Math.min(100,p)}%"></i></span><span class="p num">${Math.round(p)}%</span></div>`;
+    const rs = l.resets_at ? "resets in " + dur(l.resets_at - Date.now()/1000) : "";
+    return `<div class="lim"><div class="top"><span class="n"><span class="h">${esc(H[l.harness]||l.harness)}</span> <span class="muted">·</span> ${esc(W[l.name]||l.name)}</span><span class="rs num">${esc(rs)}</span><span class="pc num ${cls}">${Math.round(p)}%</span></div><div class="bar ${cls}"><i style="width:${Math.min(100,p)}%"></i></div></div>`;
   }).join("");
 
   // load test
   const lt = s.loadtest || {status:"idle"};
   const running = lt.status === "running";
-  $("ltState").textContent = running ? "running" : lt.status === "idle" ? "" : lt.status;
+  $("ltState").textContent = running ? "· running" : lt.status === "idle" ? "" : "· " + lt.status;
   $("lt").textContent = running ? `${lt.done||0} of ${lt.total} tasks done · ${lt.agents} fake agents, ~${lt.gb} GB each`
-    : lt.status === "idle" ? "Four fake agents ask for heavy slots at once (about 1.3× your free memory). Watch them queue here; only processes the test starts are touched."
+    : lt.status === "idle" ? "Four fake agents ask for heavy slots at once, about 1.3× your free memory. Watch them queue above. Only processes the test starts are touched."
     : `Last run: ${lt.done}/${lt.total} tasks` + (lt.wall_s ? ` in ${dur(lt.wall_s)}, lowest free memory ${lt.min_free_pct}%, swap +${lt.swap_growth_gb} GB, longest wait ${dur(lt.max_wait_s)}` : "") + (lt.why ? ` (${lt.why})` : "");
   $("ltBar").hidden = !running;
   if (running) $("ltBar").firstElementChild.style.width = (100 * (lt.done||0) / Math.max(1, lt.total)) + "%";
@@ -243,19 +269,21 @@ function render(s){
   const n = s.night || {};
   const ov = n.override === true ? "on" : n.override === false ? "off" : "auto";
   for (const b of $("night").children) b.classList.toggle("on", b.dataset.v === ov);
-  $("nightText").textContent = (n.active ? "night: low-priority work runs" : "day") + ` · window ${n.start||"23:00"}–${n.end||"08:00"}`;
+  $("nightText").textContent = (n.active ? "On now: " : "") + `Low-priority work runs ${n.start||"23:00"}–${n.end||"08:00"}`;
   const ig = s.integrations || {};
   $("connect").hidden = !!(ig.claude || ig.pi);
-  $("integrations").innerHTML = [["claude","Claude Code"],["pi","pi / Orca"],["service","watchdog at login"]]
-    .map(([k, label]) => `<span class="chip ${ig[k] ? "on" : ""}">${ig[k] ? "✓" : "○"} ${label}</span>`).join("")
-    + ((ig.claude || ig.pi) ? ` <button class="link" id="disconnect">Disconnect</button>` : "");
+  $("integrations").innerHTML = [["claude","Claude Code"],["pi","pi / Orca"],["service","login service"]]
+    .map(([k, label]) => `<span class="${ig[k] ? "on" : "off"}">${label}</span>`).join("")
+    + ((ig.claude || ig.pi) ? `<span class="sp" style="flex:1"></span><button class="link" id="disconnect">Disconnect</button>` : "");
   const dc = $("disconnect");
   if (dc) dc.onclick = () => {  // two clicks: webviews may not support confirm()
     if (dc.dataset.armed) return act("disconnect", {});
     dc.dataset.armed = "1"; dc.textContent = "Click again to remove the hooks";
   };
 }
-function prioTag(p){ return p && p !== "normal" ? `<span class="tag ${esc(p)}">${esc(p)}</span>` : ""; }
+const PRIO = {high:"↑ high", low:"↓ low", night:"☾ night"};
+function prioTag(p){ return p && p !== "normal" ? `<span class="p">${esc(PRIO[p] || p)}</span>` : ""; }
+function cores(pct){ const c = (pct||0)/100; return c < 0.1 ? "idle" : (c < 10 ? c.toFixed(1) : Math.round(c)) + (c >= 0.95 && c < 1.05 ? " core" : " cores"); }
 function demand(d){ if (!d) return ""; return "· " + Object.entries(d).map(([k,v]) => k === "mem_gb" ? v + " GB" : k === "cpu_heavy" ? v + " cpu" : k + " " + v).join(", "); }
 
 async function refresh(){
