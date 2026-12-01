@@ -116,6 +116,32 @@ class ConnectTests(TempHome):
         self.assertIn("const PINNED_BIN: string | undefined = undefined;", text)
 
 
+class ExtensionImportTests(unittest.TestCase):
+    def test_missing_own_module_fails_loudly(self):
+        from agents_balancer import cli
+        import importlib
+        real = importlib.import_module
+
+        def fake(name, *a, **k):
+            if name == "agents_balancer.loadtest":
+                raise ImportError("gone", name="agents_balancer.loadtest")
+            return real(name, *a, **k)
+        with mock.patch.object(importlib, "import_module", fake), self.assertRaises(ImportError):
+            cli.build_parser()
+
+    def test_missing_optional_dependency_is_skipped(self):
+        from agents_balancer import cli
+        import importlib
+        real = importlib.import_module
+
+        def fake(name, *a, **k):
+            if name == "agents_balancer.mcp_server":
+                raise ImportError("no mcp", name="mcp")
+            return real(name, *a, **k)
+        with mock.patch.object(importlib, "import_module", fake):
+            cli.build_parser()
+
+
 class LoadTestTests(TempHome):
     def test_plan_sizes_to_free_memory(self):
         p = loadtest.plan(4, 3, None, 10)

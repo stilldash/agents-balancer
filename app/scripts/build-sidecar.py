@@ -19,6 +19,8 @@ ROOT = APP.parent
 OUT = APP / "src-tauri" / "resources"
 WORK = APP / "build-sidecar"
 SEP = ";" if os.name == "nt" else ":"
+sys.path.insert(0, str(ROOT / "src"))
+from agents_balancer.cli import EXTENSIONS  # noqa: E402
 
 
 def main() -> int:
@@ -31,6 +33,8 @@ def main() -> int:
         "--distpath", str(OUT), "--workpath", str(WORK / "work"), "--specpath", str(WORK),
         "--paths", str(ROOT / "src"),
         "--collect-submodules", "agents_balancer",
+        # The CLI imports its subcommand modules with importlib, which PyInstaller cannot see.
+        *[x for m in EXTENSIONS for x in ("--hidden-import", f"agents_balancer.{m}")],
         "--add-data", f"{pkg / 'ui' / 'static'}{SEP}agents_balancer/ui/static",
         "--add-data", f"{pkg / 'assets'}{SEP}agents_balancer/assets",
         "--exclude-module", "tkinter", "--exclude-module", "webview", "--exclude-module", "pystray",
@@ -44,11 +48,19 @@ def main() -> int:
     else:
         cmd = [sys.executable, "-m", "PyInstaller", *args]
     print(" ".join(cmd), flush=True)
-    subprocess.run(cmd, check=True, cwd=ROOT)
+    # --collect-submodules imports the package in a child process: it has to find src/ too.
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "src") + os.pathsep + os.environ.get("PYTHONPATH", "")}
+    subprocess.run(cmd, check=True, cwd=ROOT, env=env)
     exe = OUT / "agents-balancer" / ("agents-balancer.exe" if os.name == "nt" else "agents-balancer")
     out = subprocess.run([str(exe), "--version"], capture_output=True, text=True)
     print(f"built {exe}: {out.stdout.strip() or out.stderr.strip()}")
-    return 0 if exe.exists() else 1
+    # Every subcommand the app and the hooks rely on must be in the bundle.
+    for sub in ("app-server", "loadtest", "install", "hook", "dashboard"):
+        r = subprocess.run([str(exe), sub, "--help"], capture_output=True, text=True)
+        if r.returncode != 0:
+            print(f"bundled CLI is missing `{sub}`:\n{r.stderr}", file=sys.stderr)
+            return 1
+    return 0
 
 
 if __name__ == "__main__":
