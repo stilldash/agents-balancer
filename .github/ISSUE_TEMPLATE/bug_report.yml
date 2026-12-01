@@ -1,0 +1,48 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report this. Please fill in as much as you can.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Connect Claude Code in the panel
+        2. Start two sessions that both run `cargo build`
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [macOS, Windows, Linux]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: agents-balancer version and how it is installed
+      placeholder: e.g. 0.2.14, desktop app / uv tool / Claude Code plugin
+    validations:
+      required: true
+  - type: input
+    id: harness
+    attributes:
+      label: Agent tools involved
+      placeholder: e.g. Claude Code 2.3, Codex CLI, pi
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output of `agents-balancer status` and anything else that helps
+      render: shell

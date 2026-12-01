@@ -1,0 +1,182 @@
+name: Release
+
+# Every push to main builds the desktop app for macOS, Windows and Linux and publishes
+# GitHub Release v0.2.<run number> as the latest one. Pushing a v* tag builds that version.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'site/**'
+      - 'bench/**'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build, e.g. v0.2.0 (empty: build the branch as 0.2.<run number>)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      ref: ${{ steps.meta.outputs.ref }}
+      release_id: ${{ steps.release.outputs.release_id }}
+    steps:
+      - name: Compute version
+        id: meta
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+          SHA: ${{ github.sha }}
+        run: |
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ] && [ "$REF_TYPE" = "tag" ]; then tag="$REF_NAME"; fi
+          if [ -n "$tag" ]; then version="${tag#v}"; ref="$tag"
+          else version="0.2.${RUN_NUMBER}"; tag="v${version}"; ref="$SHA"; fi
+          { echo "version=$version"; echo "tag=$tag"; echo "ref=$ref"; } >> "$GITHUB_OUTPUT"
+
+      - name: Create draft release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHA: ${{ github.sha }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          id=$(gh api --paginate "repos/$REPO/releases" --jq ".[] | select(.tag_name == \"$TAG\" and .draft) | .id" | head -n 1)
+          if [ -z "$id" ]; then
+            subject=$(printf '%s' "$COMMIT_MESSAGE" | head -n 1)
+            {
+              echo "Commit: ${SHA} ${subject}"
+              echo
+              echo "**macOS (Apple Silicon):** the app is not notarized yet. Open it once, then go to System Settings → Privacy & Security and click **Open Anyway**."
+              echo
+              echo "**Windows:** the installer is unsigned, so SmartScreen may warn you. Click **More info**, then **Run anyway**."
+              echo
+              echo "**Linux:** AppImage (chmod +x, then run) or .deb."
+            } > notes.md
+            id=$(gh api "repos/$REPO/releases" -f tag_name="$TAG" -f target_commitish="$SHA" \
+              -f name="Agents Balancer $VERSION" -F body=@notes.md -F draft=true -F prerelease=false --jq .id)
+          fi
+          echo "release_id=$id" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            args: --bundles dmg
+          - os: windows-latest
+            args: --bundles nsis
+          - os: ubuntu-22.04
+            args: --bundles appimage,deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+
+      - name: Install Linux dependencies
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      - name: Stamp the version into the Python package
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          python - <<'PY'
+          import os, re, pathlib
+          p = pathlib.Path("src/agents_balancer/__init__.py")
+          p.write_text(re.sub(r'__version__ = "[^"]*"', f'__version__ = "{os.environ["VERSION"]}"', p.read_text()))
+          PY
+
+      - name: Build the bundled CLI (PyInstaller)
+        shell: bash
+        env:
+          NO_UV: "1"
+        run: |
+          python -m pip install "pyinstaller>=6.11" "psutil>=5.9"
+          python app/scripts/build-sidecar.py
+
+      - name: Install app tooling
+        working-directory: app
+        run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: app
+          releaseId: ${{ needs.prepare.outputs.release_id }}
+          args: ${{ matrix.args }} --config '{"version":"${{ needs.prepare.outputs.version }}"}'
+
+  publish:
+    needs: [prepare, build]
+    if: ${{ needs.build.result == 'success' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Publish release as latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+        run: gh api -X PATCH "repos/$REPO/releases/$RELEASE_ID" -F draft=false -f make_latest=true
+
+  cleanup:
+    needs: [prepare, build]
+    if: ${{ always() && needs.prepare.result == 'success' && needs.build.result != 'success' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Delete draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+        run: gh api -X DELETE "repos/$REPO/releases/$RELEASE_ID"
