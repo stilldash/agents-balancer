@@ -7,302 +7,390 @@
 <title>Agents Balancer</title>
 <style>
 :root{
-  --bg:#F1EFE8; --card:#FBFAF6; --fg:#1F1F1D; --muted:#76736A; --faint:#A29E93; --line:#E4E0D5; --track:#E6E2D8;
-  --ok:#3F8A5C; --warn:#B87A1E; --bad:#C24A36; --ochre:#D4A05A; --chip:#ECE8DE; --hover:#E8E4D9;
+  --bg:#F1F1F2; --card:#FFFFFF; --fg:#1D1D1F; --muted:#5E5E63; --faint:#6E6E73; --line:#DCDCE0; --sep:#E8E8EB; --hover:#E8E8EB;
+  --accent:#3A3A3E; --accent-fg:#FFFFFF; --ok:#2B7A4B; --warn:#A84B0A; --bad:#B83226; --bad-soft:#FBE4E1; --warn-soft:#FBEBDD;
+  --logo-tile:#2C2C2A; --logo-disc:#D4A05A; --logo-ink:#F2F2F4;
+  --bC:#F6E6D6; --fC:#8A4B2A; --bP:#DDEFE8; --fP:#0F5A45; --bX:#ECEAF7; --fX:#3C3489; --bG:#E4EEFA; --fG:#0C447C; --bN:#E8E8EB; --fN:#48484C;
 }
 @media (prefers-color-scheme: dark){
-  :root{--bg:#1C1C1A; --card:#252522; --fg:#ECEAE3; --muted:#A3A094; --faint:#6F6C63; --line:#33322D; --track:#3A3933;
-    --ok:#6CC08F; --warn:#E3A84A; --bad:#EE7F6D; --ochre:#D9A862; --chip:#2F2F2B; --hover:#33322D}
+  :root{--bg:#1C1C1E; --card:#2A2A2D; --fg:#F2F2F4; --muted:#C7C7CC; --faint:#9C9CA3; --line:#3A3A3E; --sep:#333336; --hover:#333336;
+    --accent:#E5E5EA; --accent-fg:#1D1D1F; --ok:#6CC08F; --warn:#F28C3C; --bad:#FF6B5E; --bad-soft:#3D2220; --warn-soft:#3A2A1C;
+    --logo-disc:#D9A862; --bC:#4A3418; --fC:#F3C9A6; --bP:#1F3A31; --fP:#9FE1CB; --bX:#2E2B4A; --fX:#C9C4F2; --bG:#1E2E44; --fG:#A9CBF0; --bN:#3A3A3E; --fN:#C7C7CC}
 }
+@media (prefers-contrast: more){ :root{--muted:#3A3A3E; --faint:#48484C; --line:#8E8E93} }
+@media (prefers-contrast: more) and (prefers-color-scheme: dark){ :root{--muted:#E5E5EA; --faint:#C7C7CC; --line:#8E8E93} }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg)}
-body{font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;
-  user-select:none;-webkit-user-select:none;padding-bottom:52px}
-button{font:inherit;color:inherit;cursor:pointer}
-.muted{color:var(--muted)}
-.num{font-variant-numeric:tabular-nums}
+body{font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;padding-bottom:56px}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.muted{color:var(--muted)} .faint{color:var(--faint)}
 
-header{display:flex;align-items:center;gap:8px;padding:12px 14px 10px}
-header svg{flex:none}
-header .name{font-weight:650;font-size:14px;letter-spacing:-.01em}
-header .sp{flex:1}
-.state{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 10px 3px 8px;border-radius:999px;background:var(--chip);font-weight:500}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
-.state.ok .dot{background:var(--ok)}.state.warn .dot{background:var(--warn)}.state.critical .dot{background:var(--bad)}
-.state.critical{color:var(--bad)}
+header{display:flex;align-items:center;gap:10px;padding:14px 14px 10px}
+header .t{flex:1;min-width:0}
+header .name{font-weight:600;font-size:14px}
+header .st{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .st.bad{color:var(--bad)}
+.icon{width:30px;height:30px;border-radius:6px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;color:var(--fg)}
+.icon:hover{background:var(--hover)}
 
-section{margin:0 10px 8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
-h2{margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);display:flex;gap:6px;align-items:baseline}
-h2 .sp{flex:1}
-h2 .c{text-transform:none;letter-spacing:0;font-weight:450;color:var(--faint)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:2px 12px 12px}
+.tile{background:var(--card);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.tile .top{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--muted)}
+.tile .top span:last-child{white-space:nowrap}
+.tile .v{font-size:20px;font-weight:600;letter-spacing:-.3px;line-height:1.2}
+.tile .d{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.bad .v,.tile.bad .d{color:var(--bad)}
+.tile.warn .v{color:var(--warn)}
+.meter{display:flex;gap:2px;height:4px;margin-top:3px}
+.meter i{flex:1;background:var(--sep)}
+.meter i:first-child{border-radius:2px 0 0 2px}.meter i:last-child{border-radius:0 2px 2px 0}
+.meter i.on{background:var(--accent)}
+.tile.warn .meter i.on{background:var(--warn)} .tile.bad .meter i.on{background:var(--bad)}
+.bar{height:4px;border-radius:2px;background:var(--sep);margin-top:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:2px}
+.tile.bad .bar i{background:var(--bad)}
 
-/* machine */
-.mem{display:flex;align-items:baseline;gap:6px;margin:2px 0 7px}
-.mem b{font-size:30px;font-weight:650;letter-spacing:-.03em;line-height:1}
-.bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
-.bar>i{display:block;height:100%;border-radius:3px;background:var(--ok)}
-.bar.warn>i{background:var(--warn)}.bar.bad>i{background:var(--bad)}
-.facts{display:flex;gap:14px;margin-top:8px;font-size:12px;color:var(--muted)}
-.facts b{color:var(--fg);font-weight:600}
-.facts .warn{color:var(--warn)}.facts .bad{color:var(--bad)}
-.gate{margin-top:8px;font-size:12px;color:var(--bad)}
+.alert{margin:0 12px 12px;background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.45}
+.alert b{font-weight:600}
 
-/* rows */
-.row{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:1px 6px;padding:7px 0;border-top:1px solid var(--line);align-items:baseline}
-.row:first-child{border-top:0;padding-top:2px}
-.row .i{font-size:11px;font-weight:600;text-align:center}
-.row .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row .r{color:var(--muted);font-size:12px}
-.row .s{grid-column:2/-1;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.i.run{color:var(--ok)}.i.wait{color:var(--warn)}.i.paused{color:var(--bad)}
-.p{font-size:11px;color:var(--muted);margin-left:5px}
-.h{font-weight:600}
-.hv{color:var(--warn)}
-.empty{color:var(--muted);font-size:12px;line-height:1.45;padding:1px 0}
-.row.sess{grid-template-columns:minmax(0,1fr) auto}
-.row.sess .s{grid-column:1/-1}
+.sec{display:flex;justify-content:space-between;align-items:baseline;padding:2px 16px 6px}
+.sec h2{margin:0;font-size:12px;font-weight:600}
+.sec span{font-size:11px;color:var(--faint)}
+.card{margin:0 10px 10px;background:var(--card);border-radius:10px;padding:4px 0}
+.grp{font-size:11.5px;font-weight:600;color:var(--muted);padding:8px 12px 2px}
+.row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 12px}
+.badge{width:22px;height:22px;border-radius:6px;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;background:var(--bN);color:var(--fN)}
+.b-claude-code,.b-claude{background:var(--bC);color:var(--fC)} .b-pi,.b-orca{background:var(--bP);color:var(--fP);font-size:12px}
+.b-codex{background:var(--bX);color:var(--fX)} .b-gemini,.b-gemini-cli{background:var(--bG);color:var(--fG)}
+.nm{font-weight:500;display:flex;align-items:center;gap:6px;min-width:0}
+.nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub.wait{color:var(--warn)}
+.g{flex:none;width:8px;height:8px;border-radius:4px}
+.g.run{background:var(--accent)}
+.g.wait{border:1.5px solid var(--warn)}
+.g.paused{border-radius:0;width:8px;background:linear-gradient(90deg,var(--muted) 0 3px,transparent 3px 5px,var(--muted) 5px 8px)}
+.rb{height:26px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);font-size:12px;font-weight:500;white-space:nowrap}
+.rb:hover{background:var(--hover)}
+.empty{padding:12px;color:var(--muted);font-size:12.5px;line-height:1.45}
+.idle{display:flex;align-items:center;gap:8px;padding:2px 16px 12px;font-size:12px;color:var(--muted)}
+.link{background:none;border:0;padding:0;color:var(--fg);font-size:12px;text-decoration:underline;text-underline-offset:2px}
+.idlelist .row{padding:5px 12px}
 
-/* limits */
-.lim{padding:5px 0}
-.lim .top{display:flex;align-items:baseline;gap:6px;margin-bottom:4px}
-.lim .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lim .rs{color:var(--faint);font-size:11.5px}
-.lim .pc{font-weight:600;min-width:34px;text-align:right}
-.lim .pc.warn{color:var(--warn)}.lim .pc.bad{color:var(--bad)}
+.connect{margin:0 10px 12px;background:var(--card);border-radius:10px;padding:12px;border:1px solid var(--line)}
+.connect p{margin:0 0 10px;font-size:12.5px;line-height:1.45;color:var(--muted)}
+.connect b{display:block;margin-bottom:4px;font-size:13px;color:var(--fg)}
 
-/* controls */
-.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
-.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 11px;font-size:12px;font-weight:500}
-.btn:hover{background:var(--hover)}
-.btn.primary{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-.btn.primary:hover{opacity:.88}
-.btn:disabled{opacity:.5;cursor:default}
-.connect{border-color:var(--ochre)}
-.connect p{margin:0 0 8px;font-size:12.5px;line-height:1.45}
-.chk{display:flex;gap:7px;align-items:center;font-size:12.5px;margin:4px 0}
-.setting{display:flex;align-items:center;gap:10px}
-.setting .l{flex:1;min-width:0}
-.setting .l b{display:block;font-weight:600;font-size:12.5px}
-.setting .l>span{display:block;color:var(--muted);font-size:11.5px}
-.seg{display:inline-flex;background:var(--chip);border-radius:8px;padding:2px;flex:none}
-.seg button{border:0;background:transparent;padding:3px 10px;font-size:12px;border-radius:6px;white-space:nowrap;color:var(--muted)}
-.seg button.on{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
-.divider{height:1px;background:var(--line);margin:10px 0}
-.lt{font-size:12px;color:var(--muted);line-height:1.45}
-.progress{margin-top:7px}
-.conn{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:2px 14px 10px;font-size:11.5px;color:var(--muted)}
-.conn .on{color:var(--fg)}.conn .on::before{content:"✓ ";color:var(--ok)}
-.conn .off::before{content:"○ "}
-.link{background:none;border:0;padding:0;color:var(--muted);font-size:11.5px;text-decoration:underline;text-underline-offset:2px}
-.link:hover{color:var(--fg)}
+/* settings */
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{height:30px;padding:0 10px 0 4px;border-radius:15px;border:1px solid var(--line);background:var(--card);font-size:12px;font-weight:500;display:flex;align-items:center;gap:6px}
+.pill .badge{width:22px;height:22px;border-radius:11px}
+.pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.pill:disabled{opacity:.55;cursor:default}
+.srow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--sep)}
+.srow:first-child{border-top:0}
+.srow .l{flex:1;min-width:0}
+.srow .l b{display:block;font-weight:500}
+.srow .l span{display:block;font-size:11px;color:var(--faint)}
+.note{font-size:12px;color:var(--muted);line-height:1.45;padding:12px}
+.lim{padding:8px 12px;border-top:1px solid var(--sep)}
+.lim:first-child{border-top:0}
+.lim .top{display:flex;gap:6px;align-items:baseline;margin-bottom:4px;font-size:12.5px}
+.lim .top .n{flex:1}
+.lim .top .r{font-size:11px;color:var(--faint)}
+.lim.bad .p{color:var(--bad)}
+.ver{text-align:center;font-size:11px;color:var(--faint);padding:6px 0 10px}
 
-footer{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;align-items:center;padding:9px 10px;
-  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line)}
+footer{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;align-items:center;padding:10px 12px;background:var(--bg);border-top:1px solid var(--line)}
 footer .sp{flex:1}
-footer .link{text-decoration:none;font-size:12px;padding:5px 6px}
-.toast{position:fixed;left:10px;right:10px;bottom:58px;background:var(--fg);color:var(--bg);border-radius:9px;padding:8px 11px;font-size:12px;
+.btn{height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);font-size:12.5px;font-weight:500}
+.btn:hover{background:var(--hover)}
+.btn.plain{border-color:transparent;background:transparent}
+.btn.plain:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+.more{position:relative}
+.menu{position:absolute;right:0;bottom:36px;min-width:190px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px;
+  box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.menu button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:6px 10px;border-radius:5px;font-size:12.5px}
+.menu button:hover{background:var(--hover)}
+.menu hr{border:0;border-top:1px solid var(--sep);margin:4px 2px}
+.toast{position:fixed;left:12px;right:12px;bottom:62px;background:var(--fg);color:var(--bg);border-radius:8px;padding:8px 11px;font-size:12px;
   opacity:0;transform:translateY(6px);transition:.2s;pointer-events:none}
 .toast.show{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.toast{transition:none}}
 </style>
 </head>
 <body>
+
+<!-- ============ main view ============ -->
+<div id="main">
 <header>
-  <svg width="26" height="18" viewBox="4 18 92 64" aria-hidden="true"><path d="M50 62 L62 76 L38 76 Z" fill="currentColor" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"/><rect x="8" y="53" width="84" height="9" rx="4.5" fill="currentColor"/><circle cx="28" cy="37.5" r="15.5" fill="var(--ochre)"/><circle cx="56.5" cy="44.5" r="8.5" fill="currentColor"/><circle cx="79.5" cy="44.5" r="8.5" fill="currentColor"/></svg>
-  <span class="name">Agents Balancer</span>
-  <span class="sp"></span>
-  <span class="state" id="state"><span class="dot"></span><span id="stateText">…</span></span>
+  <svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="var(--logo-tile)"/><rect x="12" y="55" width="76" height="7" rx="3.5" fill="var(--logo-ink)"/><circle cx="29" cy="40" r="14" fill="var(--logo-disc)"/><circle cx="63" cy="46" r="8" fill="var(--logo-ink)"/><circle cx="81" cy="46" r="8" fill="var(--logo-ink)"/><path d="M50 62 L41 82 H59 Z" fill="var(--logo-ink)"/></svg>
+  <div class="t"><div class="name">Agents Balancer</div><div class="st" id="status">…</div></div>
+  <button class="icon" id="toSettings" aria-label="Settings" title="Settings"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 
-<section id="connect" class="connect" hidden>
-  <h2>Connect your agents</h2>
-  <p>Heavy commands from these agents (builds, test suites, renders) wait for a free slot instead of all starting at once. Nothing else changes, and Disconnect undoes it.</p>
-  <label class="chk"><input type="checkbox" id="c-claude" checked> Claude Code <span class="muted">· hooks in ~/.claude/settings.json</span></label>
-  <label class="chk"><input type="checkbox" id="c-pi" checked> pi and Orca <span class="muted">· extension in ~/.pi</span></label>
-  <div class="btns"><button class="btn primary" id="connectBtn">Connect</button></div>
-</section>
+<div class="connect" id="connect" hidden>
+  <b>Connect your agents</b>
+  <p>Heavy commands from the agents you connect (builds, test suites, renders) wait for a free slot instead of all starting at once. Everything else runs as before.</p>
+  <button class="btn primary" id="connectBtn">Connect Claude Code and pi</button>
+  <button class="btn plain" id="connectMore">Choose…</button>
+</div>
 
-<section>
-  <h2>Machine <span class="sp"></span><span class="c num" id="ver"></span></h2>
-  <div class="mem"><b class="num" id="free">–</b><span class="muted">memory free</span></div>
-  <div class="bar" id="memBar"><i style="width:0"></i></div>
-  <div class="facts">
-    <span>Swap <b class="num" id="swap">–</b></span>
-    <span>Heat <b id="thermal">–</b></span>
-    <span>Disk <b class="num" id="disk">–</b></span>
-  </div>
-  <div class="gate" id="gate" hidden></div>
-</section>
+<div class="tiles">
+  <div class="tile" id="tMem"><div class="top"><span>Memory pressure</span></div><div class="v" id="memV">–</div><div class="meter" id="memMeter"><i></i><i></i><i></i></div><div class="d" id="memGb"></div></div>
+  <div class="tile" id="tCpu"><div class="top"><span>Processor</span></div><div class="v" id="cpuV">–</div><div class="bar"><i id="cpuBar" style="width:0"></i></div><div class="d" id="cores"></div></div>
+  <div class="tile" id="tSwap"><div class="top"><span>Swap</span><span id="swapTrend"></span></div><div class="v" id="swapV">–</div><div class="d" id="swapD">Memory parked on disk</div></div>
+  <div class="tile" id="tDisk"><div class="top"><span>Disk free</span><span id="diskTotal"></span></div><div class="v" id="diskV">–</div><div class="d" id="diskD"></div></div>
+</div>
 
-<section>
-  <h2>Heavy work <span class="sp"></span><span class="c" id="qcount"></span></h2>
-  <div id="queue"></div>
-</section>
+<div class="alert" id="alert" hidden></div>
 
-<section>
-  <h2>Agent sessions <span class="sp"></span><span class="c" id="scount"></span></h2>
-  <div id="sessions"></div>
-</section>
+<div class="sec"><h2>Now</h2><span id="nowCount"></span></div>
+<div class="card" id="now"></div>
+<div class="idle" id="idle" hidden><span id="idleText"></span><button class="link" id="idleToggle">See which</button></div>
+<div class="card idlelist" id="idleList" hidden></div>
+</div>
 
-<section id="limitsBox">
-  <h2>Subscription limits</h2>
-  <div id="limits"></div>
-</section>
-
-<section>
-  <div class="setting">
-    <div class="l"><b>Night mode</b><span id="nightText"></span></div>
-    <span class="seg" id="night"><button data-v="auto">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></span>
-  </div>
-  <div class="divider"></div>
-  <div class="setting">
-    <div class="l"><b>Load test <span class="muted num" id="ltState" style="font-weight:400"></span></b></div>
-    <button class="btn" id="ltStart">Run load test</button>
-    <button class="btn" id="ltStop" hidden>Stop</button>
-  </div>
-  <div id="lt" class="lt" style="margin-top:5px"></div>
-  <div class="bar progress" id="ltBar" hidden><i style="width:0"></i></div>
-</section>
-
-<div class="conn" id="integrations"></div>
+<!-- ============ settings view ============ -->
+<div id="settings" hidden>
+<header>
+  <button class="icon" id="back" aria-label="Back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <div class="t"><div class="name">Settings</div></div>
+</header>
+<div class="sec"><h2>Agents</h2></div>
+<div class="card">
+  <div class="note" style="padding-bottom:8px">Heavy commands from the agents you turn on wait for a free slot. Everything else runs as before. Turning one off removes its hooks.</div>
+  <div class="pills" id="pills" style="padding:0 12px 12px"></div>
+</div>
+<div class="sec"><h2>Background</h2></div>
+<div class="card">
+  <div class="srow"><div class="l"><b>Watch even when the app is closed</b><span>A login service keeps the watchdog running</span></div><button class="btn" id="svcBtn">Turn on</button></div>
+</div>
+<div class="sec" id="limHead"><h2>Usage limits</h2></div>
+<div class="card" id="limits"></div>
+<div class="sec"><h2>Load test</h2><span id="ltState"></span></div>
+<div class="card">
+  <div class="note" id="lt"></div>
+  <div style="padding:0 12px 12px;display:flex;gap:6px"><button class="btn" id="ltStart">Run load test</button><button class="btn" id="ltStop" hidden>Stop</button></div>
+</div>
+<div class="ver" id="ver"></div>
+</div>
 
 <footer>
   <button class="btn" id="openDash">Open dashboard</button>
-  <button class="btn" id="pauseAll" title="Pause heavy work of every live session">Pause heavy work</button>
+  <button class="btn plain" id="pauseAll" title="Pause the heavy work of every session">Pause all</button>
   <span class="sp"></span>
-  <button class="link" id="quit">Quit</button>
+  <div class="more">
+    <button class="icon" id="moreBtn" aria-label="More" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></svg></button>
+    <div class="menu" id="menu" role="menu" hidden>
+      <button role="menuitem" id="mResume">Resume everything paused</button>
+      <button role="menuitem" id="mSettings">Settings</button>
+      <hr>
+      <button role="menuitem" id="mQuit">Quit Agents Balancer</button>
+    </div>
+  </div>
 </footer>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 "use strict";
-const TOKEN = new URLSearchParams(location.search).get("token") || "";
+const Q = new URLSearchParams(location.search);
+const TOKEN = Q.get("token") || "";
+const IN_APP = Q.get("shell") === "1";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const H = {"claude-code":"Claude","claude":"Claude","codex":"Codex","pi":"pi","orca":"Orca","opencode":"OpenCode","gemini":"Gemini","gemini-cli":"Gemini","cursor":"Cursor","aider":"Aider"};
+const AGENTS = {"claude-code":["C","Claude Code"],"claude":["C","Claude Code"],"cc":["C","Claude Code"],"codex":["X","Codex"],"pi":["π","pi"],"orca":["π","Orca"],
+  "gemini":["G","Gemini"],"gemini-cli":["G","Gemini"],"cursor":["Cu","Cursor"],"opencode":["oc","opencode"],"aider":["Ai","Aider"],"mcp":["M","MCP"],"cli":["›","Terminal"]};
 const W = {"weekly":"week","week":"week","7d":"week","5h":"5 hours","spend":"spend","daily":"day","monthly":"month"};
-const tauri = () => (window.__TAURI__ && window.__TAURI__.core) ? window.__TAURI__.core : null;
-let snap = null, busy = false;
+let snap = null, busy = false, idleOpen = false;
 
-function dur(s){ s = Math.max(0, Math.round(s||0)); if (s < 60) return s+"s"; if (s < 3600) return Math.floor(s/60)+"m"; const h = Math.floor(s/3600); return h < 48 ? h+"h "+Math.floor(s%3600/60)+"m" : Math.floor(h/24)+"d"; }
-function mem(mb){ if (mb == null) return "–"; return mb >= 1024 ? (mb/1024).toFixed(1)+" GB" : Math.round(mb)+" MB"; }
+function dur(s){ s = Math.max(0, Math.round(s||0)); if (s < 60) return s+" s"; if (s < 3600) return Math.floor(s/60)+" min"; const h = Math.floor(s/3600); return h < 48 ? h+" h "+(Math.floor(s%3600/60) ? Math.floor(s%3600/60)+" min" : "") : Math.floor(h/24)+" days"; }
+function gb(mb){ if (mb == null) return "–"; return mb >= 1024 ? (mb/1024).toFixed(1)+" GB" : Math.round(mb)+" MB"; }
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 3500); }
+function badge(h){ const a = AGENTS[h] || ["?", h || "unknown"]; return `<span class="badge b-${esc(h||"none")}" title="${esc(a[1])}">${esc(a[0])}</span>`; }
 
 async function api(path, body){
   const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json","X-AB-Token":TOKEN}, body:JSON.stringify(body)}
                                    : {headers:{"X-AB-Token":TOKEN}});
   return r.json();
 }
-async function act(action, args){
+async function act(action, args, quiet){
   if (busy) return; busy = true;
-  try { const r = await api("/api/action", {action, args: args || {}}); toast(r.message || (r.ok ? "done" : "failed")); await refresh(); return r; }
-  catch(e){ toast("failed: " + e); }
+  try { const r = await api("/api/action", {action, args: args || {}}); if (!quiet || !r.ok) toast(r.message || (r.ok ? "Done" : "Failed")); await refresh(); return r; }
+  catch(e){ toast("Failed: " + e); }
   finally { busy = false; }
 }
+// The desktop app intercepts abapp:// links (no IPC needed); in a browser, the backend does the work.
+function shell(cmd, fallback){ if (IN_APP) location.href = "abapp://" + cmd; else if (fallback) fallback(); }
 
-function stateOf(s){
-  const m = s.machine || {}, q = s.queue || {};
-  if (m.pressure === "critical" || ["serious","critical"].includes(m.thermal) || Object.keys(q.paused||{}).length) return ["critical","Under pressure"];
-  if ((q.waiting||[]).length || q.gate || m.pressure === "warn") return ["warn", (q.waiting||[]).length ? (q.waiting.length+" waiting") : "Busy"];
-  if ((q.running||[]).length) return ["ok", q.running.length+" running"];
-  return ["ok","All calm"];
+// ---------------- main view ----------------
+const PRESSURE = {normal:["Normal",1,""], warn:["Elevated",2,"warn"], critical:["High",3,"bad"]};
+function renderTiles(m){
+  const [pv, segs, pcls] = PRESSURE[m.pressure] || ["–",0,""];
+  $("tMem").className = "tile " + pcls;
+  $("memV").textContent = pv;
+  $("memGb").textContent = m.mem_used_gb != null ? `${Math.round(m.mem_used_gb)} of ${Math.round(m.mem_total_gb)} GB in use` : (m.free_pct != null ? m.free_pct + "% free" : "");
+  [...$("memMeter").children].forEach((el, i) => el.classList.toggle("on", i < segs));
+  $("cpuV").textContent = m.cpu_pct != null ? m.cpu_pct + "%" : "–";
+  $("cores").textContent = m.cores ? m.cores + " cores" : "";
+  $("cpuBar").style.width = (m.cpu_pct || 0) + "%";
+  const growing = (m.swap_delta_gb || 0) >= 1;
+  $("tSwap").className = "tile" + (growing ? " bad" : "");
+  $("swapV").textContent = m.swap_gb != null ? m.swap_gb.toFixed(1) + " GB" : "–";
+  $("swapTrend").textContent = m.swap_delta_gb == null ? "" : (m.swap_delta_gb >= 0.1 ? "↑ " : m.swap_delta_gb <= -0.1 ? "↓ " : "") + (Math.abs(m.swap_delta_gb) >= 0.1 ? Math.abs(m.swap_delta_gb).toFixed(1) + " GB" : "steady");
+  $("swapD").textContent = growing ? `Growing: +${m.swap_delta_gb.toFixed(1)} GB in 10 min` : "Memory parked on disk";
+  const low = m.disk_free_gb != null && m.disk_free_gb < 20;
+  $("tDisk").className = "tile" + (low ? " bad" : "");
+  $("diskV").textContent = m.disk_free_gb != null && m.disk_free_gb < 1e6 ? Math.round(m.disk_free_gb) + " GB" : "–";
+  $("diskTotal").textContent = m.disk_total_gb ? "of " + m.disk_total_gb + " GB" : "";
+  $("diskD").textContent = low ? "Almost full" : "";
+  const al = [];
+  if (growing && m.swap_delta_gb >= 2) al.push(`<b>Swap grew ${m.swap_delta_gb.toFixed(1)} GB in 10 minutes.</b> The Mac is short of memory; new heavy work waits until it settles.`);
+  else if (m.pressure === "critical") al.push(`<b>Memory is tight.</b> New heavy work waits until it settles.`);
+  if (low) al.push(`<b>Disk almost full:</b> ${Math.round(m.disk_free_gb)} GB left. Builds may fail when it runs out.`);
+  if (["serious","critical"].includes(m.thermal)) al.push(`<b>The Mac is hot</b> and slowing itself down.`);
+  $("alert").hidden = !al.length; $("alert").innerHTML = al.join("<br>");
+}
+
+function nowItems(s){
+  const q = s.queue || {}, items = [];
+  const seen = new Set();
+  for (const r of q.running || []) { seen.add(r.session); items.push({kind:"run", h:r.harness, project:r.project, name:r.name || r.label, sub:`Running · ${dur(r.age_s)}`, session:r.session, sort:0}); }
+  (q.waiting || []).forEach((w, i) => { seen.add(w.session); items.push({kind:"wait", h:w.harness, project:w.project, name:w.name || w.label, sub:i === 0 ? `Next · ${w.reason || "waiting for a slot"}` : `Waiting, #${i+1} · ${w.reason || ""}`, session:w.session, sort:1+i}); });
+  for (const [pid, p] of Object.entries(q.paused || {})) {
+    const who = p.manual ? "you" : "the balancer";
+    items.push({kind:"paused", h:p.harness, project:p.project, name:p.name || (p.command||"").split(" ")[0], sub:(p.dry_run ? "Would pause (dry run)" : `Paused by ${who}`) + ` · ${dur(Date.now()/1000 - p.since)}`, session:p.session, pid, sort:100});
+  }
+  // heavy processes the watchdog sees in live sessions that did not go through the queue
+  for (const x of s.sessions || []) {
+    if (!x.live || !(x.heavy||[]).length) continue;
+    const key = ({"claude-code":"cc"}[x.harness] || x.harness) + ":" + x.id;
+    if (seen.has(key)) continue;
+    items.push({kind:"run", h:x.harness, project:x.project, name:taskName(x.heavy[0]), sub:`Running · ${gb(x.mem_mb)}`, session:key, sort:0});
+  }
+  return items;
+}
+const TASKS = [[/\bcargo\b/,"Rust build"],[/\bxcodebuild\b/,"Xcode build"],[/\b(pytest|unittest)\b/,"Python tests"],[/\b(jest|vitest)\b/,"JS tests"],[/\b(npm|pnpm|yarn|bun)\b.*\bbuild\b/,"JS build"],[/\bblender\b/,"Blender render"],[/\bffmpeg\b/,"Video encode"],[/\bwhisper\b/,"Speech transcription"],[/\bswift\b/,"Swift build"],[/\bgo (build|test)\b/,"Go build"]];
+function taskName(cmd){ for (const [re, n] of TASKS) if (re.test(cmd || "")) return n; const w = (cmd || "").trim().split(/\s+/)[0].split("/").pop(); return w ? w[0].toUpperCase() + w.slice(1, 40) : "Heavy task"; }
+
+function renderNow(s){
+  const items = nowItems(s);
+  const groups = new Map();
+  for (const it of items.sort((a,b) => a.sort - b.sort)) {
+    const k = it.project || "Other";
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(it);
+  }
+  let h = "";
+  for (const [proj, rows] of groups) {
+    h += `<div class="grp">${esc(proj)}</div>`;
+    for (const it of rows) {
+      const [hk, sid] = String(it.session || "").split(/:(.*)/s);
+      const harness = {cc:"claude-code"}[hk] || hk || it.h || "";
+      let btn = "";
+      if (it.kind === "run" && sid) btn = `<button class="rb" data-act="pause_session" data-h="${esc(harness)}" data-s="${esc(sid)}">Pause</button>`;
+      if (it.kind === "paused" && sid) btn = `<button class="rb" data-act="resume_session" data-h="${esc(harness)}" data-s="${esc(sid)}">Resume</button>`;
+      h += `<div class="row">${badge(it.h || harness)}<div style="min-width:0"><div class="nm"><span class="g ${it.kind}" aria-hidden="true"></span><span>${esc(it.name)}</span></div><div class="sub ${it.kind === "wait" ? "wait" : ""}">${esc(it.sub)}</div></div>${btn}</div>`;
+    }
+  }
+  $("now").innerHTML = h || `<div class="empty">Nothing heavy is running. Builds, test suites and renders your agents start show up here.</div>`;
+  const run = items.filter(i => i.kind === "run").length, wait = items.filter(i => i.kind === "wait").length, paused = items.filter(i => i.kind === "paused").length;
+  $("nowCount").textContent = items.length ? [run && run + " running", wait && wait + " waiting", paused && paused + " paused"].filter(Boolean).join(" · ") : "";
+  return {run, wait, paused};
+}
+
+function renderIdle(s){
+  const idle = (s.sessions || []).filter(x => x.live && !(x.heavy||[]).length && (x.cpu_pct || 0) < 5);
+  const mb = idle.reduce((a, x) => a + (x.mem_mb || 0), 0);
+  $("idle").hidden = !idle.length;
+  $("idleText").textContent = `${idle.length} idle session${idle.length === 1 ? " holds" : "s hold"} ${gb(mb)}`;
+  $("idleToggle").textContent = idleOpen ? "Hide" : "See which";
+  $("idleList").hidden = !idleOpen || !idle.length;
+  if (idleOpen) $("idleList").innerHTML = idle.sort((a,b) => (b.mem_mb||0) - (a.mem_mb||0)).map(x =>
+    `<div class="row">${badge(x.harness)}<div style="min-width:0"><div class="nm"><span>${esc(x.title || x.project || x.id)}</span></div><div class="sub">${esc(x.project || "")}${x.last_active ? " · quiet for " + dur(Date.now()/1000 - x.last_active) : ""}</div></div><span class="faint" style="font-size:12px">${gb(x.mem_mb)}</span></div>`).join("");
 }
 
 function render(s){
-  const m = s.machine || {}, q = s.queue || {};
-  const [st, txt] = stateOf(s);
-  $("state").className = "state " + st; $("stateText").textContent = txt;
-  $("ver").textContent = /^\d/.test(s.version || "") ? "v" + s.version : "";
-  const free = m.free_pct;
-  $("free").textContent = typeof free === "number" ? Math.round(free) + "%" : "–";
-  $("memBar").className = "bar " + (m.pressure === "critical" || free < 8 ? "bad" : m.pressure === "warn" || free < 20 ? "warn" : "");
-  $("memBar").firstElementChild.style.width = (typeof free === "number" ? Math.max(2, free) : 0) + "%";
-  $("swap").textContent = m.swap_gb != null ? m.swap_gb.toFixed(1) + " GB" : "–";
-  $("thermal").textContent = m.thermal || "–";
-  $("thermal").className = (["serious","critical"].includes(m.thermal) ? "bad" : m.thermal === "fair" ? "warn" : "");
-  $("disk").textContent = m.disk_free_gb != null ? Math.round(m.disk_free_gb) + " GB" : "–";
-  $("gate").hidden = !q.gate;
-  $("gate").textContent = q.gate ? "New heavy work waits: " + q.gate : "";
+  const m = s.machine || {};
+  renderTiles(m);
+  const c = renderNow(s);
+  renderIdle(s);
+  const parts = [c.run && c.run + " running", c.wait && c.wait + " waiting", c.paused && c.paused + " paused"].filter(Boolean);
+  const tight = m.pressure === "critical" || (m.swap_delta_gb || 0) >= 2;
+  $("status").textContent = (tight ? "Memory is tight" + (parts.length ? " · " : "") : "") + (parts.join(" · ") || (tight ? "" : "All calm"));
+  $("status").className = "st" + (tight ? " bad" : "");
+  const ig = s.integrations || {};
+  $("connect").hidden = !!(ig.claude || ig.pi) || localStorageGet("connectDismissed");
+  renderSettings(s);
+}
 
-  // queue
-  const run = q.running || [], wait = q.waiting || [], paused = Object.entries(q.paused || {});
-  $("qcount").textContent = (run.length || wait.length) ? run.length + " running · " + wait.length + " waiting" : "";
-  let h = "";
-  for (const r of run) h += `<div class="row"><span class="i run" title="running">●</span><span class="t">${esc(r.label)}${prioTag(r.priority)}</span><span class="r num">${dur(r.age_s)}</span><span class="s">running · ${esc(r.session||"")} ${demand(r.demand)}</span></div>`;
-  wait.forEach((w, i) => { h += `<div class="row"><span class="i wait num" title="place in the queue">${i+1}</span><span class="t">${esc(w.label)}${prioTag(w.priority)}</span><span class="r num">${dur(w.age_s)}</span><span class="s">waiting · ${esc(w.reason||"")}</span></div>`; });
-  for (const [pid, p] of paused) h += `<div class="row"><span class="i paused">‖</span><span class="t">${esc((p.command||"").slice(0,80))}</span><span class="r num">${dur(Date.now()/1000 - p.since)}</span><span class="s">${p.dry_run ? "would pause (dry run)" : "paused"} · pid ${esc(pid)} · ${esc((p.why||[]).join(", "))}</span></div>`;
-  $("queue").innerHTML = h || `<div class="empty">No heavy work right now. Builds, renders and test suites your agents start will show up here.</div>`;
-
-  // sessions
-  const live = (s.sessions || []).filter(x => x.live).sort((a,b) => (b.cpu_pct||0) - (a.cpu_pct||0) || (b.mem_mb||0) - (a.mem_mb||0));
-  const recent = (s.sessions || []).filter(x => !x.live).length;
-  $("scount").textContent = live.length + " live" + (recent ? " · " + recent + " recent" : "");
-  h = "";
-  for (const x of live.slice(0, 8)) {
-    const who = x.project || (x.title || x.id || "?").slice(0, 32);
-    const heavy = (x.heavy||[]).length ? ` · <span class="hv">${(x.heavy||[]).length} heavy</span>` : "";
-    h += `<div class="row sess"><span class="t"><span class="h">${esc(H[x.harness] || x.harness)}</span> <span class="muted">·</span> ${esc(who)}</span><span class="r num">${cores(x.cpu_pct)} · ${mem(x.mem_mb)}</span><span class="s">${esc(x.title || x.model || "")}${heavy}</span></div>`;
-  }
-  $("sessions").innerHTML = h || `<div class="empty">No agent is running right now. Start Claude Code, Codex, pi or another agent and it appears here.</div>`;
-
-  // limits
+// ---------------- settings ----------------
+const PILLS = [["claude","claude-code","Claude Code",true],["pi","pi","pi and Orca",true],["codex","codex","Codex",false],["gemini","gemini","Gemini",false],["cursor","cursor","Cursor",false],["opencode","opencode","opencode",false]];
+function renderSettings(s){
+  const ig = s.integrations || {};
+  $("pills").innerHTML = PILLS.map(([k, h, label, ready]) =>
+    `<button class="pill" data-k="${k}" aria-pressed="${ig[k] ? "true" : "false"}" ${ready ? "" : "disabled title=\"Coming soon\""}>${badge(h)}${esc(label)}${ready ? "" : " <span class=\"faint\">· soon</span>"}</button>`).join("");
+  $("svcBtn").textContent = ig.service ? "Turn off" : "Turn on";
   const lims = (s.limits || []).filter(l => l.used_pct != null);
-  $("limitsBox").hidden = !lims.length;
+  $("limHead").hidden = $("limits").hidden = !lims.length;
   $("limits").innerHTML = lims.map(l => {
-    const p = l.used_pct, cls = p >= 90 ? "bad" : p >= 70 ? "warn" : "";
+    const p = l.used_pct, cls = p >= 90 ? "bad" : "";
     const rs = l.resets_at ? "resets in " + dur(l.resets_at - Date.now()/1000) : "";
-    return `<div class="lim"><div class="top"><span class="n"><span class="h">${esc(H[l.harness]||l.harness)}</span> <span class="muted">·</span> ${esc(W[l.name]||l.name)}</span><span class="rs num">${esc(rs)}</span><span class="pc num ${cls}">${Math.round(p)}%</span></div><div class="bar ${cls}"><i style="width:${Math.min(100,p)}%"></i></div></div>`;
+    const a = AGENTS[l.harness] || ["?", l.harness];
+    return `<div class="lim ${cls}"><div class="top"><span class="n">${esc(a[1])} · ${esc(W[l.name] || l.name)}</span><span class="r">${esc(rs)}</span><b class="p">${Math.round(p)}%</b></div><div class="bar"><i style="width:${Math.min(100,p)}%;${p >= 90 ? "background:var(--bad)" : ""}"></i></div></div>`;
   }).join("");
-
-  // load test
-  const lt = s.loadtest || {status:"idle"};
-  const running = lt.status === "running";
-  $("ltState").textContent = running ? "· running" : lt.status === "idle" ? "" : "· " + lt.status;
-  $("lt").textContent = running ? `${lt.done||0} of ${lt.total} tasks done · ${lt.agents} fake agents, ~${lt.gb} GB each`
-    : lt.status === "idle" ? "Four fake agents ask for heavy slots at once, about 1.3× your free memory. Watch them queue above. Only processes the test starts are touched."
+  const lt = s.loadtest || {status:"idle"}, running = lt.status === "running";
+  $("ltState").textContent = running ? "running" : "";
+  $("lt").textContent = running ? `${lt.done||0} of ${lt.total} tasks done · ${lt.agents} fake agents, about ${lt.gb} GB each`
+    : lt.status === "idle" ? "Four fake agents ask for heavy slots at once, about 1.3× your free memory. Watch them queue on the main screen. Only processes the test starts are touched."
     : `Last run: ${lt.done}/${lt.total} tasks` + (lt.wall_s ? ` in ${dur(lt.wall_s)}, lowest free memory ${lt.min_free_pct}%, swap +${lt.swap_growth_gb} GB, longest wait ${dur(lt.max_wait_s)}` : "") + (lt.why ? ` (${lt.why})` : "");
-  $("ltBar").hidden = !running;
-  if (running) $("ltBar").firstElementChild.style.width = (100 * (lt.done||0) / Math.max(1, lt.total)) + "%";
   $("ltStart").hidden = running; $("ltStop").hidden = !running;
   $("ltStart").textContent = lt.status === "idle" ? "Run load test" : "Run again";
-
-  // night + integrations
-  const n = s.night || {};
-  const ov = n.override === true ? "on" : n.override === false ? "off" : "auto";
-  for (const b of $("night").children) b.classList.toggle("on", b.dataset.v === ov);
-  $("nightText").textContent = (n.active ? "On now: " : "") + `Low-priority work runs ${n.start||"23:00"}–${n.end||"08:00"}`;
-  const ig = s.integrations || {};
-  $("connect").hidden = !!(ig.claude || ig.pi);
-  $("integrations").innerHTML = [["claude","Claude Code"],["pi","pi / Orca"],["service","login service"]]
-    .map(([k, label]) => `<span class="${ig[k] ? "on" : "off"}">${label}</span>`).join("")
-    + ((ig.claude || ig.pi) ? `<span class="sp" style="flex:1"></span><button class="link" id="disconnect">Disconnect</button>` : "");
-  const dc = $("disconnect");
-  if (dc) dc.onclick = () => {  // two clicks: webviews may not support confirm()
-    if (dc.dataset.armed) return act("disconnect", {});
-    dc.dataset.armed = "1"; dc.textContent = "Click again to remove the hooks";
-  };
+  $("ver").textContent = /^\d/.test(s.version || "") ? "Agents Balancer " + s.version : "";
 }
-const PRIO = {high:"↑ high", low:"↓ low", night:"☾ night"};
-function prioTag(p){ return p && p !== "normal" ? `<span class="p">${esc(PRIO[p] || p)}</span>` : ""; }
-function cores(pct){ const c = (pct||0)/100; return c < 0.1 ? "idle" : (c < 10 ? c.toFixed(1) : Math.round(c)) + (c >= 0.95 && c < 1.05 ? " core" : " cores"); }
-function demand(d){ if (!d) return ""; return "· " + Object.entries(d).map(([k,v]) => k === "mem_gb" ? v + " GB" : k === "cpu_heavy" ? v + " cpu" : k + " " + v).join(", "); }
+function localStorageGet(k){ try { return localStorage.getItem("ab." + k); } catch(e){ return null; } }
+function localStorageSet(k, v){ try { localStorage.setItem("ab." + k, v); } catch(e){} }
+
+function view(name){
+  $("main").hidden = name !== "main"; $("settings").hidden = name !== "settings";
+  window.scrollTo(0, 0);
+}
 
 async function refresh(){
   try { snap = await api("/api/snapshot"); render(snap); }
-  catch(e){ $("stateText").textContent = "no connection"; }
+  catch(e){ $("status").textContent = "No connection to the balancer"; }
 }
 
-$("connectBtn").onclick = () => {
-  const c = [$("c-claude").checked && "claude", $("c-pi").checked && "pi"].filter(Boolean).join(",");
-  if (c) act("connect", {components: c});
-};
+// ---------------- events ----------------
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]");
+  if (b) act(b.dataset.act, {harness: b.dataset.h, session_id: b.dataset.s});
+  const p = e.target.closest(".pill[data-k]");
+  if (p && !p.disabled) act(p.getAttribute("aria-pressed") === "true" ? "disconnect_agent" : "connect", p.getAttribute("aria-pressed") === "true" ? {component: p.dataset.k} : {components: p.dataset.k});
+  if (!e.target.closest(".more")) closeMenu();
+});
+function closeMenu(){ $("menu").hidden = true; $("moreBtn").setAttribute("aria-expanded", "false"); }
+$("moreBtn").onclick = () => { const open = $("menu").hidden; $("menu").hidden = !open; $("moreBtn").setAttribute("aria-expanded", String(open)); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("menu").hidden) closeMenu(); else if (!$("settings").hidden) view("main"); else shell("hide"); } });
+$("toSettings").onclick = () => view("settings");
+$("mSettings").onclick = () => { closeMenu(); view("settings"); };
+$("back").onclick = () => view("main");
+$("connectBtn").onclick = () => act("connect", {components: "claude,pi"});
+$("connectMore").onclick = () => { localStorageSet("connectDismissed", "1"); view("settings"); };
+$("svcBtn").onclick = () => act(snap && (snap.integrations||{}).service ? "disconnect_agent" : "connect", snap && (snap.integrations||{}).service ? {component: "service"} : {components: "service"});
 $("ltStart").onclick = () => act("loadtest_start", {});
 $("ltStop").onclick = () => act("loadtest_stop", {});
 $("pauseAll").onclick = () => act("pause_all", {});
-for (const b of $("night").children) b.onclick = () => act("set_night_mode", {on: b.dataset.v === "auto" ? "auto" : b.dataset.v === "on"});
-$("openDash").onclick = () => { const t = tauri(); if (t) t.invoke("open_dashboard"); else window.open("/?token=" + encodeURIComponent(TOKEN), "_blank"); };
-$("quit").onclick = () => { const t = tauri(); if (t) t.invoke("quit_app"); else window.close(); };
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { window.scrollTo(0, 0); refresh(); } });
-window.scrollTo(0, 0);
+$("mResume").onclick = () => { closeMenu(); act("resume_all", {}); };
+$("openDash").onclick = () => shell("dashboard", () => act("open_dashboard", {}, true));
+$("mQuit").onclick = () => { closeMenu(); shell("quit", () => window.close()); };
+$("idleToggle").onclick = () => { idleOpen = !idleOpen; if (snap) renderIdle(snap); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { view("main"); refresh(); } });
 refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, 3000);
 </script>

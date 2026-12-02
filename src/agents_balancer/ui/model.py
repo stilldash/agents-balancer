@@ -148,3 +148,42 @@ def resets_in(lim: dict, now: float | None = None) -> str:
     if not r:
         return ""
     return "resets in " + fmt_duration(r - (now or time.time()))
+
+
+# ---------------- readable task names ----------------
+_TASKS: list[tuple[str, str]] = [
+    (r"\bcargo\s+(?:\+\S+\s+)?(?:test|nextest)\b", "Rust tests"),
+    (r"\bcargo\s+(?:\+\S+\s+)?(?:clippy|check)\b", "Rust check"),
+    (r"\bcargo\b|\brustc\b", "Rust build"),
+    (r"\bxcodebuild\b.*\btest\b", "Xcode tests"),
+    (r"\bxcodebuild\b|\bxcrun\s+xcodebuild\b", "Xcode build"),
+    (r"\bswift\s+test\b", "Swift tests"),
+    (r"\bswift\s+build\b", "Swift build"),
+    (r"\b(?:pytest|py\.test|tox|nox)\b|-m\s+(?:pytest|unittest)\b", "Python tests"),
+    (r"\b(?:jest|vitest|mocha|playwright\s+test)\b", "JS tests"),
+    (r"\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b", "JS tests"),
+    (r"\b(?:next|vite|webpack|turbo|nx)\s+build\b|\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?build\b", "JS build"),
+    (r"\btsc\b", "Type check"),
+    (r"\bgo\s+test\b", "Go tests"),
+    (r"\bgo\s+build\b", "Go build"),
+    (r"\bgradlew?\b|\bmvn\b", "JVM build"),
+    (r"\bflutter\b", "Flutter build"),
+    (r"\bdocker\s+(?:compose\s+)?build\b", "Docker build"),
+    (r"\bblender\b", "Blender render"),
+    (r"\bffmpeg\b", "Video encode"),
+    (r"\bwhisper\b", "Speech transcription"),
+    (r"\b(?:ollama|llama-server|llama-cli|mlx_lm|vllm)\b", "Local model"),
+    (r"\b(?:make|cmake|ninja|bazel)\b", "Native build"),
+]
+
+
+def task_name(label: str | None) -> str:
+    """"build: cargo build --release" -> "Rust build"; unknown commands keep their first word."""
+    import re
+    text = (label or "").strip()
+    for pat, name in _TASKS:
+        if re.search(pat, text):
+            return name
+    cmd = text.split(":", 1)[1].strip() if re.match(r"^[\w-]+:\s", text) else text
+    word = cmd.split()[0].rsplit("/", 1)[-1] if cmd.split() else ""
+    return word[:1].upper() + word[1:40] if word else "Heavy task"
