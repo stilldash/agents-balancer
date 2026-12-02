@@ -6,7 +6,7 @@ loopback Host header, so other local web pages (CSRF, DNS rebinding) cannot read
 Routes:
   GET  /               single-page dashboard (ui/static/index.html)
   GET  /panel          compact menu-bar panel (ui/static/panel.html), used by the desktop app
-  GET  /api/tray       {state, title, tooltip} for the tray icon
+  GET  /api/tray       {state, icon, title, tooltip} for the tray icon
   GET  /api/snapshot   the read model (api.snapshot), cached for ~2 s
   POST /api/action     {"action": name, "args": {...}} -> actions.<name>(cfg, **args)
 """
@@ -226,7 +226,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 from . import model
                 snap = self.server.provider()
-                return self._json(200, {"state": model.icon_state(snap), "title": model.title_text(snap),
+                return self._json(200, {"state": model.icon_state(snap), "icon": model.tray_state(snap),
+                                        "title": model.title_text(snap),
                                         "tooltip": model.status_line(snap)})
             except Exception as e:  # noqa: BLE001
                 return self._json(500, {"ok": False, "message": f"tray failed: {type(e).__name__}: {e}"})

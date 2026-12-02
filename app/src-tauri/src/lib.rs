@@ -21,14 +21,26 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_positioner::{Position, WindowExt};
 
 const TRAY_ID: &str = "main";
+// Menu-bar icons, drawn by app/scripts/tray-icons.py. States differ by shape: calm (level beam),
+// waiting (tilted beam), away (hollow heavy disc), alert (red dot, the only colour).
 #[cfg(target_os = "macos")]
-const IDLE_PNG: &[u8] = include_bytes!("../icons/tray/idle.png");
-#[cfg(target_os = "macos")]
-const BUSY_PNG: &[u8] = include_bytes!("../icons/tray/busy.png");
+mod tray_png {
+    // Template images (black + alpha): macOS tints them for light and dark menu bars.
+    pub const CALM: &[u8] = include_bytes!("../icons/tray/calm.png");
+    pub const WAITING: &[u8] = include_bytes!("../icons/tray/waiting.png");
+    pub const AWAY: &[u8] = include_bytes!("../icons/tray/away.png");
+    // A template image loses its colour, so the red-dot icon is a plain image in two inks.
+    pub const ALERT: &[u8] = include_bytes!("../icons/tray/alert.png");
+    pub const ALERT_ON_DARK: &[u8] = include_bytes!("../icons/tray/alert-white.png");
+}
 #[cfg(not(target_os = "macos"))]
-const IDLE_PNG: &[u8] = include_bytes!("../icons/tray/idle-light.png");
-#[cfg(not(target_os = "macos"))]
-const BUSY_PNG: &[u8] = include_bytes!("../icons/tray/busy-light.png");
+mod tray_png {
+    pub const CALM: &[u8] = include_bytes!("../icons/tray/calm-light.png");
+    pub const WAITING: &[u8] = include_bytes!("../icons/tray/waiting-light.png");
+    pub const AWAY: &[u8] = include_bytes!("../icons/tray/away-light.png");
+    pub const ALERT: &[u8] = include_bytes!("../icons/tray/alert-light.png");
+    pub const ALERT_ON_DARK: &[u8] = ALERT;
+}
 const REOPEN_GUARD: Duration = Duration::from_millis(250);
 const PANEL_W: f64 = 380.0;
 const PANEL_H: f64 = 600.0;
@@ -53,9 +65,22 @@ struct LastBlurHide(Mutex<Option<Instant>>);
 
 #[derive(Deserialize)]
 struct TrayInfo {
+    /// Legacy ok / warn / critical, used only when `icon` is missing (older backend).
     state: String,
-    title: String,
+    /// calm / waiting / away / alert
+    #[serde(default)]
+    icon: Option<String>,
     tooltip: String,
+}
+
+impl TrayInfo {
+    fn icon_state(&self) -> &str {
+        match self.icon.as_deref() {
+            Some(s) => s,
+            None if self.state == "ok" => "calm",
+            None => "waiting",
+        }
+    }
 }
 
 // ------------------------------------------------------------------ backend
@@ -211,16 +236,39 @@ fn toggle_panel(app: &AppHandle) {
 }
 
 // ------------------------------------------------------------------ tray
-fn icon(busy: bool) -> Option<Image<'static>> {
-    Image::from_bytes(if busy { BUSY_PNG } else { IDLE_PNG }).ok()
+/// Is the menu bar dark? Only asked while the (non-template) alert icon is showing.
+#[cfg(target_os = "macos")]
+fn menu_bar_dark() -> bool {
+    Command::new("defaults")
+        .args(["read", "-g", "AppleInterfaceStyle"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "Dark")
+        .unwrap_or(false)
+}
+#[cfg(not(target_os = "macos"))]
+fn menu_bar_dark() -> bool {
+    false
 }
 
-fn set_icon(tray: &TrayIcon, busy: bool) {
-    if let Some(img) = icon(busy) {
-        #[cfg(target_os = "macos")]
-        let _ = tray.set_icon_templated(Some(img));
-        #[cfg(not(target_os = "macos"))]
-        let _ = tray.set_icon(Some(img));
+/// The image for a state, and whether macOS should treat it as a template.
+fn icon(state: &str, dark: bool) -> Option<(Image<'static>, bool)> {
+    let (bytes, template) = match state {
+        "waiting" => (tray_png::WAITING, true),
+        "away" => (tray_png::AWAY, true),
+        "alert" if dark => (tray_png::ALERT_ON_DARK, false),
+        "alert" => (tray_png::ALERT, false),
+        _ => (tray_png::CALM, true),
+    };
+    Image::from_bytes(bytes).ok().map(|i| (i, template))
+}
+
+fn set_icon(tray: &TrayIcon, state: &str, dark: bool) {
+    if let Some((img, template)) = icon(state, dark) {
+        let _ = if template {
+            tray.set_icon_templated(Some(img))
+        } else {
+            tray.set_icon(Some(img))
+        };
     }
 }
 
@@ -261,24 +309,21 @@ fn init_tray(app: &AppHandle) -> tauri::Result<()> {
                 toggle_panel(tray.app_handle());
             }
         });
-    if let Some(img) = icon(false) {
-        #[cfg(target_os = "macos")]
-        {
-            builder = builder.icon_templated(img);
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            builder = builder.icon(img);
-        }
+    if let Some((img, template)) = icon("calm", false) {
+        builder = if template {
+            builder.icon_templated(img)
+        } else {
+            builder.icon(img)
+        };
     }
     builder.build(app)?;
     Ok(())
 }
 
-/// Every few seconds: tray icon (calm / busy), menu-bar title and tooltip from /api/tray.
+/// Every few seconds: tray icon and tooltip from /api/tray. No menu-bar title: the icon's shape is the state.
 fn spawn_tray_poller(app: AppHandle) {
     std::thread::spawn(move || {
-        let mut last_busy = None;
+        let mut last: Option<(String, bool)> = None;
         loop {
             std::thread::sleep(Duration::from_secs(4));
             let Some(url) = base_url(&app) else { continue };
@@ -293,16 +338,16 @@ fn spawn_tray_poller(app: AppHandle) {
             };
             match info {
                 Some(i) => {
-                    let busy = i.state != "ok";
-                    if last_busy != Some(busy) {
-                        set_icon(&tray, busy);
-                        last_busy = Some(busy);
+                    let state = i.icon_state().to_string();
+                    let dark = state == "alert" && menu_bar_dark();
+                    let now = Some((state, dark));
+                    if last != now {
+                        if let Some((state, dark)) = &now {
+                            set_icon(&tray, state, *dark);
+                        }
+                        last = now;
                     }
                     let _ = tray.set_tooltip(Some(format!("Agents Balancer — {}", i.tooltip)));
-                    #[cfg(target_os = "macos")]
-                    let _ = tray.set_title(if busy { Some(i.title) } else { None });
-                    #[cfg(not(target_os = "macos"))]
-                    let _ = i.title;
                 }
                 None => {
                     let err = app.state::<Backend>().error.lock().unwrap().clone();
