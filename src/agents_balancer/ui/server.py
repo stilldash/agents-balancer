@@ -8,7 +8,8 @@ Routes:
   GET  /panel          compact menu-bar panel (ui/static/panel.html), used by the desktop app
   GET  /api/tray       {state, title, tooltip} for the tray icon
   GET  /api/snapshot   the read model (api.snapshot), cached for ~2 s
-  POST /api/action     {"action": name, "args": {...}} -> actions.<name>(cfg, **args)
+  POST /api/action     {"action": name, "args": {...}} -> actions.<name>(cfg, **args);
+                       "open_dashboard" opens this server's dashboard in the default browser
 """
 from __future__ import annotations
 
@@ -127,6 +128,29 @@ def disconnect(cfg: dict) -> dict:
     return {"ok": True, "message": "; ".join(m for m in msgs if m) or "disconnected"}
 
 
+def disconnect_agent(cfg: dict, component: str) -> dict:
+    """Remove one agent's hooks (claude, pi) or the login service."""
+    from .. import integrations_claude, service
+    msgs: list[str] = []
+    log = lambda *x: msgs.append(" ".join(str(i) for i in x).strip())  # noqa: E731
+    if component == "claude":
+        if service.claude_settings_path().exists():
+            integrations_claude.apply("uninstall", service.claude_settings_path(), log=log)
+    elif component == "pi":
+        service.uninstall_pi(log=log)
+    elif component == "service":
+        service.service_uninstall(cfg, False, log=log)
+    else:
+        return {"ok": False, "message": f"unknown component {component!r}"}
+    return {"ok": True, "message": "; ".join(m for m in msgs if m) or f"{component} disconnected"}
+
+
+def open_in_browser(url: str) -> dict:
+    import webbrowser
+    ok = webbrowser.open(url)
+    return {"ok": bool(ok), "message": "opened the dashboard" if ok else "could not open a browser"}
+
+
 def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
     """Map UI action names onto actions.* (the same functions the CLI and MCP use)."""
 
@@ -144,6 +168,7 @@ def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
             "resume_all": lambda: pause_all(cfg, provider() if provider else None, resume=True),
             "connect": lambda: connect(str(a.get("components") or "claude,pi")),
             "disconnect": lambda: disconnect(cfg),
+            "disconnect_agent": lambda: disconnect_agent(cfg, str(a["component"])),
             "loadtest_start": lambda: _loadtest().start_background(
                 int(a.get("agents") or 4), int(a.get("tasks") or 3), float(a["gb"]) if a.get("gb") else None,
                 float(a.get("seconds") or 15), "baseline" if a.get("mode") == "baseline" else "balanced"),
@@ -257,7 +282,11 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("expected {action, args}")
         except ValueError as e:
             return self._json(400, {"ok": False, "message": f"bad request: {e}"})
-        res = safe_dispatch(self.server.dispatch, str(req.get("action", "")), req.get("args") or {})
+        name = str(req.get("action", ""))
+        if name == "open_dashboard":  # needs the server's own URL, so it is handled here
+            res = safe_dispatch(lambda n, a: open_in_browser(self.server.url), name, {})
+        else:
+            res = safe_dispatch(self.server.dispatch, name, req.get("args") or {})
         if hasattr(self.server.provider, "invalidate"):
             self.server.provider.invalidate()
         return self._json(200, res)

@@ -1,17 +1,80 @@
 """Read model shared by the UI, the MCP server and `status --json`."""
 from __future__ import annotations
 
+import os
+import shutil
+import threading
 import time
+from collections import deque
 
 from . import __version__, harnesses, metrics
 from .slots import Queue
 
+SWAP_WINDOW_S = 600
+_swap_hist: deque = deque(maxlen=400)
+_swap_lock = threading.Lock()
+
+
+def _swap_trend(now: float, swap_gb: float) -> float | None:
+    """GB of swap gained over the last ~10 minutes of samples (None until there is history)."""
+    with _swap_lock:
+        _swap_hist.append((now, swap_gb))
+        while _swap_hist and now - _swap_hist[0][0] > SWAP_WINDOW_S:
+            _swap_hist.popleft()
+        first_t, first = _swap_hist[0]
+    return round(swap_gb - first, 2) if now - first_t >= 60 else None
+
+
+def _host() -> dict:
+    """Memory size, CPU load and disk size; every field may be missing."""
+    out: dict = {"cores": os.cpu_count() or 1}
+    try:
+        import psutil
+        vm = psutil.virtual_memory()
+        out["mem_total_gb"] = round(vm.total / 2**30, 1)
+        out["mem_used_gb"] = round((vm.total - vm.available) / 2**30, 1)
+        out["cpu_pct"] = round(psutil.cpu_percent(interval=None))
+    except Exception:  # noqa: BLE001 - psutil is optional at runtime
+        try:
+            out["cpu_pct"] = round(min(100.0, 100 * os.getloadavg()[0] / out["cores"]))
+        except (OSError, AttributeError):
+            pass
+    try:
+        out["disk_total_gb"] = round(shutil.disk_usage(os.path.expanduser("~")).total / 2**30)
+    except OSError:
+        pass
+    return out
+
 
 def machine() -> dict:
     s = metrics.snapshot()
-    return {"pressure": metrics.PRESSURE_NAMES.get(s.pressure, "unknown"), "free_pct": s.free_pct,
-            "swap_gb": round(s.swap_gb, 2), "thermal": metrics.THERMAL_NAMES.get(s.thermal, "unknown"),
-            "disk_free_gb": round(s.disk_free_gb, 1)}
+    out = {"pressure": metrics.PRESSURE_NAMES.get(s.pressure, "unknown"), "free_pct": s.free_pct,
+           "swap_gb": round(s.swap_gb, 2), "thermal": metrics.THERMAL_NAMES.get(s.thermal, "unknown"),
+           "disk_free_gb": round(s.disk_free_gb, 1)}
+    out["swap_delta_gb"] = _swap_trend(s.t, s.swap_gb)
+    out.update(_host())
+    return out
+
+
+def _enrich(q: dict, sessions: list[dict]) -> None:
+    """Give every queue item the agent, project and a readable task name."""
+    from .ui.model import task_name
+    by_id = {s.get("id"): s for s in sessions}
+    items = list(q.get("running") or []) + list(q.get("waiting") or [])
+    for it in items:
+        key = str(it.get("session") or "")
+        s = by_id.get(key.split(":", 1)[-1]) if key else None
+        it["name"] = task_name(it.get("label"))
+        it["harness"] = (s or {}).get("harness") or {"cc": "claude-code", "pi": "pi", "codex": "codex",
+                                                      "mcp": "mcp"}.get(key.split(":", 1)[0], "")
+        it["project"] = (s or {}).get("project") or ""
+        it["task"] = (s or {}).get("title") or ""
+    for pid, p in (q.get("paused") or {}).items():
+        key = str(p.get("session") or "")
+        s = by_id.get(key.split(":", 1)[-1]) if key else None
+        p["name"] = task_name(p.get("command"))
+        p["harness"] = (s or {}).get("harness") or key.split(":", 1)[0]
+        p["project"] = (s or {}).get("project") or ""
 
 
 def queue(cfg: dict) -> dict:
@@ -33,6 +96,7 @@ def queue(cfg: dict) -> dict:
 def snapshot(cfg: dict, sessions_since_s: float = 2 * 86400) -> dict:
     out: dict = {"version": __version__, "time": time.time(), "machine": machine(), "queue": queue(cfg)}
     out["sessions"] = [s.to_dict() for s in harnesses.sessions(cfg, since_s=sessions_since_s)]
+    _enrich(out["queue"], out["sessions"])
     out["limits"] = [lim.to_dict() for lim in harnesses.limits(cfg)]
     try:
         from . import priorities

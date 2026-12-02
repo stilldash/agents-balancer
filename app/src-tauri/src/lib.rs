@@ -31,7 +31,7 @@ const IDLE_PNG: &[u8] = include_bytes!("../icons/tray/idle-light.png");
 const BUSY_PNG: &[u8] = include_bytes!("../icons/tray/busy-light.png");
 const REOPEN_GUARD: Duration = Duration::from_millis(250);
 const PANEL_W: f64 = 380.0;
-const PANEL_H: f64 = 600.0;
+const PANEL_H: f64 = 640.0;
 
 #[derive(Deserialize, Clone, Default)]
 struct Urls {
@@ -136,15 +136,39 @@ fn base_url(app: &AppHandle) -> Option<String> {
 }
 
 // ------------------------------------------------------------------ windows
+/// The pages ask the app for things by navigating to abapp://<command>: the pages come from the
+/// local backend, so this works without exposing Tauri IPC to them. Returns false to cancel.
+fn app_link(app: &AppHandle, url: &tauri::Url) -> bool {
+    if url.scheme() != "abapp" {
+        return true;
+    }
+    let app = app.clone();
+    match url.host_str().unwrap_or_default() {
+        "dashboard" => {
+            std::thread::spawn(move || open_dashboard_window(&app));
+        }
+        "hide" => {
+            if let Some(p) = app.get_webview_window("panel") {
+                let _ = p.hide();
+            }
+        }
+        "quit" => app.exit(0),
+        _ => {}
+    }
+    false
+}
+
 fn ensure_panel(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     if let Some(w) = app.get_webview_window("panel") {
         return Some(w);
     }
     let url = match app.state::<Backend>().urls.lock().unwrap().clone() {
-        Some(u) => WebviewUrl::External(u.panel.parse().ok()?),
+        Some(u) => WebviewUrl::External(format!("{}&shell=1", u.panel).parse().ok()?),
         None => WebviewUrl::App("index.html".into()),
     };
+    let handle = app.clone();
     WebviewWindowBuilder::new(app, "panel", url)
+        .on_navigation(move |u| app_link(&handle, u))
         .title("Agents Balancer")
         .inner_size(PANEL_W, PANEL_H)
         .resizable(false)
@@ -165,10 +189,12 @@ fn open_dashboard_window(app: &AppHandle) {
     let Some(urls) = app.state::<Backend>().urls.lock().unwrap().clone() else {
         return;
     };
-    let Ok(parsed) = urls.url.parse() else {
+    let Ok(parsed) = format!("{}&shell=1", urls.url).parse() else {
         return;
     };
+    let handle = app.clone();
     let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(parsed))
+        .on_navigation(move |u| app_link(&handle, u))
         .title("Agents Balancer")
         .inner_size(1180.0, 800.0)
         .min_inner_size(420.0, 560.0)

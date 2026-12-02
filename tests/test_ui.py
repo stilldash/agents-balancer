@@ -101,7 +101,30 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn(b"http://", body.replace(b"http://127.0.0.1", b""))  # no CDN
 
 
+    def test_panel_served(self):
+        code, _, body = _req(f"{self.base}/panel?token={self.tok}")
+        self.assertEqual(code, 200)
+        for needle in (b"Memory pressure", b"Disk free", b"abapp://", b'id="settings"'):
+            self.assertIn(needle, body)
+        self.assertNotIn(b"Night mode", body)
+
+    def test_open_dashboard_uses_own_url(self):
+        from unittest import mock
+        with mock.patch("webbrowser.open", return_value=True) as op:
+            code, _, body = _req(f"{self.base}/api/action", json.dumps({"action": "open_dashboard"}).encode(),
+                                 {"X-AB-Token": self.tok, "Content-Type": "application/json"}, "POST")
+        self.assertEqual(code, 200)
+        self.assertTrue(json.loads(body)["ok"])
+        op.assert_called_once_with(self.srv.url)
+        self.assertEqual(self.actions, [])  # never reaches the dispatcher
+
+
 class DispatcherTests(unittest.TestCase):
+    def test_disconnect_agent_rejects_unknown(self):
+        r = server.safe_dispatch(server.make_dispatcher({}), "disconnect_agent", {"component": "nope"})
+        self.assertFalse(r["ok"])
+        self.assertIn("unknown component", r["message"])
+
     def test_unknown_action_and_bad_level(self):
         d = server.make_dispatcher({})
         self.assertFalse(server.safe_dispatch(d, "nope", {})["ok"])
@@ -129,6 +152,32 @@ class DispatcherTests(unittest.TestCase):
 class ModelTests(unittest.TestCase):
     def setUp(self):
         self.snap = demo.snapshot()
+
+    def test_task_names(self):
+        cases = {"build: cargo build --release": "Rust build", "tests: cargo test -p x": "Rust tests",
+                 "tests: pytest -x": "Python tests", "build: xcodebuild -scheme App test": "Xcode tests",
+                 "build: pnpm run build": "JS build", "render: blender -b a.blend": "Blender render",
+                 "heavy: /opt/bin/whatever --flag": "Whatever", "": "Heavy task", None: "Heavy task"}
+        for label, want in cases.items():
+            self.assertEqual(model.task_name(label), want, label)
+
+    def test_enrich_names_agents_and_projects(self):
+        from agents_balancer import api
+        q = {"running": [{"label": "build: cargo build", "session": "cc:abc"}],
+             "waiting": [{"label": "tests: pytest", "session": "pi:zzz"}],
+             "paused": {"42": {"command": "xcodebuild build", "session": "claude-code:abc"}}}
+        api._enrich(q, [{"id": "abc", "harness": "claude-code", "project": "shop", "title": "Fix cart"}])
+        self.assertEqual((q["running"][0]["name"], q["running"][0]["harness"], q["running"][0]["project"]),
+                         ("Rust build", "claude-code", "shop"))
+        self.assertEqual((q["waiting"][0]["harness"], q["waiting"][0]["project"]), ("pi", ""))
+        self.assertEqual((q["paused"]["42"]["name"], q["paused"]["42"]["project"]), ("Xcode build", "shop"))
+
+    def test_swap_trend_needs_a_minute(self):
+        from agents_balancer import api
+        api._swap_hist.clear()
+        self.assertIsNone(api._swap_trend(1000.0, 2.0))
+        self.assertEqual(api._swap_trend(1090.0, 4.5), 2.5)
+        self.assertEqual(api._swap_trend(1000.0 + api.SWAP_WINDOW_S + 50, 4.5), 0.0)
 
     def test_icon_state(self):
         self.assertEqual(model.icon_state(None), model.WARN)
