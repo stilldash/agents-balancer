@@ -94,6 +94,114 @@ CANDIDATES = {
     "D": design(beam_y=18.0, heavy=(9.0, 7.0), light=((29.0, 4.2),), centered=True, x0=6.0, x1=30.0,
                 fulcrum=(18.0, 6.5, 9.0)),
 }
+
+
+def _tri_outline(cx, top, half, h, w):
+    a, b, c = (cx, top), (cx + half, top + h), (cx - half, top + h)
+    return [("bar", *a, *b, w), ("bar", *b, *c, w), ("bar", *c, *a, w)]
+
+
+def concept(*, fixed, moving, heavy, pivot, ring_w=2.4, tilt_deg=13.0, tile=False):
+    """fixed: shapes that never move; moving: beam and light discs (tilt when waiting);
+    heavy: the heavy disc (cx, cy, r), hollow when away. tile=True knocks the mark out of a
+    rounded square instead of drawing it."""
+
+    def build(state):
+        hx, hy, hr = heavy
+        mov = list(moving) + [("ring", hx, hy, hr, ring_w) if state == "away" else ("disc", hx, hy, hr)]
+        if state == "waiting":
+            mov = [_rotate(s, pivot, -math.radians(tilt_deg)) for s in mov]
+        mark = list(fixed) + mov
+        dots, holes = [], []
+        if tile:
+            ink = [("poly", [(2, 6), (6, 2), (30, 2), (34, 6), (34, 30), (30, 34), (6, 34), (2, 30)])]
+            holes = mark
+        else:
+            ink = mark
+        if state == "alert":
+            dots.append(("disc", 31.0, 5.0, 4.5))
+            holes = holes + [("disc", 31.0, 5.0, 6.3)]
+        return ink, holes, dots
+
+    return build
+
+
+ROUND2 = {
+    # SF Symbols-like line drawing: thin beam, outlined fulcrum, filled heavy disc, outlined light disc
+    "E": concept(fixed=_tri_outline(18, 23.5, 5.0, 7.5, 2.2),
+                 moving=[("bar", 4, 21, 32, 21, 2.4), ("ring", 27.5, 16.2, 3.6, 2.0)],
+                 heavy=(10.5, 13.2, 6.0), pivot=(18, 21), ring_w=2.2),
+    # app-tile: the seesaw knocked out of a solid rounded square (like the app icon, in one ink)
+    "G": concept(fixed=[("poly", [(18, 23), (23, 30), (13, 30)])],
+                 moving=[("bar", 7, 21, 29, 21, 2.8), ("disc", 25, 16.8, 2.6)],
+                 heavy=(12.5, 14.5, 4.6), pivot=(18, 21), ring_w=1.8, tile=True),
+    # bare minimum: a long thin beam, a small fulcrum and one heavy dot, lots of air
+    "J": concept(fixed=[("poly", [(18, 23.5), (22.5, 30), (13.5, 30)])],
+                 moving=[("bar", 3, 21, 33, 21, 2.6)],
+                 heavy=(8.5, 14.5, 5.0), pivot=(18, 21), ring_w=2.0),
+    # weight-heavy: big disc resting on a short beam, fulcrum set off-centre under it (lever)
+    "K": concept(fixed=[("poly", [(14, 24), (19.5, 31), (8.5, 31)])],
+                 moving=[("bar", 3, 22, 33, 22, 3.2), ("disc", 29, 17.4, 2.8)],
+                 heavy=(10.5, 12.4, 8.0), pivot=(14, 22), ring_w=2.6),
+}
+CANDIDATES.update(ROUND2)
+
+# Round 3: no seesaw, thin (about 1.1 pt) strokes like the system's own menu-bar symbols.
+T = 2.2  # stroke, units (@2x px)
+
+
+def _moon(cx, cy, r):
+    return ("sub", ("disc", cx, cy, r), ("disc", cx + r * 0.55, cy - r * 0.45, r * 0.85))
+
+
+def _alert(ink, holes=()):
+    return ink, list(holes) + [("disc", 31.0, 5.0, 6.3)], [("disc", 31.0, 5.0, 4.5)]
+
+
+def level(state):
+    """A round gauge: thin ring, fill level low when calm, high when work waits; a moon when away."""
+    ink = [("ring", 18, 18, 14, T)]
+    inner = ("disc", 18, 18, 14 - T - 1.6)
+    if state == "away":
+        ink.append(_moon(16.5, 19.5, 7.5))
+    else:
+        ink.append(("and", inner, ("below", 12.0 if state in ("waiting", "alert") else 21.5)))
+    return _alert(ink) if state == "alert" else (ink, [], [])
+
+
+def meters(state):
+    """Three thin bars: low and even when calm, rising when work waits; a moon above when away."""
+    hs = (8, 14, 20) if state in ("waiting", "alert") else (5, 5, 5)
+    ink = [("bar", x, 30 - 1.6, x, 30 - 1.6 - h, 3.2) for x, h in zip((10, 18, 26), hs)]
+    if state == "away":
+        ink.append(_moon(16, 13, 6.5))
+    return _alert(ink) if state == "alert" else (ink, [], [])
+
+
+def queue(state):
+    """A slot with job dots: one dot when calm, full when work waits; a moon in the first place when away."""
+    ink = [("sub", ("bar", 9.5, 18, 26.5, 18, 15), ("bar", 9.5, 18, 26.5, 18, 15 - 2 * T))]
+    if state == "away":
+        ink.append(_moon(11, 18, 3.8))
+    else:
+        for x in ((10.5,) if state == "calm" else (10.5, 18, 25.5)):
+            ink.append(("disc", x, 18, 2.9))
+    return _alert(ink) if state == "alert" else (ink, [], [])
+
+
+def dial(state):
+    """A half-dial with a needle: needle low-left when calm, up-right when work waits; hollow hub when away."""
+    cx, cy, r = 18, 25, 14
+    ink = [("arc", cx, cy, r, T, 180, 360)]
+    ang = math.radians({"calm": 215, "away": 215}.get(state, 305))
+    tip = (cx + (r - 5) * math.cos(ang), cy + (r - 5) * math.sin(ang))
+    ink.append(("bar", cx, cy, *tip, T + 0.4))
+    ink.append(("ring", cx, cy, 3.6, T) if state == "away" else ("disc", cx, cy, 3.4))
+    holes = [("disc", cx, cy, 1.4)] if state == "away" else []
+    return _alert(ink, holes) if state == "alert" else (ink, holes, [])
+
+
+CANDIDATES.update({"L": level, "M": meters, "N": queue, "O": dial})
 CHOSEN = "A"
 STATES = ("calm", "waiting", "away", "alert")
 
@@ -102,6 +210,17 @@ STATES = ("calm", "waiting", "away", "alert")
 
 def _inside(shape, x, y):
     k = shape[0]
+    if k == "and":
+        return all(_inside(t, x, y) for t in shape[1:])
+    if k == "sub":
+        return _inside(shape[1], x, y) and not _inside(shape[2], x, y)
+    if k == "below":
+        return y >= shape[1]
+    if k == "arc":  # ring limited to angles a0..a1 (degrees, screen coords: 0 = right, 90 = down)
+        _, cx, cy, r, w, a0, a1 = shape
+        d = math.hypot(x - cx, y - cy)
+        ang = math.degrees(math.atan2(y - cy, x - cx)) % 360
+        return r - w <= d <= r and (a0 <= ang <= a1 if a0 <= a1 else (ang >= a0 or ang <= a1))
     if k == "disc":
         return (x - shape[1]) ** 2 + (y - shape[2]) ** 2 <= shape[3] ** 2
     if k == "ring":
@@ -198,7 +317,7 @@ def sheet(path: Path, names):
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}" height="{H}">',
            f'<rect width="{W}" height="{H}" fill="#fff"/>',
            '<style>text{font:600 15px -apple-system,Helvetica,sans-serif}.s{font:400 13px -apple-system,Helvetica}</style>']
-    labels = {"calm": "calm", "waiting": "waiting (tilt)", "away": "away (hollow)", "alert": "needs you (dot)"}
+    labels = {"calm": "спокойно", "waiting": "работа ждёт", "away": "ночная работа", "alert": "нужна ты"}
     for c, st in enumerate(STATES):
         out.append(f'<text x="{left + c * col_w + 10}" y="35">{labels[st]}</text>')
     r = 0
@@ -226,12 +345,13 @@ def sheet(path: Path, names):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--sheet", type=Path, help="write a comparison sheet of all candidates into this folder")
+    ap.add_argument("--sheet", type=Path, help="write a comparison sheet of candidates into this folder")
+    ap.add_argument("--only", help="comma-separated candidate names for the sheet")
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[1] / "src-tauri/icons/tray")
     a = ap.parse_args()
     if a.sheet:
         a.sheet.mkdir(parents=True, exist_ok=True)
-        sheet(a.sheet / "tray-candidates.svg", list(CANDIDATES))
+        sheet(a.sheet / "tray-candidates.svg", a.only.split(",") if a.only else list(CANDIDATES))
         print(a.sheet / "tray-candidates.svg")
         return 0
     build = CANDIDATES[CHOSEN]
