@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- New app icon: the menu-bar eye on a graphite tile, ochre pupil. The panel logo and the site match.
 - Panel footer is four small icon buttons: dashboard, one pause/resume toggle, settings, quit.
   The duplicate settings gear and the ⋯ menu are gone.
 - Neutral look that follows the macOS accent colour (blue by default); meters are grey.
