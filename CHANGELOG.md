@@ -5,6 +5,16 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Redesigned menu-bar panel: memory pressure, processor, swap (with its 10-minute trend) and disk
+  as four tiles; one "Now" list of heavy work grouped by project, each row with the agent that
+  started it and a readable name ("Rust build", "Xcode tests"); idle sessions folded into one
+  line; agents are connected from Settings with one toggle each; quit and other rare actions
+  live in a ⋯ menu. Neutral macOS colours with a graphite accent, light and dark.
+- **Open dashboard** works again: the page asks the app through an `abapp://` link instead of
+  Tauri IPC, and outside the app the backend opens the dashboard in the default browser.
+
 ### Added
 
 - Desktop app for macOS, Windows and Linux: a tray / menu-bar icon that opens a panel with
