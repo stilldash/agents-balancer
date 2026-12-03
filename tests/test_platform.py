@@ -6,7 +6,6 @@ and record the commands that would run; nothing is loaded into launchd/systemd/T
 import contextlib
 import io
 import json
-import shlex
 import os
 import plistlib
 import subprocess
@@ -476,7 +475,7 @@ class ServiceTests(unittest.TestCase):
         payload = json.dumps({"session_id": "s1", "rate_limits": {"five_hour": {"used_percentage": 42}}}).encode()
         out = io.StringIO()
         statusline.run({}, stdin=io.BytesIO(payload), stdout=out,
-                       chain=f"{shlex.quote(sys.executable)} -c 'import sys; print(len(sys.stdin.read()))'")
+                       chain=f'"{sys.executable}" -c "import sys; print(len(sys.stdin.read()))"')
         self.assertEqual(out.getvalue().strip(), str(len(payload)))
         self.assertEqual(statusline.limits()[0].used_pct, 42.0)
 
