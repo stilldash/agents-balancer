@@ -64,6 +64,41 @@ class HookTests(unittest.TestCase):
         self.assertEqual(out["permissionDecision"], "deny")
         self.assertIn("blender", out["permissionDecisionReason"])
 
+    def heavy_cycle(self, agent, pre, post, expect_allow=""):
+        r = self.hook(agent, pre)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, expect_allow), r.stderr)
+        leases = self.status()["leases"]
+        self.assertEqual(len(leases), 1, leases)
+        self.hook(agent, post)
+        self.assertEqual(self.status()["leases"], {})
+
+    def test_codex_heavy_lease_and_release(self):
+        pre = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": "c1", "tool_use_id": "call_9",
+               "tool_input": {"command": "cargo build --release"}, "cwd": "/tmp/shop"}
+        self.heavy_cycle("codex", pre, {**pre, "hook_event_name": "PostToolUse"})
+
+    def test_gemini_heavy_lease_and_release_without_tool_id(self):
+        pre = {"hook_event_name": "BeforeTool", "tool_name": "run_shell_command", "session_id": "g1",
+               "tool_input": {"command": "npm test"}, "cwd": "/tmp/web"}
+        self.heavy_cycle("gemini", pre, {**pre, "hook_event_name": "AfterTool", "tool_response": {}})
+
+    def test_cursor_allows_light_and_pairs_heavy_by_command(self):
+        r = self.hook("cursor", {"hook_event_name": "beforeShellExecution", "command": "ls", "cwd": "/tmp",
+                                 "conversation_id": "k"})
+        self.assertEqual(json.loads(r.stdout), {"permission": "allow"})
+        pre = {"hook_event_name": "beforeShellExecution", "command": "cargo test", "cwd": "/tmp/x",
+               "conversation_id": "k", "generation_id": "g"}
+        self.heavy_cycle("cursor", pre, {**pre, "hook_event_name": "afterShellExecution", "output": "", "duration": 5},
+                         expect_allow=json.dumps({"permission": "allow"}))
+
+    def test_opencode_protocol(self):
+        r = self.hook("opencode", {"event": "tool_call", "tool": "bash", "command": "cargo check", "id": "c1",
+                                   "session": "ses_1", "pid": os.getpid(), "cwd": "/tmp/p"})
+        self.assertEqual(json.loads(r.stdout)["granted"], True)
+        self.assertEqual(len(self.status()["leases"]), 1)
+        self.hook("opencode", {"event": "tool_end", "id": "c1", "session": "ses_1"})
+        self.assertEqual(self.status()["leases"], {})
+
     def test_pi_protocol(self):
         r = self.hook("pi", {"event": "tool_call", "tool": "bash", "command": "make -j8", "id": "c1",
                              "session": "x", "pid": os.getpid()})

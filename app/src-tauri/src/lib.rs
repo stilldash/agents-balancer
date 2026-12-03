@@ -192,7 +192,7 @@ fn ensure_panel(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         None => WebviewUrl::App("index.html".into()),
     };
     let handle = app.clone();
-    WebviewWindowBuilder::new(app, "panel", url)
+    let builder = WebviewWindowBuilder::new(app, "panel", url)
         .on_navigation(move |u| app_link(&handle, u))
         .title("Agents Balancer")
         .inner_size(PANEL_W, PANEL_H)
@@ -200,9 +200,11 @@ fn ensure_panel(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         .decorations(false)
         .always_on_top(true)
         .skip_taskbar(true)
-        .visible(false)
-        .build()
-        .ok()
+        .visible(false);
+    // macOS: a transparent window, so the page can round its own corners like a system popover.
+    #[cfg(target_os = "macos")]
+    let builder = builder.transparent(true).shadow(true);
+    builder.build().ok()
 }
 
 fn open_dashboard_window(app: &AppHandle) {

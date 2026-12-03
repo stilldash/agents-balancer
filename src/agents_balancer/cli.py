@@ -125,44 +125,95 @@ def deny_text(rule: dict, wait: float) -> str:
             "(other agents are using the machine). Retry the same command later.")
 
 
+# Shell tool names across agents; all of them are classified as "Bash".
+SHELL_TOOLS = {"bash", "shell", "exec_command", "unified_exec", "local_shell", "shell_command", "run_shell_command"}
+# Agents whose hooks speak JSON on stdin: (hook event names) -> what we do. Claude Code and Codex share
+# one format; Gemini CLI names its events differently; Cursor gets a bare shell command.
+HOOKS = {
+    "claude": {"harness": "claude-code", "prefix": "cc", "pre": {"PreToolUse"},
+               "post": {"PostToolUse", "PostToolUseFailure"}, "end": {"SessionEnd"}},
+    "codex": {"harness": "codex", "prefix": "cx", "pre": {"PreToolUse"},
+              "post": {"PostToolUse", "PostToolUseFailure"}, "end": {"SessionEnd"}},
+    "gemini": {"harness": "gemini", "prefix": "gm", "pre": {"BeforeTool"}, "post": {"AfterTool"},
+               "end": {"SessionEnd"}},
+    "cursor": {"harness": "cursor", "prefix": "cu", "pre": {"beforeShellExecution"},
+               "post": {"afterShellExecution"}, "end": {"sessionEnd"}},
+}
+
+
+def _tool_name(name: str) -> str:
+    return "Bash" if (name or "").lower() in SHELL_TOOLS else (name or "")
+
+
+def _short_hash(*parts) -> str:
+    import hashlib
+    return hashlib.sha1(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def _deny(agent: str, reason: str) -> dict:
+    if agent == "gemini":
+        return {"decision": "deny", "reason": reason}
+    if agent == "cursor":
+        return {"permission": "deny", "user_message": reason, "agent_message": reason}
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                   "permissionDecisionReason": reason}}
+
+
+def _plugin_hook(cfg, q, ev: dict, harness: str, prefix: str, wait: float) -> int:
+    """pi and OpenCode plugins: {"event": "tool_call"|"tool_end"|"session_end", "tool", "command", "id",
+    "session", "pid", "cwd"}."""
+    lid, session = f"{prefix}-" + str(ev.get("id", ""))[-24:], f"{prefix}:" + str(ev.get("session", ""))
+    e = ev.get("event")
+    if e == "tool_call":
+        rule, ok = _pre_tool(cfg, q, _tool_name(ev.get("tool", "")), ev.get("command", ""), lid, session,
+                             int(ev.get("pid") or metrics.real_parent()), wait, harness=harness, cwd=ev.get("cwd"))
+        print(json.dumps({"heavy": rule is not None, "granted": ok,
+                          "reason": None if ok else deny_text(rule, wait)}))
+    elif e == "tool_end":
+        q.release(lid, soft=True)
+    elif e == "session_end":
+        q.release_session(session)
+    return 0
+
+
 def cmd_hook(args, cfg) -> int:
     try:
         ev = json.load(sys.stdin)
     except json.JSONDecodeError:
         return 0
+    if not isinstance(ev, dict):
+        return 0
     q = Queue(cfg)
     wait = float(cfg["general"].get("hook_wait_seconds", 3300))
     if args.agent == "pi":
-        # {"event": "tool_call"|"tool_end"|"session_end", "tool", "command", "id", "session", "pid"}
-        lid, session = "pi-" + str(ev.get("id", ""))[-24:], "pi:" + str(ev.get("session", ""))
-        e = ev.get("event")
-        if e == "tool_call":
-            rule, ok = _pre_tool(cfg, q, ev.get("tool", ""), ev.get("command", ""), lid, session,
-                                 int(ev.get("pid") or metrics.real_parent()), wait, harness="pi", cwd=ev.get("cwd"))
-            print(json.dumps({"heavy": rule is not None, "granted": ok,
-                              "reason": None if ok else deny_text(rule, wait)}))
-        elif e == "tool_end":
-            q.release(lid, soft=True)
-        elif e == "session_end":
-            q.release_session(session)
-        return 0
+        return _plugin_hook(cfg, q, ev, "pi", "pi", wait)
+    if args.agent == "opencode":
+        return _plugin_hook(cfg, q, ev, "opencode", "oc", wait)
+    spec = HOOKS[args.agent]
     name = ev.get("hook_event_name", "")
-    tool_use = ev.get("tool_use_id") or ""
-    session = "cc:" + ev.get("session_id", "")
-    lid = "cc-" + tool_use[-16:]
-    if name == "PreToolUse":
+    sid = ev.get("session_id") or ev.get("conversation_id") or ""
+    session = f"{spec['prefix']}:{sid}"
+    if args.agent == "cursor":  # beforeShellExecution: {command, cwd}; no tool id, so pair by command
+        tool, command = "Bash", ev.get("command") if isinstance(ev.get("command"), str) else ""
+        key = _short_hash(sid, ev.get("generation_id"), command, ev.get("cwd"))
+    else:
         tin = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
+        tool = _tool_name(ev.get("tool_name", ""))
         command = tin.get("command", "") if isinstance(tin.get("command", ""), str) else ""
+        key = (ev.get("tool_use_id") or "")[-16:] or _short_hash(sid, ev.get("tool_name"), tin)
+    lid = f"{spec['prefix']}-{key}"
+    if name in spec["pre"]:
         agent = metrics.find_agent_ancestor(cfg["watchdog"]["agent_process"])
-        rule, ok = _pre_tool(cfg, q, ev.get("tool_name", ""), command, lid, session, agent, wait,
-                             harness="claude-code", cwd=ev.get("cwd"))
+        rule, ok = _pre_tool(cfg, q, tool, command, lid, session, agent, wait, harness=spec["harness"],
+                             cwd=ev.get("cwd") or next(iter(ev.get("workspace_roots") or []), None))
         if not ok:
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                                     "permissionDecisionReason": deny_text(rule, wait)}}))
+            print(json.dumps(_deny(args.agent, deny_text(rule, wait))))
+        elif args.agent == "cursor":
+            print(json.dumps({"permission": "allow"}))
         return 0
-    if name in ("PostToolUse", "PostToolUseFailure"):
+    if name in spec["post"]:
         q.release(lid, soft=True)
-    elif name == "SessionEnd":
+    elif name in spec["end"]:
         q.release_session(session)
     return 0
 
@@ -260,7 +311,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("text", nargs="?")
 
     h = sub.add_parser("hook", help="agent hook entry points")
-    h.add_argument("agent", choices=["claude", "pi"])
+    h.add_argument("agent", choices=["claude", "codex", "gemini", "cursor", "pi", "opencode"])
 
     s = sub.add_parser("status")
     s.add_argument("--json", action="store_true")

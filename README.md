@@ -52,8 +52,8 @@ Download it from [balancer.stilldash.com](https://balancer.stilldash.com) or the
 - **Linux:** AppImage or `.deb`.
 
 Open it and click the icon in your menu bar (tray). The panel shows memory, the heavy-work queue,
-every agent session on the machine and your subscription limits. Click **Connect** to add the hooks
-for Claude Code and pi/Orca; **Disconnect** removes them. The app runs the watchdog in dry-run while
+every agent session on the machine and your subscription limits. In **Settings → Agents**, click an
+agent (Claude Code, Codex, Gemini, Cursor, OpenCode, pi) to add its hooks; click it again to remove them. The app runs the watchdog in dry-run while
 it is open, and **Open at login** in the icon's menu keeps it running. Everything the app does is
 the CLI below, bundled inside it.
 
@@ -89,7 +89,11 @@ ever touched, and it stops itself if available memory drops below 5%.
 |---|---|---|
 | Claude Code | PreToolUse/PostToolUse hooks (enforced) | `/plugin marketplace add stilldash/agents-balancer` then `/plugin install agents-balancer@agents-balancer` — or `agents-balancer install --only claude` |
 | pi, Orca | `tool_call` extension (enforced); Orca runs pi with the same agent dir | `pi install git:github.com/stilldash/agents-balancer` — or `agents-balancer install --only pi` |
-| Codex CLI, Cursor, Gemini CLI, any MCP client | MCP server `agents-balancer mcp` (cooperative: the agent calls `balancer_acquire`) | add `{"command": "agents-balancer", "args": ["mcp"]}` to the client's MCP config |
+| Codex CLI | `PreToolUse`/`PostToolUse` in `~/.codex/hooks.json` (enforced; Codex asks once to trust new hooks) | `agents-balancer install --only codex` |
+| Gemini CLI | `BeforeTool`/`AfterTool` on `run_shell_command` in `~/.gemini/settings.json` (enforced) | `agents-balancer install --only gemini` |
+| Cursor (agent and `cursor-agent`) | `beforeShellExecution`/`afterShellExecution` in `~/.cursor/hooks.json` (enforced) | `agents-balancer install --only cursor` |
+| OpenCode | plugin `~/.config/opencode/plugins/agents-balancer.ts`, `tool.execute.before` (enforced) | `agents-balancer install --only opencode` |
+| any MCP client | MCP server `agents-balancer mcp` (cooperative: the agent calls `balancer_acquire`) | add `{"command": "agents-balancer", "args": ["mcp"]}` to the client's MCP config |
 | scripts, Makefiles, anything | `agents-balancer run -- <command>` | — |
 
 All harnesses are *observed* (sessions, load, tokens, limits) whether or not they are balanced.
@@ -248,7 +252,8 @@ cross-harness session and limits tracking, and optional offload to another machi
 - Rules are regexes over the command text: `bash run_everything.sh` that starts Blender inside is not
   recognised unless a rule matches it. The watchdog still sees the Blender process.
 - Pausing a process does not free its memory; only the kill step does.
-- MCP clients cooperate voluntarily; only hooks (Claude Code, pi) enforce the queue.
+- MCP clients cooperate voluntarily; only hooks (Claude Code, Codex, Gemini, Cursor, OpenCode, pi) enforce
+  the queue. Some Cursor CLI builds ignore the user-level `~/.cursor/hooks.json`; the Cursor app reads it.
 - Claude limits are known only after a Claude Code session has drawn its status line.
 - Offload needs jobs that declare their inputs and outputs; it does not move arbitrary shell commands.
 

@@ -21,6 +21,9 @@
 @media (prefers-contrast: more) and (prefers-color-scheme: dark){ :root{--muted:#E5E5EA; --faint:#C7C7CC; --line:#8E8E93} }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg)}
+/* In the macOS app the window is transparent: the page is a rounded card and scrolls inside it. */
+html.round{background:transparent;height:100%;overflow:hidden}
+html.round body{height:100vh;overflow-y:auto;border-radius:12px;clip-path:inset(0 round 12px);box-shadow:inset 0 0 0 .5px var(--line)}
 body{font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;
   -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;padding-bottom:56px}
 button,select{font:inherit;color:inherit}
@@ -129,6 +132,7 @@ footer .sp{flex:1}
 .toast.show{opacity:1;transform:none}
 @media (prefers-reduced-motion: reduce){.toast{transition:none}}
 </style>
+<script>if (new URLSearchParams(location.search).get("shell") === "1" && /Mac/.test(navigator.platform)) document.documentElement.classList.add("round");</script>
 </head>
 <body>
 
@@ -217,7 +221,7 @@ const AGENTS = {"claude-code":["C","Claude Code"],"claude":["C","Claude Code"],"
 // Real app logos (lobe-icons, MIT), inlined by the server; letters stay as the fallback.
 const LOGOS = /*LOGOS*/{};
 const LOGO_OF = {"claude-code":"claude","claude":"claude","cc":"claude","codex":"codex","gemini":"gemini","gemini-cli":"gemini",
-  "cursor":"cursor","opencode":"opencode","kimi":"kimi","zai":"zai","hermes":"hermesagent"};
+  "cursor":"cursor","opencode":"opencode","pi":"pi","orca":"pi","kimi":"kimi","zai":"zai","hermes":"hermesagent"};
 const W = {"weekly":"week","week":"week","7d":"week","5h":"5 hours","spend":"spend","daily":"day","monthly":"month"};
 let snap = null, busy = false, idleOpen = false, pausedAny = false;
 // Neutral grays; the accent follows the macOS accent setting (blue when it is Multicolor).
@@ -374,10 +378,10 @@ function render(s){
 }
 
 // ---------------- settings ----------------
-const PILLS = [["claude","claude-code","Claude Code",true],["pi","pi","pi and Orca",true],["codex","codex","Codex",false],["gemini","gemini","Gemini",false],["cursor","cursor","Cursor",false],["opencode","opencode","OpenCode",false],["kimi","kimi","Kimi",false],["zai","zai","Z.ai",false],["hermes","hermes","Hermes",false]];
+const PILLS = [["claude","claude-code","Claude Code",true],["codex","codex","Codex",true],["gemini","gemini","Gemini",true],["cursor","cursor","Cursor",true],["opencode","opencode","OpenCode",true],["pi","pi","pi",true]];
 function renderSettings(s){
   const ig = s.integrations || {};
-  $("pills").innerHTML = PILLS.map(([k, h, label, ready]) =>
+  $("pills").innerHTML = PILLS.filter(p => p[3]).map(([k, h, label, ready]) =>
     `<button class="pill" data-k="${k}" aria-pressed="${ig[k] ? "true" : "false"}" ${ready ? "" : "disabled title=\"Coming soon\""}>${badge(h)}${esc(label)}${ready ? "" : " <span class=\"faint\">· soon</span>"}</button>`).join("");
   $("svcBtn").textContent = ig.service ? "Turn off" : "Turn on";
   $("enforce").setAttribute("aria-checked", String(!!s.enforce));
@@ -409,7 +413,7 @@ function localStorageSet(k, v){ try { localStorage.setItem("ab." + k, v); } catc
 
 function view(name){
   $("main").hidden = name !== "main"; $("settings").hidden = name !== "settings";
-  window.scrollTo(0, 0);
+  window.scrollTo(0, 0); document.body.scrollTop = 0;
 }
 
 async function refresh(){

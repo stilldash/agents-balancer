@@ -68,7 +68,8 @@ DEFAULTS: dict = {
         "heavy_process": [r"(?i)(^|[/\\])blender(\.app|\.exe)?( |$)", r"(?i)(^|[/\\])python[0-9.]*(w?\.exe)?( |$)"],
         # Agent sessions: their descendants are candidates; they themselves are never touched.
         "agent_process": [r"(^|[/\\])claude(\.exe)?( |$)", r"(^|[/\\])pi(\.cmd|\.exe)?( |$)", r"pi-coding-agent",
-                          r"(^|[/\\])orca(\.exe)?( |$)"],
+                          r"(^|[/\\])orca(\.exe)?( |$)", r"(^|[/\\])codex(\.exe)?( |$)", r"(^|[/\\])gemini( |$)",
+                          r"(^|[/\\])cursor-agent( |$)", r"(^|[/\\])opencode(\.exe)?( |$)"],
         # Never signal anything matching these, even under an agent.
         "never_touch": [r"ollama", r"llama-server", r"llama\.cpp", r"(?i)lm ?studio", r"mlx_lm", r"vllm", r"Claude\.app/Contents/MacOS/Claude( |$)",
                         r"Orca\.app/Contents/MacOS/Orca( |$)", r"(^|/)(ssh|git|sshd|launchd|login|zsh|bash|sh)( |$)"],

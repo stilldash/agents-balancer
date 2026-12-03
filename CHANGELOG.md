@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Codex, Gemini CLI, Cursor and OpenCode can be connected in Settings, like Claude Code and pi: their
+  heavy shell commands wait for a slot too. `agents-balancer install --only codex,gemini,cursor,opencode`.
+- The pi chip says pi and has the pi logo. On macOS the panel has rounded corners.
 - Agents show their real logos (Claude, Codex, Gemini, Cursor, OpenCode, Kimi, Z.ai, Hermes;
   from lobe-icons, MIT) instead of letters. Kimi, Z.ai and Hermes are listed as coming soon.
 - Connecting Claude Code also puts the limits tap in front of the status line, so Claude usage
