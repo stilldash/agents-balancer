@@ -77,7 +77,7 @@ h3:first-child{margin-top:0}
 .pos{font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .prio{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;background:var(--chip);color:var(--muted)}
-.prio.high{color:var(--bad)}.prio.low{color:var(--accent)}.prio.night{color:#8b6fd6}
+.prio.high{color:var(--bad)}.prio.low{color:var(--accent)}.prio.later{color:#8b6fd6}
 .badge{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:4px;background:var(--chip);white-space:nowrap}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
 .chip{font-family:var(--mono);font-size:11px;background:var(--chip);border-radius:4px;padding:1px 6px;max-width:100%;
@@ -130,7 +130,7 @@ details>summary{cursor:pointer;color:var(--muted);padding:8px 0 2px;list-style-p
 <header class="top">
   <div class="brand"><span id="dot" class="dot"></span>agents-balancer <span id="ver" class="ver muted"></span></div>
   <span id="gatepill" class="pill">…</span>
-  <button id="night" class="pill" type="button" title="Toggle night mode">Night</button>
+  <button id="night" class="pill" type="button" title="Away mode">Away</button>
   <span id="updated" class="muted"></span>
 </header>
 <div id="error" class="banner" hidden></div>
@@ -148,7 +148,7 @@ const TOKEN = new URLSearchParams(location.search).get("token") || "";
 const POLL_MS = 3000;
 const HARNESS = {"claude-code":"Claude","claude":"Claude","codex":"Codex","pi":"pi","orca":"Orca","opencode":"OpenCode",
   "gemini":"Gemini","gemini-cli":"Gemini","cursor":"Cursor","aider":"Aider"};
-const LEVELS = ["high","normal","low","night"];
+const LEVELS = ["high","normal","low","later"];
 let snap = null, now = Date.now()/1000, recentOpen = false, busy = false, timer = null;
 
 const $ = id => document.getElementById(id);
@@ -204,21 +204,12 @@ function renderHeader(s){
   g.className = "pill " + (q.gate ? "bad" : "ok");
   g.textContent = q.gate ? "gate closed: " + q.gate : "gate open";
   g.title = g.textContent;
-  const n = s.night || {}, nb = $("night");
-  const hours = nightHours(n);
-  const forced = n.override ?? n.forced ?? null;
+  const n = s.away || {}, nb = $("night");
   nb.classList.toggle("on", !!n.active);
-  nb.textContent = "☾ Night " + (n.active ? "on" : "off") + (hours ? " · " + hours : "") + (forced === null || forced === undefined ? "" : " (manual)");
-  nb.title = Object.keys(n).length ? "Click to turn night mode " + (n.active ? "off" : "on") + "; Alt-click to follow the schedule" : "Night mode (priorities module not available yet)";
+  nb.textContent = "Away " + (n.active ? "on" : "off") + (n.override === null || n.override === undefined ? "" : " (manual)");
+  nb.title = "Later work runs while you are away (screen locked or idle). Click to force " + (n.active ? "off" : "on") + "; Alt-click to follow the screen lock";
   $("updated").textContent = "updated " + new Date((s.time || now) * 1000).toLocaleTimeString();
   document.title = "agents-balancer" + (state === "ok" ? "" : state === "warn" ? " · waiting" : " · critical");
-}
-function nightHours(n){
-  if (!n) return "";
-  if (typeof n.window === "string") return n.window;
-  if (Array.isArray(n.window)) return n.window.join("–");
-  if (n.start && n.end) return `${n.start}–${n.end}`;
-  return "";
 }
 
 function renderMachine(s){
@@ -361,7 +352,7 @@ function fmtItem(v){
 function renderReport(s){
   const r = s.report;
   let h = `<h2>Morning report</h2>`;
-  if (!r || (typeof r === "object" && !Object.keys(r).length)){ $("report").innerHTML = h + `<div class="empty">No overnight report yet.</div>`; return; }
+  if (!r || (typeof r === "object" && !Object.keys(r).length)){ $("report").innerHTML = h + `<div class="empty">No away report yet.</div>`; return; }
   if (typeof r === "string"){ $("report").innerHTML = h + `<pre class="mono">${esc(r)}</pre>`; return; }
   const stats = [], kv = [], lists = [];
   for (const [k, v] of Object.entries(r)){
@@ -427,8 +418,8 @@ document.addEventListener("change", e => {
   else act("set_priority", {target, level});
 });
 $("night").addEventListener("click", e => {
-  const n = (snap && snap.night) || {};
-  act("set_night_mode", {on: e.altKey ? null : !n.active});
+  const n = (snap && snap.away) || {};
+  act("set_away_mode", {on: e.altKey ? null : !n.active});
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 poll();

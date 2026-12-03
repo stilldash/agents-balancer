@@ -15,6 +15,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
+import sys
 import time
 import uuid
 from contextlib import contextmanager
@@ -27,6 +29,17 @@ from .locking import locked
 
 # Resource classes that live on another machine (see offload.py).
 REMOTE_CLASSES = {"offload"}
+
+
+def notify(title: str, text: str) -> None:
+    """Best-effort desktop notification (macOS only for now). Never blocks or raises."""
+    if sys.platform != "darwin" or os.environ.get("AGENTS_BALANCER_NO_NOTIFY"):
+        return
+    script = f"display notification {json.dumps(text)} with title {json.dumps(title)}"
+    try:
+        subprocess.Popen(["osascript", "-e", script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
 
 
 class Queue:
@@ -83,6 +96,7 @@ class Queue:
             if reason:
                 del st["leases"][lid]
                 self.log("release", lease=lid, reason=reason, label=l.get("label"))
+                self._later_done(st, l)
         for wid, w in list(st["waiters"].items()):
             if not metrics.pid_alive(w["pid"]) or now - w["seen"] > gen["waiter_stale_seconds"]:
                 del st["waiters"][wid]
@@ -161,17 +175,19 @@ class Queue:
         min_free = self.cfg["gates"]["min_free_pct"]
         maxs = self.cfg["general"]["max_active_sessions"]
         admitted = {k for k in st["sessions"]}
-        night = None
-        order = sorted(st["waiters"].items(), key=lambda kv: (priorities.rank(kv[1].get("priority")), kv[1]["enqueued"]))
+        away = None
+        pstate = priorities.load_state()
+        order = sorted(st["waiters"].items(), key=lambda kv: (
+            priorities.rank(kv[1].get("priority")), priorities.order_index(kv[1].get("project"), pstate),
+            kv[1]["enqueued"]))
         for oid, w in order:
             needs = {k for k, v in w["demand"].items() if v > 0}
-            if w.get("priority") == "night":
-                if night is None:
-                    night = priorities.night_active(self.cfg) or (
-                        self.cfg.get("night", {}).get("run_when_idle") and not st["leases"])
-                if not night:
-                    n = self.cfg.get("night", {})
-                    reason = f"night task: waits for the night window {n.get('start', '23:00')}-{n.get('end', '08:00')}"
+            if priorities.normalize(w.get("priority")) == "later":
+                if away is None:
+                    away = priorities.away_active(self.cfg) or bool(
+                        priorities.away_prefs(self.cfg, pstate)["run_when_idle"] and not st["leases"])
+                if not away:
+                    reason = "saved for later: starts when you step away"
                     if oid == wid:
                         return (False, reason)
                     continue  # does not hold anything up
@@ -207,9 +223,10 @@ class Queue:
     # ---------- public API ----------
     def try_acquire(self, wid: str, demand: dict, owner_pid: int, *, label: str = "", session: str = "",
                     track: str = "", client_pid: int | None = None, snap: metrics.Snapshot | None = None,
-                    priority: str = "normal") -> dict:
+                    priority: str = "normal", project: str = "") -> dict:
         """Register/refresh waiter `wid`; grant it if possible. Returns {granted, reason, position}."""
         snap = snap or metrics.snapshot()
+        priority = priorities.normalize(priority)
         with self._locked() as st:
             self._gc(st)
             now = time.time()
@@ -217,7 +234,7 @@ class Queue:
             if w is None:
                 w = st["waiters"][wid] = {"demand": demand, "pid": client_pid or os.getpid(), "owner_pid": owner_pid,
                                           "label": label, "session": session, "enqueued": now, "track": track,
-                                          "priority": priority}
+                                          "priority": priority, "project": project}
                 self.log("enqueue", waiter=wid, label=label, demand=demand, session=session, priority=priority)
             w["seen"] = now
             ok, reason = self._decide(st, wid, snap)
@@ -227,7 +244,7 @@ class Queue:
                 del st["waiters"][wid]
                 st["leases"][wid] = {"demand": demand, "owner_pid": owner_pid, "label": label, "session": session,
                                      "created": now, "track": track, "waited": round(now - w["enqueued"], 1),
-                                     "priority": w.get("priority", "normal")}
+                                     "priority": w.get("priority", "normal"), "project": w.get("project", "")}
                 if session:
                     st["sessions"].setdefault(session, {"pid": owner_pid, "since": now})
                 self.log("grant", lease=wid, label=label, demand=demand, waited=round(now - w["enqueued"], 1),
@@ -236,13 +253,14 @@ class Queue:
 
     def acquire(self, demand: dict, owner_pid: int, *, label: str = "", session: str = "", track: str = "",
                 timeout: float | None = None, poll: float = 1.0, on_wait=None, lease_id: str | None = None,
-                priority: str = "normal") -> str | None:
+                priority: str = "normal", project: str = "") -> str | None:
         """Block until granted. Returns lease id, or None on timeout."""
         wid = lease_id or uuid.uuid4().hex[:12]
         start = time.time()
         last_reason = None
         while True:
-            r = self.try_acquire(wid, demand, owner_pid, label=label, session=session, track=track, priority=priority)
+            r = self.try_acquire(wid, demand, owner_pid, label=label, session=session, track=track, priority=priority,
+                                 project=project)
             if r["granted"]:
                 return wid
             if on_wait and r["reason"] != last_reason:
@@ -270,7 +288,34 @@ class Queue:
             else:
                 del st["leases"][lid]
                 self.log("release", lease=lid, reason="released", label=l.get("label"))
+                self._later_done(st, l)
             return True
+
+    def _later_done(self, st: dict, lease: dict) -> None:
+        """Count finished `later` work; one notification once none is left running or waiting."""
+        if priorities.normalize(lease.get("priority")) != "later":
+            return
+        st["later_done"] = st.get("later_done", 0) + 1
+        busy = any(priorities.normalize(x.get("priority")) == "later"
+                   for x in [*st["leases"].values(), *st["waiters"].values()])
+        if busy:
+            return
+        n, st["later_done"] = st["later_done"], 0
+        self.log("later-done", tasks=n)
+        if priorities.away_prefs(self.cfg)["notify"]:
+            notify("Agents Balancer", f"Saved work finished: {n} task{'s' if n != 1 else ''}.")
+
+    def set_waiting_priority(self, level: str, *, session: str = "", project: str = "") -> int:
+        """Re-level queued work of a session ("<id>" or "<harness>:<id>") or project. Returns how many moved."""
+        level = priorities.normalize(level)
+        n = 0
+        with self._locked() as st:
+            for w in st["waiters"].values():
+                ws = str(w.get("session") or "")
+                if (session and session in (ws, ws.split(":", 1)[-1])) or (project and w.get("project") == project):
+                    w["priority"] = level
+                    n += 1
+        return n
 
     def release_session(self, session: str) -> int:
         n = 0

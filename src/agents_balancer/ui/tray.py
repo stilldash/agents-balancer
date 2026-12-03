@@ -83,8 +83,8 @@ class Tray:
             pass
         self.refresh()
 
-    def _toggle_night(self, *_):
-        self._act("set_night_mode", {"on": not model.night_active(self.snap or {})})
+    def _toggle_away(self, *_):
+        self._act("set_away_mode", {"on": not model.away_active(self.snap or {})})
 
     def _open(self, *_):
         open_app(self.server.url)
@@ -107,7 +107,7 @@ class Tray:
         if self.last_msg:
             items += [sep, info(self.last_msg[:80])]
         items += [sep,
-                  Item("Night mode", self._toggle_night, checked=lambda _: model.night_active(self.snap or {})),
+                  Item("Run saved work now", self._toggle_away, checked=lambda _: model.away_active(self.snap or {})),
                   Item("Open agents-balancer…", self._open, default=True),
                   Item("Pause all heavy work", lambda *_: self._act("pause_all")),
                   Item("Resume", lambda *_: self._act("resume_all")),

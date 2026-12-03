@@ -47,7 +47,8 @@ def cmd_run(args, cfg) -> int:
     level = args.priority or priorities.level_for(cfg, harness="cli", session=session or None, cwd=os.getcwd(),
                                                   command=" ".join(cmd))
     lid = q.acquire(demand, os.getpid(), label=args.label or " ".join(cmd)[:80], session=session,
-                    timeout=args.timeout, priority=level, on_wait=(None if args.quiet else
+                    timeout=args.timeout, priority=level, project=os.path.basename(os.getcwd()),
+                    on_wait=(None if args.quiet else
                                                    lambda r: eprint(f"agents-balancer: waiting (#{r['position']}): {r['reason']}")))
     if lid is None:
         eprint("agents-balancer: timed out waiting for a slot")
@@ -114,6 +115,7 @@ def _pre_tool(cfg, q, tool: str, command: str, lid: str, session: str, agent: in
     level = priorities.level_for(cfg, harness=harness, session=sid, cwd=cwd, command=command, lease=lid)
     got = q.acquire(dict(rule["demand"]), agent, label=f"{rule['name']}: {command or tool}"[:100],
                     session=session, track=rule.get("process", ""), timeout=wait, lease_id=lid, priority=level,
+                    project=os.path.basename((cwd or "").rstrip("/\\")),
                     on_wait=lambda r: eprint(f"agents-balancer: waiting (#{r['position']}): {r['reason']}"))
     return rule, got is not None
 
@@ -234,7 +236,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--session")
     r.add_argument("--timeout", type=float)
     r.add_argument("-q", "--quiet", action="store_true")
-    r.add_argument("-p", "--priority", choices=priorities.LEVELS, help="default: from priority rules")
+    r.add_argument("-p", "--priority", choices=priorities.ACCEPTED, help="default: from priority rules")
     r.add_argument("command", nargs=argparse.REMAINDER)
 
     a = sub.add_parser("acquire", help="wait for a lease and print it as JSON")
@@ -246,7 +248,7 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--track", help="regex: keep lease while a matching process runs under the owner")
     a.add_argument("--timeout", type=float)
     a.add_argument("-q", "--quiet", action="store_true")
-    a.add_argument("-p", "--priority", choices=priorities.LEVELS)
+    a.add_argument("-p", "--priority", choices=priorities.ACCEPTED)
 
     rl = sub.add_parser("release")
     rl.add_argument("lease", nargs="?")

@@ -28,7 +28,7 @@ TOOLS = [
                     "subscription limits.",
      "inputSchema": {"type": "object", "properties": {
          "sections": {"type": "array", "items": {"type": "string",
-                                                 "enum": ["machine", "queue", "sessions", "limits", "night"]}}}}},
+                                                 "enum": ["machine", "queue", "sessions", "limits", "away"]}}}}},
     {"name": "balancer_acquire",
      "description": "Ask for a heavy-work slot. Returns granted=true with a lease id, or granted=false with the "
                     "queue position and reason; call again with the same lease id to keep your place.",
@@ -45,14 +45,14 @@ TOOLS = [
      "description": "Release a lease after the heavy command finished.",
      "inputSchema": {"type": "object", "required": ["lease"], "properties": {"lease": {"type": "string"}}}},
     {"name": "balancer_set_priority",
-     "description": "Set the priority of a session, project or harness: high > normal > low > night.",
+     "description": "Set the priority of a session, project or harness: high > normal > low > later (later waits until the user steps away).",
      "inputSchema": {"type": "object", "required": ["target", "level"], "properties": {
          "target": {"type": "string", "description": "session:<id> | project:<name> | harness:<name>"},
          "level": {"type": "string", "enum": list(priorities.LEVELS)}}}},
     {"name": "balancer_report",
      "description": "Report of heavy tasks, queue waits, watchdog pauses/kills and tokens since a time.",
      "inputSchema": {"type": "object", "properties": {
-         "since": {"type": "string", "description": "12h | 90m | 2d | ISO time; default: start of last night"}}}},
+         "since": {"type": "string", "description": "12h | 90m | 2d | ISO time; default: start of the last away period"}}}},
 ]
 
 
@@ -66,7 +66,7 @@ class Server:
     def call(self, name: str, a: dict) -> dict:
         if name == "balancer_status":
             snap = api.snapshot(self.cfg)
-            want = a.get("sections") or ["machine", "queue", "sessions", "limits", "night"]
+            want = a.get("sections") or ["machine", "queue", "sessions", "limits", "away"]
             if "sessions" in snap:
                 snap["sessions"] = [s for s in snap["sessions"] if s.get("live")][:20]
             return {k: snap.get(k) for k in want}

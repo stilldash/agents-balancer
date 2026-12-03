@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- No more night window. Work marked **Later** (the `later` level; `night` still works as its old
+  name) starts when you step away: the screen locks or you are idle for 15 min, set in Settings.
+  One notification when all of it is done. `agents-balancer away on|off|auto` replaces `night`.
+- Drag projects in the panel to choose which goes first; the order breaks ties inside a priority
+  level. **Later** / **Run now** on a waiting row moves work that is already queued.
+
 - Redesigned menu-bar panel: memory pressure, processor, swap (with its 10-minute trend) and disk
   as four tiles; one "Now" list of heavy work grouped by project, each row with the agent that
   started it and a readable name ("Rust build", "Xcode tests"); idle sessions folded into one

@@ -50,8 +50,8 @@ def _m(snap: dict) -> dict:
     return snap.get("machine") or {}
 
 
-def night_active(snap: dict) -> bool:
-    n = snap.get("night") or {}
+def away_active(snap: dict) -> bool:
+    n = snap.get("away") or {}
     return bool(n.get("active"))
 
 
@@ -76,7 +76,7 @@ def tray_state(snap: dict | None) -> str:
     """Menu-bar icon state, told apart by shape (see app/scripts/tray-icons.py).
 
     alert: memory, swap or disk at risk (or a job was paused for it); waiting: work is queued;
-    away: night / away work is running; calm: otherwise.
+    away: saved-for-later work is running while you are away; calm: otherwise.
     """
     if not snap:
         return CALM
@@ -85,7 +85,7 @@ def tray_state(snap: dict | None) -> str:
         return ALERT
     if q.get("waiting"):
         return WAITING
-    if night_active(snap) and q.get("running"):
+    if away_active(snap) and q.get("running"):
         return AWAY
     return CALM
 
