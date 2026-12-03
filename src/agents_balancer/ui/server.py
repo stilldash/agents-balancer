@@ -112,49 +112,40 @@ def _captured(fn) -> tuple[list[str], object]:
 
 def connect(components: str = "claude,pi") -> dict:
     """Install the hooks for the chosen agents (and optionally the watchdog service) from the UI."""
-    from .. import integrations_claude, service
+    from .. import service
     comps = [c.strip() for c in components.split(",") if c.strip()]
     bad = [c for c in comps if c not in service.COMPONENTS]
     if bad:
         return {"ok": False, "message": f"unknown component {bad[0]!r}"}
     msgs, ok = [], True
-    if "claude" in comps:
-        lines, r = _captured(lambda log: integrations_claude.apply("install", service.claude_settings_path(),
-                                                                   service.hook_command(), log=log))
+    for c in comps:
+        if c == "service":
+            lines, r = _captured(lambda log: service.service_install(False, False, False, log=log))
+            ok = ok and r == 0
+        else:
+            lines, r = _captured(lambda log, c=c: service.install_component(c, log=log))
+            ok = ok and bool(r)
         msgs += lines
-        ok = ok and r is not False
-    if "pi" in comps:
-        lines, r = _captured(lambda log: service.install_pi(log=log))
-        msgs += lines
-        ok = ok and bool(r)
-    if "service" in comps:
-        lines, r = _captured(lambda log: service.service_install(False, False, False, log=log))
-        msgs += lines
-        ok = ok and r == 0
     return {"ok": ok, "message": "; ".join(m for m in msgs if m) or "connected"}
 
 
 def disconnect(cfg: dict) -> dict:
-    from .. import integrations_claude, service
+    from .. import service
     msgs: list[str] = []
     log = lambda *x: msgs.append(" ".join(str(i) for i in x).strip())  # noqa: E731
     service.service_uninstall(cfg, False, log=log)
-    if service.claude_settings_path().exists():
-        integrations_claude.apply("uninstall", service.claude_settings_path(), log=log)
-    service.uninstall_pi(log=log)
+    for c in service.AGENT_COMPONENTS:
+        service.uninstall_component(c, log=log)
     return {"ok": True, "message": "; ".join(m for m in msgs if m) or "disconnected"}
 
 
 def disconnect_agent(cfg: dict, component: str) -> dict:
-    """Remove one agent's hooks (claude, pi) or the login service."""
-    from .. import integrations_claude, service
+    """Remove one agent's hooks or the login service."""
+    from .. import service
     msgs: list[str] = []
     log = lambda *x: msgs.append(" ".join(str(i) for i in x).strip())  # noqa: E731
-    if component == "claude":
-        if service.claude_settings_path().exists():
-            integrations_claude.apply("uninstall", service.claude_settings_path(), log=log)
-    elif component == "pi":
-        service.uninstall_pi(log=log)
+    if component in service.AGENT_COMPONENTS:
+        service.uninstall_component(component, log=log)
     elif component == "service":
         service.service_uninstall(cfg, False, log=log)
     else:

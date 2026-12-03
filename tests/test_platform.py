@@ -479,6 +479,37 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(out.getvalue().strip(), str(len(payload)))
         self.assertEqual(statusline.limits()[0].used_pct, 42.0)
 
+    def test_install_uninstall_other_agents_keeps_user_hooks(self):
+        env = {"CODEX_HOOKS": self.home / "codex" / "hooks.json", "GEMINI_SETTINGS": self.home / "gemini" / "settings.json",
+               "CURSOR_HOOKS": self.home / "cursor" / "hooks.json", "OPENCODE_PLUGIN_DIR": self.home / "oc-plugins"}
+        mine = {"codex": {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "guard"}]}]}},
+                "gemini": {"theme": "x", "hooks": {"BeforeTool": [{"matcher": "write_file", "hooks": [{"type": "command", "command": "g"}]}]}},
+                "cursor": {"version": 1, "hooks": {"beforeShellExecution": [{"command": "mine.sh"}]}}}
+        for k, v in mine.items():
+            p = env[{"codex": "CODEX_HOOKS", "gemini": "GEMINI_SETTINGS", "cursor": "CURSOR_HOOKS"}[k]]
+            p.parent.mkdir(parents=True)
+            p.write_text(json.dumps(v))
+        with mock.patch.dict(os.environ, {k: str(v) for k, v in env.items()}):
+            for _ in range(2):  # idempotent
+                rc, out = self.run_cli("install", "--only", "codex,gemini,cursor,opencode")
+                self.assertEqual(rc, 0, out)
+            st = service.integration_status()
+            self.assertTrue(all(st[a] for a in ("codex", "gemini", "cursor", "opencode")), st)
+            codex = json.loads(env["CODEX_HOOKS"].read_text())
+            self.assertEqual(len(codex["hooks"]["PreToolUse"]), 2)
+            self.assertTrue(codex["hooks"]["PreToolUse"][1]["hooks"][0]["command"].endswith("hook codex"))
+            gem = json.loads(env["GEMINI_SETTINGS"].read_text())
+            self.assertEqual(gem["hooks"]["BeforeTool"][1]["hooks"][0]["timeout"], 3600 * 1000)
+            cur = json.loads(env["CURSOR_HOOKS"].read_text())
+            self.assertTrue(cur["hooks"]["beforeShellExecution"][1]["command"].endswith("hook cursor"))
+            self.assertTrue((env["OPENCODE_PLUGIN_DIR"] / "agents-balancer.ts").exists())
+            with mock.patch.object(service, "_run", Recorder(rc=1)):
+                rc, out = self.run_cli("uninstall")
+            self.assertEqual(rc, 0, out)
+            for k, name in (("codex", "CODEX_HOOKS"), ("gemini", "GEMINI_SETTINGS"), ("cursor", "CURSOR_HOOKS")):
+                self.assertEqual(json.loads(env[name].read_text()), mine[k])
+            self.assertFalse((env["OPENCODE_PLUGIN_DIR"] / "agents-balancer.ts").exists())
+
     def test_install_rejects_unknown_component(self):
         with self.assertRaises(SystemExit):
             service._components("claude,nope")

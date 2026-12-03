@@ -27,7 +27,7 @@ from urllib.parse import quote
 from xml.sax.saxutils import escape
 
 from . import config as cfgmod
-from . import integrations_claude
+from . import integrations_agents, integrations_claude
 
 DEFAULT_LABEL = "dev.agents-balancer.watchdog"
 PKG_DIR = Path(__file__).resolve().parent
@@ -59,6 +59,10 @@ def claude_settings_path() -> Path:
 
 def pi_ext_dir() -> Path:
     return Path(os.environ.get("PI_EXT_DIR") or _home() / ".pi" / "agent" / "extensions").expanduser()
+
+
+def opencode_plugin_dir() -> Path:
+    return Path(os.environ.get("OPENCODE_PLUGIN_DIR") or _home() / ".config" / "opencode" / "plugins").expanduser()
 
 
 # ---------------------------------------------------------------- how to start ourselves
@@ -415,11 +419,22 @@ def _resume_leftovers(cfg: dict, log=print) -> None:
 
 
 # ---------------------------------------------------------------- pi extension
-def pi_extension_source() -> Path | None:
-    for p in (REPO / "integrations" / "pi" / "agents-balancer.ts", PKG_DIR / "assets" / "pi" / "agents-balancer.ts"):
+def extension_source(kind: str = "pi") -> Path | None:
+    for p in (REPO / "integrations" / kind / "agents-balancer.ts", PKG_DIR / "assets" / kind / "agents-balancer.ts"):
         if p.exists():
             return p
     return None
+
+
+def pi_extension_source() -> Path | None:
+    return extension_source("pi")
+
+
+def _ext_dir(kind: str) -> Path:
+    return pi_ext_dir() if kind == "pi" else opencode_plugin_dir()
+
+
+EXT_NOTE = {"pi": "Orca's pi uses the same directory; /reload in open sessions", "opencode": "restart OpenCode"}
 
 
 PIN_MARK = "const PINNED_BIN"
@@ -434,15 +449,18 @@ def pinned_pi_extension(src: Path, exe: str | None = None) -> str:
 
 
 def integration_status() -> dict:
-    """Which integrations are installed: {claude, pi, service} -> bool."""
-    out = {"claude": False, "pi": False, "service": False}
+    """Which integrations are installed: {claude, codex, gemini, cursor, pi, opencode, service} -> bool."""
+    out = {c: False for c in COMPONENTS}
     try:
         st = _json_load(claude_settings_path())
         out["claude"] = any(integrations_claude.is_ours(h.get("command", ""))
                             for groups in (st.get("hooks") or {}).values() for g in groups for h in g.get("hooks", []))
     except Exception:  # noqa: BLE001 - a broken settings file means "not installed"
         pass
+    for a in integrations_agents.AGENTS:
+        out[a] = integrations_agents.installed(a)
     out["pi"] = (pi_ext_dir() / "agents-balancer.ts").exists()
+    out["opencode"] = (opencode_plugin_dir() / "agents-balancer.ts").exists()
     try:
         u = plan("watchdog")
         out["service"] = bool(u.path and u.path.exists())
@@ -459,17 +477,19 @@ def _json_load(path: Path) -> dict:
         return {}
 
 
-def install_pi(dry_run: bool = False, log=print, osname: str | None = None) -> bool:
+def install_ext(kind: str, dry_run: bool = False, log=print, osname: str | None = None) -> bool:
+    """Install the pi extension or the OpenCode plugin (kind: pi | opencode)."""
     osname = osname or current_os()
-    src = pi_extension_source()
+    src = extension_source(kind)
     if src is None:
-        log("  pi: extension source not found (install from a source checkout)")
+        log(f"  {kind}: extension source not found (install from a source checkout)")
         return False
-    dest = pi_ext_dir() / "agents-balancer.ts"
+    dest = _ext_dir(kind) / "agents-balancer.ts"
+    note = EXT_NOTE[kind]
     if frozen():  # desktop app: copy with the bundled CLI's path pinned
         text = pinned_pi_extension(src)
         if dest.exists() and not dest.is_symlink() and dest.read_text(encoding="utf-8") == text:
-            log(f"  pi: {dest} already up to date")
+            log(f"  {kind}: {dest} already up to date")
             return True
         if dry_run:
             log(f"  would: write {dest} (pinned to {sys.executable})")
@@ -478,14 +498,14 @@ def install_pi(dry_run: bool = False, log=print, osname: str | None = None) -> b
         if dest.exists() or dest.is_symlink():
             to_trash(dest, osname, log=log)
         dest.write_text(text, encoding="utf-8")
-        log(f"  pi: {dest} (Orca's pi uses the same directory; /reload in open sessions)")
+        log(f"  {kind}: {dest} ({note})")
         return True
     link = osname != "windows"  # symlinks need extra privileges on Windows
     if link and dest.is_symlink() and dest.resolve() == src.resolve():
-        log(f"  pi: {dest} already up to date")
+        log(f"  {kind}: {dest} already up to date")
         return True
     if not link and dest.exists() and not dest.is_symlink() and dest.read_bytes() == src.read_bytes():
-        log(f"  pi: {dest} already up to date")
+        log(f"  {kind}: {dest} already up to date")
         return True
     if dry_run:
         log(f"  would: symlink {dest} -> {src}" if link else f"  would: copy {src} to {dest}")
@@ -497,13 +517,13 @@ def install_pi(dry_run: bool = False, log=print, osname: str | None = None) -> b
         dest.symlink_to(src)
     else:
         shutil.copy2(src, dest)
-    log(f"  pi: {dest} (Orca's pi uses the same directory; /reload in open sessions)")
+    log(f"  {kind}: {dest} ({note})")
     return True
 
 
-def uninstall_pi(dry_run: bool = False, log=print, osname: str | None = None) -> None:
-    dest = pi_ext_dir() / "agents-balancer.ts"
-    src = pi_extension_source()
+def uninstall_ext(kind: str, dry_run: bool = False, log=print, osname: str | None = None) -> None:
+    dest = _ext_dir(kind) / "agents-balancer.ts"
+    src = extension_source(kind)
     ours = dest.is_symlink() or (dest.exists() and src is not None and dest.read_bytes() == src.read_bytes())
     if not ours and dest.exists():  # a copy the desktop app wrote, with its CLI path pinned
         ours = any(line.startswith(PIN_MARK) and not line.rstrip().endswith("= undefined;")
@@ -516,14 +536,50 @@ def uninstall_pi(dry_run: bool = False, log=print, osname: str | None = None) ->
     to_trash(dest, osname, log=log)
 
 
+def install_pi(dry_run: bool = False, log=print, osname: str | None = None) -> bool:
+    return install_ext("pi", dry_run, log, osname)
+
+
+def uninstall_pi(dry_run: bool = False, log=print, osname: str | None = None) -> None:
+    uninstall_ext("pi", dry_run, log, osname)
+
+
+def install_component(c: str, dry_run: bool = False, log=print) -> bool:
+    """Install one agent integration (not the service). Returns False on failure."""
+    if c == "claude":
+        integrations_claude.apply("install", claude_settings_path(), hook_command(), dry_run=dry_run, log=log)
+        return True
+    if c in integrations_agents.AGENTS:
+        integrations_agents.apply(c, "install", integrations_agents.command_for(c, hook_command()), dry_run=dry_run, log=log)
+        return True
+    if c in ("pi", "opencode"):
+        return install_ext(c, dry_run, log)
+    raise ValueError(c)
+
+
+def uninstall_component(c: str, dry_run: bool = False, log=print) -> None:
+    if c == "claude":
+        if claude_settings_path().exists():
+            integrations_claude.apply("uninstall", claude_settings_path(), dry_run=dry_run, log=log)
+    elif c in integrations_agents.AGENTS:
+        if integrations_agents.path_for(c).exists():
+            integrations_agents.apply(c, "uninstall", dry_run=dry_run, log=log)
+    elif c in ("pi", "opencode"):
+        uninstall_ext(c, dry_run, log)
+    else:
+        raise ValueError(c)
+
+
 # ---------------------------------------------------------------- commands
-COMPONENTS = ("claude", "pi", "service")
+AGENT_COMPONENTS = ("claude", "codex", "gemini", "cursor", "pi", "opencode")
+COMPONENTS = AGENT_COMPONENTS + ("service",)
+DEFAULT_COMPONENTS = ("claude", "pi", "service")  # `install` with no --only
 ALIASES = {"watchdog": "service", "cli": None}
 
 
 def _components(only: str | None) -> list[str]:
     out = []
-    for c in (only or ",".join(COMPONENTS)).split(","):
+    for c in (only or ",".join(DEFAULT_COMPONENTS)).split(","):
         c = c.strip()
         c = ALIASES.get(c, c)
         if not c:
@@ -573,10 +629,9 @@ def cmd_install(args, cfg) -> int:
     comps = _components(args.only)
     print(f"agents-balancer install ({','.join(comps)})" + (" [print only]" if args.dry_run else ""))
     rc = 0
-    if "claude" in comps:
-        integrations_claude.apply("install", claude_settings_path(), hook_command(), dry_run=args.dry_run)
-    if "pi" in comps and not install_pi(args.dry_run):
-        rc = 1
+    for c in comps:
+        if c != "service" and not install_component(c, args.dry_run):
+            rc = 1
     if "service" in comps:
         rc = service_install(args.enforce, args.with_tray, args.dry_run) or rc
     print("done. Check with: agents-balancer status" if not args.dry_run else "nothing changed (--print)")
@@ -586,9 +641,8 @@ def cmd_install(args, cfg) -> int:
 def cmd_uninstall(args, cfg) -> int:
     print("agents-balancer uninstall" + (" [print only]" if args.dry_run else ""))
     service_uninstall(cfg, args.dry_run)  # stopping the watchdog resumes anything it paused
-    if claude_settings_path().exists():
-        integrations_claude.apply("uninstall", claude_settings_path(), dry_run=args.dry_run)
-    uninstall_pi(args.dry_run)
+    for c in AGENT_COMPONENTS:
+        uninstall_component(c, args.dry_run)
     print(f"done (config and state in {cfgmod.home()} are kept)")
     return 0
 
@@ -601,8 +655,8 @@ def register(sub) -> None:
     s.add_argument("--print", dest="dry_run", action="store_true", help="show what would change, change nothing")
     s.set_defaults(func=cmd_service)
 
-    i = sub.add_parser("install", help="wire Claude Code hooks, the pi extension and the service")
-    i.add_argument("--only", help=f"comma list of {','.join(COMPONENTS)} (default: all)")
+    i = sub.add_parser("install", help="wire agent hooks (Claude Code, Codex, Gemini, Cursor, pi, OpenCode) and the service")
+    i.add_argument("--only", help=f"comma list of {','.join(COMPONENTS)} (default: {','.join(DEFAULT_COMPONENTS)})")
     i.add_argument("--enforce", action="store_true")
     i.add_argument("--with-tray", "--tray", dest="with_tray", action="store_true")
     i.add_argument("--print", dest="dry_run", action="store_true")
