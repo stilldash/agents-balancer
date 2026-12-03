@@ -77,6 +77,26 @@ class SlotTests(unittest.TestCase):
         self.assertFalse(r["granted"])
         self.assertIn("available memory", r["reason"])
 
+    def test_swap_growth_closes_the_gate(self):
+        import json
+        now = time.time()
+        with open(self.q.home / "samples.log", "w") as f:
+            for i, sw in enumerate([3.0, 3.2, 4.0]):
+                f.write(json.dumps({"t": now - 300 + 60 * i, "swap_gb": sw}) + "\n")
+            f.write(json.dumps({"t": now - 3600, "swap_gb": 0.5}) + "\n")  # older than the window
+        grown = metrics.Snapshot(now, 1, 60, 5.0, 0, 100)
+        self.assertAlmostEqual(self.q.swap_growth(5.0), 2.0)
+        self.assertIn("swap grew 2.0 GB", self.q.gate_reason(grown))
+        self.assertIsNone(self.q.gate_reason(metrics.Snapshot(now, 1, 60, 3.5, 0, 100)))
+
+    def test_one_rust_build_at_a_time(self):
+        q = make_queue(capacity={"rust": 1, "mem_gb": 100, "cpu_heavy": 4})
+        self.assertTrue(q.try_acquire("r1", {"rust": 1, "cpu_heavy": 1}, self.me)["granted"])
+        r = q.try_acquire("r2", {"rust": 1, "cpu_heavy": 1}, self.me)
+        self.assertFalse(r["granted"])
+        self.assertIn("rust", r["reason"])
+        self.assertTrue(q.try_acquire("js", {"cpu_heavy": 1}, self.me)["granted"])
+
     def test_headroom_counts_fresh_grants(self):
         q = make_queue(capacity={"mem_gb": 100}, gates={"min_free_pct": 10})
         ok = metrics.Snapshot(time.time(), 1, 40, 0, 0, 100)  # 40% of RAM available
@@ -123,7 +143,15 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(self.name("bash", "cd x && /opt/homebrew/bin/blender --background"), "blender-cli")
         self.assertEqual(self.name("mcp__blender__execute_blender_code"), "blender-mcp")
         self.assertEqual(self.name("Bash", "python3 tools/procgen_city.py --n 5"), "python-gen")
-        self.assertEqual(self.name("Bash", "cargo build --release"), "build")
+        self.assertEqual(self.name("Bash", "cargo build --release"), "rust")
+        self.assertEqual(self.name("Bash", "cd ~/p/src-tauri && export PATH=x && cargo check -q"), "rust")
+        self.assertEqual(self.name("Bash", "npm run tauri build"), "rust")
+        self.assertEqual(self.name("Bash", "xcodebuild -scheme App test"), "build")
+        self.assertEqual(self.name("Bash", "npx vitest run src/a.test.ts"), "js")
+        self.assertEqual(self.name("Bash", "npx tsc --noEmit"), "js")
+        self.assertEqual(self.name("Bash", "npm install --silent"), "js")
+        self.assertIsNone(self.name("Bash", "npm --version"))
+        self.assertIsNone(self.name("Bash", "cat Cargo.toml"))
         self.assertIsNone(self.name("Bash", "ls -la; cat blender.md"))
         self.assertIsNone(self.name("Bash", "grep -r blender_utils src"))
         self.assertIsNone(self.name("Read", "blender -b"))

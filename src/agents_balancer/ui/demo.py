@@ -75,6 +75,7 @@ def snapshot() -> dict:
                  "run_when_idle": False, "locked": False, "idle_s": 4, "since": None,
                  "last_start": t - 10 * 3600, "last_end": t - 3600},
         "integrations": {"claude": True, "pi": True, "service": False},
+        "enforce": False,
         "loadtest": {"status": "finished", "mode": "balanced", "agents": 4, "tasks": 3, "gb": 2.1, "done": 12,
                      "total": 12, "wall_s": 214, "min_free_pct": 18.0, "swap_growth_gb": 0.0, "max_wait_s": 41,
                      "why": None},

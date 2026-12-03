@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Much lighter in the background: the menu-bar icon no longer rescans session transcripts every
+  4 s; slow parts are cached for 15-60 s (idle CPU about 0.4%, 1.5% with the panel open).
+- Rust builds (`cargo build/check/clippy/test`, `tauri build/dev`) run one at a time on Macs with
+  24 GB or less; JS test runners, `tsc` and package installs wait for a CPU slot too.
+- No new heavy work starts while swap grew more than 1.5 GB in the last 10 minutes.
+- Settings has **Pause heavy work when memory runs out** (off by default). The panel says when no
+  agent is connected or the watchdog only watches, instead of looking calm.
+
 - No more night window. Work marked **Later** (the `later` level; `night` still works as its old
   name) starts when you step away: the screen locks or you are idle for 15 min, set in Settings.
   One notification when all of it is done. `agents-balancer away on|off|auto` replaces `night`.

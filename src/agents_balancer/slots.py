@@ -138,11 +138,36 @@ class Queue:
             return f"available memory {snap.free_pct}% < {g['min_free_pct']}%"
         if snap.swap_gb > g["max_swap_gb"]:
             return f"swap {snap.swap_gb:.1f} GB > {g['max_swap_gb']} GB"
+        grew = self.swap_growth(snap.swap_gb)
+        if grew > g.get("max_swap_growth_gb", 1.5):
+            return f"swap grew {grew:.1f} GB in 10 min"
         if snap.disk_free_gb < g["min_disk_free_gb"]:
             return f"disk free {snap.disk_free_gb:.0f} GB < {g['min_disk_free_gb']} GB"
         if snap.thermal > g["max_thermal_state"]:
             return f"thermal {metrics.THERMAL_NAMES.get(snap.thermal)}"
         return None
+
+    def swap_growth(self, swap_now: float, window_s: float = 600) -> float:
+        """GB of swap gained since the lowest point of the last `window_s` (watchdog samples)."""
+        path = self.home / "samples.log"
+        try:
+            with open(path, "rb") as f:
+                f.seek(0, 2)
+                start = max(0, f.tell() - 16384)  # ~10 min of 10 s samples is about 7 KB
+                f.seek(start)
+                tail = f.read().decode("utf-8", "replace").splitlines()[1 if start else 0:]
+        except OSError:
+            return 0.0
+        cutoff = time.time() - window_s
+        low = None
+        for line in tail:
+            try:
+                s = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if s.get("t", 0) >= cutoff and isinstance(s.get("swap_gb"), (int, float)):
+                low = s["swap_gb"] if low is None else min(low, s["swap_gb"])
+        return max(0.0, swap_now - low) if low is not None else 0.0
 
     def _fits(self, demand: dict, used: dict, cap: dict) -> list[str]:
         """Resource names that are short for this demand."""
@@ -210,7 +235,9 @@ class Queue:
             if oid == wid:
                 return (reason is None, reason or "ok")
             if reason:
-                blocked |= needs if short or needs & blocked else set()
+                # Hold back only what this waiter is short of, so a queued Rust build does not stop
+                # a small test run that needs only a free CPU slot.
+                blocked |= set(short) if short else (needs & blocked)
             else:
                 # an earlier waiter would be granted first; account for it
                 for k, v in w["demand"].items():
