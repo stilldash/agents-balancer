@@ -1,4 +1,4 @@
-"""Morning report: what happened on the machine since the night window started.
+"""Away report: what happened on the machine since you last stepped away.
 
 Sources: <home>/events.log (queue and watchdog events), <home>/samples.log (machine samples the
 watchdog writes once per tick), and the harness scan for tokens/limits. Nothing leaves the machine.
@@ -17,9 +17,9 @@ from . import priorities
 
 
 def parse_since(text: str | None, cfg: dict) -> float:
-    """'12h', '90m', '2d', an ISO date/time, or None (= start of the last night window)."""
+    """'12h', '90m', '2d', an ISO date/time, or None (= start of the last away period)."""
     if not text:
-        return priorities.last_night_start(cfg)
+        return priorities.last_away_start(cfg)
     m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([smhd])", text.strip())
     if m:
         return time.time() - float(m.group(1)) * {"s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(2)]
@@ -168,8 +168,8 @@ def _cmd(args, cfg) -> int:
 
 
 def register(sub) -> None:
-    p = sub.add_parser("report", help="morning report: tasks, waits, pauses, kills, tokens since the night began")
-    p.add_argument("--since", help="12h | 90m | 2d | ISO time (default: start of the last night window)")
+    p = sub.add_parser("report", help="morning report: tasks, waits, pauses, kills, tokens since you last stepped away")
+    p.add_argument("--since", help="12h | 90m | 2d | ISO time (default: start of the last away period)")
     p.add_argument("--json", action="store_true")
     p.add_argument("--save", action="store_true", help="also write <state>/reports/<date>.md")
     p.set_defaults(func=_cmd)

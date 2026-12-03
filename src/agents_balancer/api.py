@@ -7,7 +7,7 @@ import threading
 import time
 from collections import deque
 
-from . import __version__, harnesses, metrics
+from . import __version__, harnesses, metrics, priorities
 from .slots import Queue
 
 SWAP_WINDOW_S = 600
@@ -67,7 +67,7 @@ def _enrich(q: dict, sessions: list[dict]) -> None:
         it["name"] = task_name(it.get("label"))
         it["harness"] = (s or {}).get("harness") or {"cc": "claude-code", "pi": "pi", "codex": "codex",
                                                       "mcp": "mcp"}.get(key.split(":", 1)[0], "")
-        it["project"] = (s or {}).get("project") or ""
+        it["project"] = (s or {}).get("project") or it.get("project") or ""
         it["task"] = (s or {}).get("title") or ""
     for pid, p in (q.get("paused") or {}).items():
         key = str(p.get("session") or "")
@@ -82,11 +82,11 @@ def queue(cfg: dict) -> dict:
     st = q.read()
     now = time.time()
     running = [{"id": k, "label": v.get("label"), "demand": v.get("demand"), "session": v.get("session"),
-                "age_s": round(now - v.get("created", now)), "priority": v.get("priority", "normal"),
-                "background": bool(v.get("soft_released"))} for k, v in st["leases"].items()]
+                "age_s": round(now - v.get("created", now)), "priority": priorities.normalize(v.get("priority")),
+                "project": v.get("project") or "", "background": bool(v.get("soft_released"))} for k, v in st["leases"].items()]
     waiting = [{"id": k, "label": w.get("label"), "demand": w.get("demand"), "session": w.get("session"),
                 "age_s": round(now - w.get("enqueued", now)), "reason": w.get("reason"),
-                "priority": w.get("priority", "normal")}
+                "priority": priorities.normalize(w.get("priority")), "project": w.get("project") or ""}
                for k, w in sorted(st["waiters"].items(), key=lambda kv: kv[1]["enqueued"])]
     return {"capacity": q.capacity(), "usage": q.usage(st), "gate": q.gate_reason(metrics.snapshot()),
             "running": running, "waiting": waiting, "paused": st["paused"],
@@ -101,9 +101,9 @@ def snapshot(cfg: dict, sessions_since_s: float = 2 * 86400) -> dict:
     try:
         from . import priorities
         out["priorities"] = priorities.describe(cfg)
-        out["night"] = priorities.night_status(cfg)
+        out["away"] = priorities.away_status(cfg)
     except ImportError:
-        out["priorities"], out["night"] = {}, {}
+        out["priorities"], out["away"] = {}, {}
     try:
         from . import report
         out["report"] = report.summary(cfg)

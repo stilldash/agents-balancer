@@ -5,9 +5,9 @@ Every tick:
   calm N ticks    -> SIGCONT the oldest paused process (one per tick)
   paused > K s and a memory/disk trigger still firing -> SIGTERM (then SIGKILL) the youngest paused
 
-Priority comes from the lease whose owner the process runs under (night < low < normal < high), so
-night and low work is paused first. Processes the user paused by hand (`manual`) are never resumed
-or killed by the watchdog. With enforce, heavy processes of low/night leases are reniced. Every
+Priority comes from the lease whose owner the process runs under (later < low < normal < high), so
+later and low work is paused first. Processes the user paused by hand (`manual`) are never resumed
+or killed by the watchdog. With enforce, heavy processes of low/later leases are reniced. Every
 tick of `run()` appends one machine sample to <home>/samples.log for the morning report.
 
 Candidates are heavy processes that run *under* an agent session (claude / pi / orca) or under a
@@ -114,7 +114,7 @@ class Watchdog:
         levels = self.levels(procs, out)
         for p in out:
             p.level = levels.get(p.pid, "normal")  # type: ignore[attr-defined]
-        # lowest priority first (night, low, normal, high), then youngest; pid breaks 1 s ties
+        # lowest priority first (later, low, normal, high), then youngest; pid breaks 1 s ties
         return sorted(out, key=lambda p: (-priorities.rank(p.level), p.age_s, -p.pid))  # type: ignore[attr-defined]
 
     def levels(self, procs: dict, cands: list) -> dict[int, str]:
@@ -123,13 +123,13 @@ class Watchdog:
         default = (self.cfg.get("priorities") or {}).get("default", "normal")
         owners: dict[int, str] = {}
         for l in self.q.read()["leases"].values():
-            lvl = l.get("priority") or default
+            lvl = priorities.normalize(l.get("priority") or default)
             o = l.get("owner_pid")
             if o and (o not in owners or priorities.rank(lvl) < priorities.rank(owners[o])):
                 owners[o] = lvl
         out = {}
         for p in cands:
-            out[p.pid] = default
+            out[p.pid] = priorities.normalize(default)
             for a in [p.pid, *metrics.ancestors(procs, p.pid)]:
                 if a in owners:
                     out[p.pid] = owners[a]
@@ -137,10 +137,10 @@ class Watchdog:
         return out
 
     def renice(self, cands: list) -> None:
-        """Lower the CPU priority of heavy low/night work (enforce only; never raises priority)."""
+        """Lower the CPU priority of heavy low/later work (enforce only; never raises priority)."""
         if not self.enforce:
             return
-        want = {"low": "low", "night": "background"}
+        want = {"low": "low", "later": "background"}
         for p in cands:
             lvl = want.get(getattr(p, "level", "normal"))
             if lvl and self.reniced.get(p.pid) != lvl:

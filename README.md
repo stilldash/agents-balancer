@@ -31,12 +31,12 @@ or pushed swap up by 3–4 GB (see [Benchmark](#benchmark)).
 | | |
 |---|---|
 | **Queue for heavy work** | Rules map tool calls to demands (`blender -b …` → `{blender: 1, mem_gb: 6, cpu_heavy: 1}`). A call waits until its demand fits the capacity *and* the machine is healthy. FIFO with backfill, a soft ceiling on sessions doing heavy work at once, leases that always come back (call ends, agent dies, background process exits, TTL). |
-| **Priorities and the night** | `high > normal > low > night`, per session, project, harness or command. `night` work waits for the night window (23:00–08:00 by default). Under memory pressure the watchdog pauses lower priorities first. |
+| **Priorities and "while you're away"** | `high > normal > low > later`, per session, project, harness or command; drag projects in the panel to order them. `later` work waits until you step away: the screen locks or you are idle for 15 min (macOS). One notification when it is done. Under memory pressure the watchdog pauses lower priorities first. |
 | **Watchdog** | Every 10 s: available memory, pressure, swap and its growth, disk, thermal state. Ladder: pause the youngest heavy process under an agent → resume when calm → kill only if memory/disk is still critical. Never touches the agents themselves, local LLM servers or anything outside agent process trees. **Dry-run by default.** |
 | **Sessions across harnesses** | Finds Claude Code, Codex, pi, Orca, OpenCode, Gemini CLI and Cursor sessions on disk, maps live processes to them and shows which ones load the machine (CPU, memory, heavy children). `--deep` scans your home directory for session stores in non-default places. |
 | **Usage and limits** | Tokens per harness/model/day from local logs; subscription windows like CodexBar: Codex 5h/weekly from its session logs, Claude 5h/7-day through a status-line tap. Nothing leaves the machine. |
 | **Menu bar + app** | `agents-balancer tray` runs only the menu-bar/tray icon; `agents-balancer app` opens the full window; both use the same local dashboard (127.0.0.1, random port, per-run token). |
-| **Morning report** | `agents-balancer report`: tasks that ran overnight, queue waits, pauses and kills, lowest memory, tokens, limits. |
+| **Away report** | `agents-balancer report`: tasks that ran since you last stepped away, queue waits, pauses and kills, lowest memory, tokens, limits. |
 | **Offload (optional)** | Run declared heavy jobs on another machine over ssh (Windows or POSIX), falling back to the local queue when it is unreachable or busy. |
 
 ## Install
@@ -69,7 +69,7 @@ agents-balancer tray               # menu-bar icon (needs the [tray] extra: uv t
 
 `agents-balancer install --print` shows what would change. `agents-balancer uninstall` reverses
 everything (removed files go to the Trash). Watch `agents-balancer status`, the tray and
-`agents-balancer report` for a night or two in dry-run, then `agents-balancer install --enforce`.
+`agents-balancer report` for a day or two in dry-run, then `agents-balancer install --enforce`.
 
 ### Try it: load test
 
@@ -114,10 +114,10 @@ agents-balancer status                    # machine, queue, heavy processes
 agents-balancer sessions --live           # agent sessions by load, across harnesses
 agents-balancer limits                    # subscription windows (5h / weekly) per harness
 agents-balancer usage --since 1d          # tokens per harness and model
-agents-balancer priority set project:render-farm night
+agents-balancer priority set project:render-farm later
 agents-balancer priority set session:<id> high
-agents-balancer night on|off|auto         # force night mode or follow the window
-agents-balancer report                    # since the night began; --save writes a markdown file
+agents-balancer away on|off|auto          # force away mode or follow screen lock / idle
+agents-balancer report                    # since you last stepped away; --save writes a markdown file
 agents-balancer run -p low -- make -j8    # wrap any command
 ```
 
@@ -125,7 +125,7 @@ agents-balancer run -p low -- make -j8    # wrap any command
 
 `~/.config/agents-balancer/config.toml`; see [config.example.toml](config.example.toml). Main knobs:
 `capacity` (blender, mem_gb, cpu_heavy), `gates`, `watchdog` thresholds, `max_active_sessions`,
-`[[rules]]` (tool glob + command regex → demand), `[priorities]` rules, `[night]` window,
+`[[rules]]` (tool glob + command regex → demand), `[priorities]` rules, `[away]` (screen lock, idle minutes),
 `[harnesses]` extra roots, `[offload]`.
 
 ```toml
@@ -133,13 +133,13 @@ agents-balancer run -p low -- make -j8    # wrap any command
 default = "normal"
 rules = [
   { harness = "codex", level = "low" },
-  { project = "render-*", level = "night" },
+  { project = "render-*", level = "later" },
   { command = "cargo test", level = "high" },
 ]
 
-[night]
-start = "23:00"
-end = "08:00"
+[away]
+on_lock = true
+idle_min = 15
 ```
 
 ## Platforms
@@ -241,7 +241,7 @@ Several tools appeared in 2026 for the same problem: [rada](https://github.com/n
 Claude Code hook, memory budget, LLM-ordered queue), [load-lock](https://github.com/aron98/load-lock)
 (counting semaphore for many harnesses via a daemon and MCP), [agent-locks](https://github.com/mfinean/agent-locks)
 (Linux, systemd memory caps), agentgc (Claude Code, core-count slots). agents-balancer differs in
-combining memory-aware admission with a pause/resume/kill watchdog, priorities with a night window,
+combining memory-aware admission with a pause/resume/kill watchdog, priorities with a "while you're away" mode,
 cross-harness session and limits tracking, and optional offload to another machine.
 
 ## Limitations

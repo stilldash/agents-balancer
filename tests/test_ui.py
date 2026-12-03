@@ -67,7 +67,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("application/json", hdr["Content-Type"])
         snap = json.loads(body)
-        for key in ("machine", "queue", "sessions", "limits", "night", "report"):
+        for key in ("machine", "queue", "sessions", "limits", "away", "report"):
             self.assertIn(key, snap)
         _req(f"{self.base}/api/snapshot?token={self.tok}")
         self.assertEqual(self.calls, 1)  # second request served from the cache
@@ -191,7 +191,7 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(model.icon_state({"limits": [{"used_pct": 95}]}), model.WARN)
 
     def test_status_line(self):
-        self.assertEqual(model.status_line(self.snap), "mem 41% free · 2 running · 2 waiting")
+        self.assertEqual(model.status_line(self.snap), "mem 41% free · 2 running · 2 waiting · 1 later")
         self.assertEqual(model.status_line({}), "no data yet")
         self.assertEqual(model.status_line({"machine": {}, "queue": {}}), "mem ? · 0 running · 0 waiting")
 
@@ -219,9 +219,9 @@ class ModelTests(unittest.TestCase):
 
     def test_tray_state(self):
         self.assertEqual(model.tray_state(None), model.CALM)
-        s = {"machine": {"pressure": "normal"}, "queue": {"running": [{"id": "r"}]}, "night": {"active": False}}
+        s = {"machine": {"pressure": "normal"}, "queue": {"running": [{"id": "r"}]}, "away": {"active": False}}
         self.assertEqual(model.tray_state(s), model.CALM)
-        s["night"]["active"] = True
+        s["away"]["active"] = True
         self.assertEqual(model.tray_state(s), model.AWAY)
         s["queue"]["waiting"] = [{"id": "w"}]
         self.assertEqual(model.tray_state(s), model.WAITING)

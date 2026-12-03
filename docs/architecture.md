@@ -6,7 +6,7 @@ there is no server process except the optional dashboard/tray and the watchdog s
 
 ```
  hooks / plugins ──> slots.Queue (state.json + file lock) <── watchdog (service, every 10 s)
-   Claude Code            priorities, night window,            metrics (mac/linux/windows),
+   Claude Code            priorities, away mode,               metrics (mac/linux/windows),
    pi / Orca              gates, session ceiling               procctl pause/resume/kill
    MCP clients
    any CLI (run)
@@ -77,13 +77,15 @@ class LimitInfo:
 harness/model/day). CLI: `agents-balancer sessions`, `usage`, `harnesses`, `statusline`.
 
 ### Priorities (`priorities.py`)
-Levels `high > normal > low > night`. Rules in config map harness/project/session/command to a
-level; manual overrides in `state/priorities.json`. The queue orders waiters by level, then FIFO;
-`night` work only starts inside `[night] window` (default 23:00–08:00) or when the machine is idle.
+Levels `high > normal > low > later` (`night` is read as `later`). Rules in config map
+harness/project/session/command to a level; manual overrides, the project order from the panel and
+the away preferences live in `state/priorities.json`. The queue orders waiters by level, then by the
+project order, then FIFO. `later` work only starts while the user is away: screen locked or idle
+for `[away] idle_min` (macOS `ioreg`), or away mode forced on.
 The watchdog renices live agent trees to their level and pauses lower levels first.
 
 ### Read model (`api.py`)
-`snapshot(cfg) -> dict` with keys `machine`, `queue`, `sessions`, `limits`, `priorities`, `night`,
+`snapshot(cfg) -> dict` with keys `machine`, `queue`, `sessions`, `limits`, `priorities`, `away`,
 `report`, `version`. All values are JSON-serialisable. UI, MCP and `status --json` use it.
 
 ### UI (`ui/`)

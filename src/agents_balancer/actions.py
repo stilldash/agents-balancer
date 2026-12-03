@@ -4,13 +4,20 @@ Every function returns a JSON-serialisable dict {"ok": bool, "message": str, ...
 """
 from __future__ import annotations
 
-LEVELS = ("high", "normal", "low", "night")
+LEVELS = ("high", "normal", "low", "later", "night")  # `night` is the old name of `later`
 
 
 def set_priority(cfg: dict, target: str, level: str) -> dict:
-    """target: "session:<harness>:<id>", "project:<name>", "harness:<name>" or "lease:<id>"."""
+    """target: "session:<id>", "project:<name>", "harness:<name>" or "lease:<id>".
+
+    Work already waiting in the queue for that session or project moves at once."""
     from . import priorities
-    return priorities.set_override(cfg, target, level)
+    r = priorities.set_override(cfg, target, level)
+    if r["ok"]:
+        from .slots import Queue
+        kind, name = target.split(":", 1)
+        r["moved"] = Queue(cfg).set_waiting_priority(level, **{kind: name}) if kind in ("session", "project") else 0
+    return r
 
 
 def clear_priority(cfg: dict, target: str) -> dict:
@@ -97,7 +104,17 @@ def release_lease(cfg: dict, lease_id: str) -> dict:
     return {"ok": ok, "message": "released" if ok else "no such lease"}
 
 
-def set_night_mode(cfg: dict, on: bool | None) -> dict:
-    """Force night mode on/off (None = follow the configured window)."""
+def set_away_mode(cfg: dict, on: bool | None) -> dict:
+    """Force away mode on/off (None = follow the screen lock and idle time)."""
     from . import priorities
-    return priorities.set_night_override(cfg, on)
+    return priorities.set_away_override(cfg, on)
+
+
+def set_order(cfg: dict, projects: list) -> dict:
+    from . import priorities
+    return priorities.set_order(cfg, projects)
+
+
+def set_away_prefs(cfg: dict, **prefs) -> dict:
+    from . import priorities
+    return priorities.set_away_prefs(cfg, **prefs)
