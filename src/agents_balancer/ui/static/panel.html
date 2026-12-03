@@ -378,8 +378,9 @@ function renderSettings(s){
   $("awNotify").setAttribute("aria-checked", String(aw.notify !== false));
   if (document.activeElement !== $("awIdle")) $("awIdle").value = String(aw.idle_min ?? 15);
   const lims = (s.limits || []).filter(l => l.used_pct != null);
-  $("limHead").hidden = $("limits").hidden = !lims.length;
-  $("limits").innerHTML = lims.map(l => {
+  const ccWait = (s.integrations || {}).claude && !lims.some(l => l.harness === "claude-code");
+  $("limHead").hidden = $("limits").hidden = !lims.length && !ccWait;
+  $("limits").innerHTML = (ccWait ? `<div class="note">Claude limits appear once Claude Code in a terminal refreshes its status line. The Claude desktop app does not share them.</div>` : "") + lims.map(l => {
     const p = l.used_pct, cls = p >= 90 ? "bad" : "";
     const rs = l.resets_at ? "resets in " + dur(l.resets_at - Date.now()/1000) : "";
     const a = AGENTS[l.harness] || ["?", l.harness];

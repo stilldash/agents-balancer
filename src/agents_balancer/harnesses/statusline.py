@@ -120,7 +120,7 @@ def default_line(st: dict, now: float | None = None) -> str:
     return " · ".join(parts) if parts else "agents-balancer"
 
 
-def run(cfg: dict, stdin=None, stdout=None) -> int:
+def run(cfg: dict, stdin=None, stdout=None, chain: str | None = None) -> int:
     stdin = stdin or sys.stdin.buffer
     stdout = stdout or sys.stdout
     try:
@@ -136,7 +136,7 @@ def run(cfg: dict, stdin=None, stdout=None) -> int:
         pass
     h = cfg.get("harnesses") if isinstance(cfg.get("harnesses"), dict) else {}
     cc = h.get("claude-code") if isinstance(h.get("claude-code"), dict) else {}
-    chain = cc.get("statusline_chain")
+    chain = chain or cc.get("statusline_chain")
     if isinstance(chain, str) and chain.strip():
         try:
             r = subprocess.run(chain, shell=True, input=raw, capture_output=True, timeout=10,

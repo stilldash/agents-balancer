@@ -167,7 +167,7 @@ def cmd_limits(args, cfg) -> int:
 def cmd_statusline(args, cfg) -> int:
     from . import statusline
     try:
-        return statusline.run(cfg)
+        return statusline.run(cfg, chain=getattr(args, "chain", None))
     except Exception:
         return 0
 
@@ -197,6 +197,7 @@ def register(sub) -> None:
     lm.set_defaults(func=cmd_limits)
 
     st = sub.add_parser("statusline", help="Claude Code status line tap (reads its JSON on stdin)")
+    st.add_argument("--chain", help="status line command to run after the tap (gets the same stdin)")
     st.set_defaults(func=cmd_statusline)
 
 

@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Connecting Claude Code also puts the limits tap in front of the status line, so Claude usage
+  limits show up in the panel. Your own status line is kept and still printed; disconnecting puts it back.
 - New app icon: the menu-bar eye on a graphite tile, ochre pupil. The panel logo and the site match.
 - Panel footer is four small icon buttons: dashboard, one pause/resume toggle, settings, quit.
   The duplicate settings gear and the ⋯ menu are gone.

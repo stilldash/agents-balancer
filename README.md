@@ -94,18 +94,17 @@ ever touched, and it stops itself if available memory drops below 5%.
 
 All harnesses are *observed* (sessions, load, tokens, limits) whether or not they are balanced.
 
-Claude subscription limits come from Claude Code's status line. Point it at agents-balancer, which
-records the limits and prints your existing status line unchanged:
+Claude subscription limits come from Claude Code's status line. Connecting Claude Code (panel or
+`agents-balancer install --only claude`) puts the tap in front of it: it records the limits and
+still prints your own status line, kept as `--chain`:
 
 ```jsonc
 // ~/.claude/settings.json
-"statusLine": { "type": "command", "command": "agents-balancer statusline" }
+"statusLine": { "type": "command", "command": "agents-balancer statusline --chain 'bash ~/.claude/statusline.sh'" }
 ```
-```toml
-# ~/.config/agents-balancer/config.toml — keep your own status line
-[harnesses.claude-code]
-statusline_chain = "~/.claude/statusline.sh"
-```
+
+Disconnecting restores your status line. Only Claude Code in a terminal runs a status line; the
+Claude desktop app does not, so its sessions add no limits.
 
 ## Everyday commands
 
