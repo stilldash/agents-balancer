@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Panel footer is four small icon buttons: dashboard, one pause/resume toggle, settings, quit.
+  The duplicate settings gear and the ⋯ menu are gone.
+- Neutral look that follows the macOS accent colour (blue by default); meters are grey.
 - Much lighter in the background: the menu-bar icon no longer rescans session transcripts every
   4 s; slow parts are cached for 15-60 s (idle CPU about 0.4%, 1.5% with the panel open).
 - Rust builds (`cargo build/check/clippy/test`, `tauri build/dev`) run one at a time on Macs with
