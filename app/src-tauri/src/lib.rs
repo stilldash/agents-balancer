@@ -21,15 +21,15 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_positioner::{Position, WindowExt};
 
 const TRAY_ID: &str = "main";
-// Menu-bar icons, drawn by app/scripts/tray-icons.py. States differ by shape: calm (level beam),
-// waiting (tilted beam), away (hollow heavy disc), alert (red dot, the only colour).
+// Menu-bar icons, drawn by app/scripts/tray-icons.py: an eye that watches the machine. calm (looks
+// ahead), waiting (looks aside at the queue), away (half closed), alert (red pupil, the only colour).
 #[cfg(target_os = "macos")]
 mod tray_png {
     // Template images (black + alpha): macOS tints them for light and dark menu bars.
     pub const CALM: &[u8] = include_bytes!("../icons/tray/calm.png");
     pub const WAITING: &[u8] = include_bytes!("../icons/tray/waiting.png");
     pub const AWAY: &[u8] = include_bytes!("../icons/tray/away.png");
-    // A template image loses its colour, so the red-dot icon is a plain image in two inks.
+    // A template image loses its colour, so the red-pupil icon is a plain image in two inks.
     pub const ALERT: &[u8] = include_bytes!("../icons/tray/alert.png");
     pub const ALERT_ON_DARK: &[u8] = include_bytes!("../icons/tray/alert-white.png");
 }

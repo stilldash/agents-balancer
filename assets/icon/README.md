@@ -4,8 +4,8 @@
 heavy work and light work, kept in balance on one machine. Same family as Heron Focus: paper
 `#F1EFE8` and ochre `#D4A05A` on charcoal `#2C2C2A`, rounded square rx 185 on a 1024 canvas.
 
-**Menu bar:** the app's tray icons are drawn by `app/scripts/tray-icons.py` (four states by shape:
-calm, waiting, away, alert). The files below are the older wide glyph:
+**Menu bar:** the app's tray icons are drawn by `app/scripts/tray-icons.py` (an eye: calm, waiting,
+away, alert with a red pupil). The files below are the older wide glyph:
 the same seesaw as a monochrome template glyph. While work is waiting (or memory is
 under pressure) the beam tilts toward the heavy disc, so the state reads at 16 px without colour.
 The glyph is wide (46:32); macOS scales status-item images to 18 pt high. Windows and Linux trays
