@@ -191,7 +191,7 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(model.icon_state({"limits": [{"used_pct": 95}]}), model.WARN)
 
     def test_status_line(self):
-        self.assertEqual(model.status_line(self.snap), "mem 41% free · 2 running · 2 waiting")
+        self.assertEqual(model.status_line(self.snap), "mem 41% free · 2 running · 2 waiting · 1 later")
         self.assertEqual(model.status_line({}), "no data yet")
         self.assertEqual(model.status_line({"machine": {}, "queue": {}}), "mem ? · 0 running · 0 waiting")
 

@@ -50,6 +50,11 @@ def _m(snap: dict) -> dict:
     return snap.get("machine") or {}
 
 
+def _waiting(q: dict) -> list:
+    """Queued work that wants to run now (work saved for later does not count)."""
+    return [w for w in q.get("waiting") or [] if w.get("priority") not in ("later", "night")]
+
+
 def away_active(snap: dict) -> bool:
     n = snap.get("away") or {}
     return bool(n.get("active"))
@@ -62,7 +67,7 @@ def icon_state(snap: dict | None) -> str:
     m, q = _m(snap), _q(snap)
     if m.get("pressure") == "critical" or m.get("thermal") in ("serious", "critical") or q.get("paused"):
         return CRITICAL
-    if (q.get("waiting") or q.get("gate") or m.get("pressure") == "warn" or m.get("thermal") == "fair"
+    if (_waiting(q) or q.get("gate") or m.get("pressure") == "warn" or m.get("thermal") == "fair"
             or any((lim.get("used_pct") or 0) >= 90 for lim in snap.get("limits") or [])):
         return WARN
     return OK
@@ -83,7 +88,7 @@ def tray_state(snap: dict | None) -> str:
     m, q = _m(snap), _q(snap)
     if m.get("pressure") == "critical" or q.get("paused") or str(q.get("gate") or "").startswith(_RISK_GATES):
         return ALERT
-    if q.get("waiting"):
+    if _waiting(q):
         return WAITING
     if away_active(snap) and q.get("running"):
         return AWAY
@@ -99,7 +104,7 @@ def gauge_levels(snap: dict | None) -> list[float]:
     q = _q(snap)
     cap, use = q.get("capacity") or {}, q.get("usage") or {}
     load = max([use.get(k, 0) / v for k, v in cap.items() if v] + [0.0])
-    if q.get("waiting"):
+    if _waiting(q):
         load = 1.0
     lims = [lim.get("used_pct") for lim in snap.get("limits") or [] if lim.get("used_pct") is not None]
     lim = max(lims) / 100 if lims else 0.0
@@ -114,7 +119,10 @@ def status_line(snap: dict | None) -> str:
     free = m.get("free_pct")
     parts.append(f"mem {free:.0f}% free" if isinstance(free, (int, float)) else "mem ?")
     parts.append(f"{len(q.get('running') or [])} running")
-    parts.append(f"{len(q.get('waiting') or [])} waiting")
+    parts.append(f"{len(_waiting(q))} waiting")
+    later = len(q.get("waiting") or []) - len(_waiting(q))
+    if later:
+        parts.append(f"{later} later")
     if q.get("paused"):
         parts.append(f"{len(q['paused'])} paused")
     return " · ".join(parts)
