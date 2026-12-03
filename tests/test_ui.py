@@ -215,7 +215,23 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(g[1], 1.0)  # someone is waiting
         self.assertAlmostEqual(g[2], 0.92)
         self.assertEqual(model.gauge_levels(None), [0.0, 0.0, 0.0])
-        self.assertEqual(model.title_text(self.snap), "41% ·2w")
+        self.assertEqual(model.title_text(self.snap), "")
+
+    def test_tray_state(self):
+        self.assertEqual(model.tray_state(None), model.CALM)
+        s = {"machine": {"pressure": "normal"}, "queue": {"running": [{"id": "r"}]}, "night": {"active": False}}
+        self.assertEqual(model.tray_state(s), model.CALM)
+        s["night"]["active"] = True
+        self.assertEqual(model.tray_state(s), model.AWAY)
+        s["queue"]["waiting"] = [{"id": "w"}]
+        self.assertEqual(model.tray_state(s), model.WAITING)
+        s["queue"]["gate"] = "swap 13.0 GB > 12.0 GB"
+        self.assertEqual(model.tray_state(s), model.ALERT)
+        s["queue"]["gate"] = "thermal serious"
+        self.assertEqual(model.tray_state(s), model.WAITING)
+        self.assertEqual(model.tray_state({"machine": {"pressure": "critical"}}), model.ALERT)
+        self.assertEqual(model.tray_state({"queue": {"paused": {"1": {}}}}), model.ALERT)
+        self.assertEqual(model.tray_state(self.snap), model.WAITING)
 
     def test_fmt(self):
         self.assertEqual(model.fmt_duration(45), "45s")

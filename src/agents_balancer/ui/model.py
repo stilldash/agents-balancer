@@ -68,6 +68,28 @@ def icon_state(snap: dict | None) -> str:
     return OK
 
 
+CALM, WAITING, AWAY, ALERT = "calm", "waiting", "away", "alert"
+_RISK_GATES = ("memory pressure", "available memory", "swap", "disk")
+
+
+def tray_state(snap: dict | None) -> str:
+    """Menu-bar icon state, told apart by shape (see app/scripts/tray-icons.py).
+
+    alert: memory, swap or disk at risk (or a job was paused for it); waiting: work is queued;
+    away: night / away work is running; calm: otherwise.
+    """
+    if not snap:
+        return CALM
+    m, q = _m(snap), _q(snap)
+    if m.get("pressure") == "critical" or q.get("paused") or str(q.get("gate") or "").startswith(_RISK_GATES):
+        return ALERT
+    if q.get("waiting"):
+        return WAITING
+    if night_active(snap) and q.get("running"):
+        return AWAY
+    return CALM
+
+
 def gauge_levels(snap: dict | None) -> list[float]:
     """Three bars in [0, 1]: memory in use, queue load, highest subscription usage."""
     if not snap:
@@ -132,15 +154,9 @@ def top_session_lines(snap: dict | None, n: int = 3) -> list[str]:
 
 
 def title_text(snap: dict | None) -> str:
-    """Short menu-bar title (macOS shows it next to the icon)."""
-    if not snap:
-        return ""
-    free = _m(snap).get("free_pct")
-    t = f"{free:.0f}%" if isinstance(free, (int, float)) else ""
-    waiting = len(_q(snap).get("waiting") or [])
-    if waiting:
-        t += f" ·{waiting}w"
-    return t.strip()
+    """Menu-bar title next to the icon: none. The icon's shape carries the state; details are in the
+    tooltip and the panel."""
+    return ""
 
 
 def resets_in(lim: dict, now: float | None = None) -> str:

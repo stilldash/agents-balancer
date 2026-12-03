@@ -4,7 +4,7 @@ import { Resvg } from "@resvg/resvg-js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const root = process.argv[2], d = join(root, "assets/icon"), tray = join(root, "app/src-tauri/icons/tray");
+const root = process.argv[2], d = join(root, "assets/icon");
 const svg = (n) => readFileSync(join(d, n), "utf8");
 const byW = (src, w) => new Resvg(src, { fitTo: { mode: "width", value: w } }).render().asPng();
 const byH = (src, h) => new Resvg(src, { fitTo: { mode: "height", value: h } }).render().asPng();
@@ -14,14 +14,11 @@ const body = (s) => s.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
 // App icon (feed this to `npx tauri icon` for app/src-tauri/icons).
 out(d, "agents-balancer-1024.png", byW(svg("agents-balancer.svg"), 1024));
 
+// Old wide menu-bar glyph (kept for the site). The app's tray icons come from app/scripts/tray-icons.py.
 // macOS menu bar: template images (black + alpha), wide glyph; macOS scales them to 18 pt tall.
 for (const [name, file] of [["idle", "tray.svg"], ["busy", "tray-busy.svg"]]) {
   out(d, `${file.replace(".svg", "")}-32.png`, byH(svg(file), 32));
   out(d, `${file.replace(".svg", "")}-64.png`, byH(svg(file), 64));
-  out(tray, `${name}.png`, byH(svg(file), 64));
-  // Windows / Linux trays want a square icon: centre the glyph on a square canvas, light ink.
-  const sq = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="4 4 92 92">${body(svg(file)).replaceAll("#000", "#F1EFE8")}</svg>`;
-  out(tray, `${name}-light.png`, byW(sq, 64));
 }
 
 // Legibility sheet: tray at menu-bar heights on light and dark, app icon at 32/64/128.
