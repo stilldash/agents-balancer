@@ -27,6 +27,7 @@ def _service_running() -> bool:
 
 
 def watchdog_loop(cfg: dict, stop: threading.Event) -> None:
+    from .. import prefs
     from ..slots import Queue
     from ..watchdog import Watchdog
     wd = None
@@ -38,8 +39,12 @@ def watchdog_loop(cfg: dict, stop: threading.Event) -> None:
                 external, last_check = _service_running(), time.time()
             if not external:
                 if wd is None:
-                    wd = Watchdog(Queue(cfg), log=lambda s: None)
+                    wd = Watchdog(Queue(cfg), enforce=prefs.enforce(cfg), log=lambda s: None)
                 try:
+                    want = prefs.enforce(cfg)  # the Settings switch takes effect on the next tick
+                    if wd.enforce and not want:
+                        wd.resume_all()
+                    wd.enforce = want
                     r = wd.tick()
                     wd.sample(wd.last_snap)
                     if r["triggers"] and not r["action"]:

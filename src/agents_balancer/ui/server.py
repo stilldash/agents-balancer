@@ -37,8 +37,8 @@ Dispatcher = Callable[[str, dict], dict]
 class CachedProvider:
     """Calls `fn` at most once per `ttl` seconds; concurrent callers share one scan."""
 
-    def __init__(self, fn: Provider, ttl: float = 2.0):
-        self.fn, self.ttl = fn, ttl
+    def __init__(self, fn: Provider, ttl: float = 2.0, on_invalidate: Callable[[], None] | None = None):
+        self.fn, self.ttl, self.on_invalidate = fn, ttl, on_invalidate
         self._lock = threading.Lock()
         self._value: dict | None = None
         self._at = 0.0
@@ -53,6 +53,8 @@ class CachedProvider:
     def invalidate(self) -> None:
         with self._lock:
             self._value = None
+        if self.on_invalidate:
+            self.on_invalidate()
 
 
 # ---------------- actions ----------------
@@ -164,6 +166,8 @@ def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
             "resume_session": lambda: actions.resume_session(cfg, str(a["harness"]), str(a["session_id"])),
             "release_lease": lambda: actions.release_lease(cfg, str(a["lease_id"])),
             "set_away_mode": lambda: actions.set_away_mode(cfg, _bool_or_none(a.get("on"))),
+            "set_enforce": lambda: __import__("agents_balancer.prefs", fromlist=["x"]).set_enforce(
+                cfg, bool(a.get("on"))),
             "set_order": lambda: actions.set_order(cfg, list(a["projects"])),
             "set_away_prefs": lambda: actions.set_away_prefs(
                 cfg, **{k: a.get(k) for k in ("on_lock", "idle_min", "notify", "run_when_idle")}),
@@ -253,7 +257,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/tray":
             try:
                 from . import model
-                snap = self.server.provider()
+                snap = (self.server.tray_provider or self.server.provider)()
                 return self._json(200, {"state": model.icon_state(snap), "icon": model.tray_state(snap),
                                         "title": model.title_text(snap),
                                         "tooltip": model.status_line(snap)})
@@ -291,8 +295,9 @@ class Handler(BaseHTTPRequestHandler):
             res = safe_dispatch(lambda n, a: open_in_browser(self.server.url), name, {})
         else:
             res = safe_dispatch(self.server.dispatch, name, req.get("args") or {})
-        if hasattr(self.server.provider, "invalidate"):
-            self.server.provider.invalidate()
+        for p in (self.server.provider, self.server.tray_provider):
+            if hasattr(p, "invalidate"):
+                p.invalidate()
         return self._json(200, res)
 
 
@@ -300,10 +305,10 @@ class DashboardServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, provider: Provider, dispatch: Dispatcher, port: int = 0,
-                 token: str | None = None, verbose: bool = False):
+                 token: str | None = None, verbose: bool = False, tray_provider: Provider | None = None):
         if port == FORBIDDEN_PORT:
             raise ValueError(f"port {FORBIDDEN_PORT} is reserved; pick another or use 0 (random)")
-        self.provider, self.dispatch = provider, dispatch
+        self.provider, self.dispatch, self.tray_provider = provider, dispatch, tray_provider
         self.token = token or secrets.token_urlsafe(24)
         self.verbose = verbose
         self._thread: threading.Thread | None = None
@@ -336,9 +341,15 @@ class DashboardServer(ThreadingHTTPServer):
 
 def default_provider(cfg: dict, ttl: float = 2.0) -> CachedProvider:
     from .. import api
-    return CachedProvider(lambda: api.snapshot(cfg), ttl=ttl)
+    return CachedProvider(lambda: api.snapshot(cfg), ttl=ttl, on_invalidate=api.invalidate)
+
+
+def tray_provider(cfg: dict, ttl: float = 2.0) -> CachedProvider:
+    from .. import api
+    return CachedProvider(lambda: api.tray(cfg), ttl=ttl)
 
 
 def create(cfg: dict, port: int = 0, verbose: bool = False) -> DashboardServer:
     provider = default_provider(cfg)
-    return DashboardServer(provider, make_dispatcher(cfg, provider), port=port, verbose=verbose)
+    return DashboardServer(provider, make_dispatcher(cfg, provider), port=port, verbose=verbose,
+                           tray_provider=tray_provider(cfg))

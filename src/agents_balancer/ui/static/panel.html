@@ -53,6 +53,7 @@ header .st.bad{color:var(--bad)}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:2px}
 .tile.bad .bar i{background:var(--bad)}
 
+.guard{margin:0 16px 10px;font-size:12px;color:var(--muted);line-height:1.45}
 .alert{margin:0 12px 12px;background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.45}
 .alert b{font-weight:600}
 
@@ -159,6 +160,7 @@ footer .sp{flex:1}
 
 <div class="alert" id="alert" hidden></div>
 
+<div class="guard" id="guard" hidden></div>
 <div class="sec"><h2>Now</h2><span id="nowCount"></span></div>
 <div class="card" id="now"></div>
 <div class="idle" id="idle" hidden><span id="idleText"></span><button class="link" id="idleToggle">See which</button></div>
@@ -185,6 +187,7 @@ footer .sp{flex:1}
 </div>
 <div class="sec"><h2>Background</h2></div>
 <div class="card">
+  <div class="srow"><div class="l"><b>Pause heavy work when memory runs out</b><span id="enfSub">Off: the watchdog only records what it would do</span></div><button class="sw" role="switch" id="enforce" aria-label="Pause heavy work when memory runs out"></button></div>
   <div class="srow"><div class="l"><b>Watch even when the app is closed</b><span>A login service keeps the watchdog running</span></div><button class="btn" id="svcBtn">Turn on</button></div>
 </div>
 <div class="sec" id="limHead"><h2>Usage limits</h2></div>
@@ -354,6 +357,12 @@ function render(s){
   $("status").className = "st" + (tight ? " bad" : "");
   const ig = s.integrations || {};
   $("connect").hidden = !!(ig.claude || ig.pi) || localStorageGet("connectDismissed");
+  // Say plainly when the balancer cannot protect the Mac, so a calm screen is not mistaken for safety.
+  const g = [];
+  if (!(ig.claude || ig.pi) && $("connect").hidden) g.push(`No agent is connected, so their builds skip the queue. <button class="link" data-go="settings">Connect</button>`);
+  else if (!ig.claude && ig.pi) g.push(`Claude Code is not connected. <button class="link" data-go="settings">Connect</button>`);
+  if (s.enforce === false) g.push(`Watch only: nothing is paused when memory runs out. <button class="link" data-go="settings">Change</button>`);
+  $("guard").hidden = !g.length; $("guard").innerHTML = g.join("<br>");
   renderSettings(s);
 }
 
@@ -364,6 +373,8 @@ function renderSettings(s){
   $("pills").innerHTML = PILLS.map(([k, h, label, ready]) =>
     `<button class="pill" data-k="${k}" aria-pressed="${ig[k] ? "true" : "false"}" ${ready ? "" : "disabled title=\"Coming soon\""}>${badge(h)}${esc(label)}${ready ? "" : " <span class=\"faint\">· soon</span>"}</button>`).join("");
   $("svcBtn").textContent = ig.service ? "Turn off" : "Turn on";
+  $("enforce").setAttribute("aria-checked", String(!!s.enforce));
+  $("enfSub").textContent = s.enforce ? "Pauses the youngest heavy job, resumes it when memory is back" : "Off: the watchdog only records what it would do";
   const aw = s.away || {};
   $("awLock").setAttribute("aria-checked", String(aw.on_lock !== false));
   $("awNotify").setAttribute("aria-checked", String(aw.notify !== false));
@@ -404,6 +415,7 @@ document.addEventListener("click", (e) => {
   if (b) act(b.dataset.act, b.dataset.t ? {target: b.dataset.t, level: b.dataset.l} : {harness: b.dataset.h, session_id: b.dataset.s});
   const p = e.target.closest(".pill[data-k]");
   if (p && !p.disabled) act(p.getAttribute("aria-pressed") === "true" ? "disconnect_agent" : "connect", p.getAttribute("aria-pressed") === "true" ? {component: p.dataset.k} : {components: p.dataset.k});
+  if (e.target.closest("[data-go=settings]")) view("settings");
   if (!e.target.closest(".more")) closeMenu();
 });
 function closeMenu(){ $("menu").hidden = true; $("moreBtn").setAttribute("aria-expanded", "false"); }
@@ -421,6 +433,7 @@ $("pauseAll").onclick = () => act("pause_all", {});
 $("mResume").onclick = () => { closeMenu(); act("resume_all", {}); };
 $("openDash").onclick = () => shell("dashboard", () => act("open_dashboard", {}, true));
 $("mQuit").onclick = () => { closeMenu(); shell("quit", () => window.close()); };
+$("enforce").onclick = () => act("set_enforce", {on: $("enforce").getAttribute("aria-checked") !== "true"});
 $("awLock").onclick = () => act("set_away_prefs", {on_lock: $("awLock").getAttribute("aria-checked") !== "true"});
 $("awNotify").onclick = () => act("set_away_prefs", {notify: $("awNotify").getAttribute("aria-checked") !== "true"});
 $("awIdle").onchange = () => act("set_away_prefs", {idle_min: Number($("awIdle").value)});

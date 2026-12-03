@@ -37,12 +37,14 @@ DEFAULTS: dict = {
         "blender": 1,
         "mem_gb": "auto",
         "cpu_heavy": 3,
+        "rust": "auto",              # 1 with 24 GB of RAM or less, else 2
     },
     "gates": {
         # New heavy work is admitted only while these hold (unless nothing heavy is running,
         # so the queue always makes progress).
         "min_free_pct": 20,          # kern.memorystatus_level, % of memory available
         "max_swap_gb": 12.0,          # macOS keeps swap allocated long after a spike; growth is what matters
+        "max_swap_growth_gb": 1.5,    # swap gained over the last 10 minutes (from the watchdog's samples)
         "min_disk_free_gb": 10.0,
         "max_thermal_state": 1,      # 0 nominal, 1 fair, 2 serious, 3 critical
     },
@@ -81,9 +83,19 @@ DEFAULTS: dict = {
         {"name": "python-gen", "tool": ["Bash", "bash"],
          "command": r"python[0-9.]*\s+(-\S+\s+)*\S*(gen|generate|procgen|bake|render|train|simulate)\w*\.py",
          "demand": {"mem_gb": 3, "cpu_heavy": 1}, "process": r"(^|/)[Pp]ython"},
+        # Rust compiles take 2-4 GB and every core; separate worktrees do not share cargo's lock, so the
+        # `rust` class (capacity 1 on machines with 24 GB or less) keeps them from running together.
+        {"name": "rust", "tool": ["Bash", "bash"],
+         "command": r"\bcargo (build|b|test|t|check|c|clippy|run|r|bench|nextest|tauri|install)\b|\btauri (build|dev)\b"
+                    r"|\b(npm|pnpm|yarn|bun) (run )?tauri\b",
+         "demand": {"rust": 1, "mem_gb": 3, "cpu_heavy": 1}, "process": ""},
         {"name": "build", "tool": ["Bash", "bash"],
-         "command": r"\b(cargo (build|test)|xcodebuild|swift build|cmake --build|ninja|gradle\w* (build|assemble)|npm run build|pnpm (run )?build|make( -j\S*)?( |$))",
+         "command": r"\b(xcodebuild|swift build|cmake --build|ninja|gradle\w* (build|assemble)|npm run build|pnpm (run )?build|make( -j\S*)?( |$))",
          "demand": {"mem_gb": 2, "cpu_heavy": 1}, "process": ""},
+        # JS test runners, type checks and installs: small one by one, a lot when ten sessions run them.
+        {"name": "js", "tool": ["Bash", "bash"],
+         "command": r"\b(vitest|jest|tsc|playwright test)\b|\b(npm|pnpm|yarn|bun) (test|run test|install|ci|i)\b",
+         "demand": {"mem_gb": 1, "cpu_heavy": 1}, "process": ""},
     ],
     # Priorities: high > normal > low > later. Rules (first match wins) match harness, project,
     # session, cwd (globs) or command (regex). Manual overrides: `agents-balancer priority set`.
@@ -166,4 +178,6 @@ def load(path: Path | None = None) -> dict:
             cfg["rules"] = rules
     if cfg["capacity"].get("mem_gb") == "auto":
         cfg["capacity"]["mem_gb"] = round(physical_ram_gb() * 0.5, 1)
+    if cfg["capacity"].get("rust") == "auto":
+        cfg["capacity"]["rust"] = 1 if physical_ram_gb() <= 24 else 2
     return cfg

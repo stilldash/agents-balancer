@@ -93,25 +93,66 @@ def queue(cfg: dict) -> dict:
             "sessions_admitted": len(st["sessions"]), "max_sessions": cfg["general"]["max_active_sessions"]}
 
 
+# The slow parts of a snapshot (transcript scans, the report, hook checks) change slowly; the menu-bar
+# icon polls every few seconds, so they are reused for a while instead of being rescanned each time.
+TTL = {"sessions": 15.0, "limits": 60.0, "report": 60.0, "integrations": 30.0}
+_slow: dict = {}
+_slow_lock = threading.Lock()
+
+
+def _cached(name: str, fn):
+    now = time.monotonic()
+    with _slow_lock:
+        hit = _slow.get(name)
+        if hit and now - hit[0] < TTL[name]:
+            return hit[1]
+    value = fn()
+    with _slow_lock:
+        _slow[name] = (time.monotonic(), value)
+    return value
+
+
+def invalidate() -> None:
+    """Forget the cached slow parts (after a user action, so the panel shows its effect)."""
+    with _slow_lock:
+        _slow.clear()
+
+
+def _limits(cfg: dict) -> list:
+    return _cached("limits", lambda: [lim.to_dict() for lim in harnesses.limits(cfg)])
+
+
+def _away(cfg: dict) -> dict:
+    try:
+        return priorities.away_status(cfg)
+    except Exception:  # noqa: BLE001 - presence probing must never break the snapshot
+        return {}
+
+
+def tray(cfg: dict) -> dict:
+    """What the menu-bar icon needs: machine, queue, away state and limits. No transcript scan."""
+    return {"version": __version__, "time": time.time(), "machine": machine(), "queue": queue(cfg),
+            "away": _away(cfg), "limits": _limits(cfg)}
+
+
 def snapshot(cfg: dict, sessions_since_s: float = 2 * 86400) -> dict:
     out: dict = {"version": __version__, "time": time.time(), "machine": machine(), "queue": queue(cfg)}
-    out["sessions"] = [s.to_dict() for s in harnesses.sessions(cfg, since_s=sessions_since_s)]
+    out["sessions"] = _cached("sessions", lambda: [s.to_dict() for s in
+                                                   harnesses.sessions(cfg, since_s=sessions_since_s)])
     _enrich(out["queue"], out["sessions"])
-    out["limits"] = [lim.to_dict() for lim in harnesses.limits(cfg)]
-    try:
-        from . import priorities
-        out["priorities"] = priorities.describe(cfg)
-        out["away"] = priorities.away_status(cfg)
-    except ImportError:
-        out["priorities"], out["away"] = {}, {}
+    out["limits"] = _limits(cfg)
+    out["priorities"] = priorities.describe(cfg)
+    out["away"] = _away(cfg)
+    from . import prefs
+    out["enforce"] = prefs.enforce(cfg)
     try:
         from . import report
-        out["report"] = report.summary(cfg)
+        out["report"] = _cached("report", lambda: report.summary(cfg))
     except ImportError:
         out["report"] = {}
     try:
         from . import loadtest, service
-        out["integrations"] = service.integration_status()
+        out["integrations"] = _cached("integrations", service.integration_status)
         out["loadtest"] = loadtest.read_state()
         out["frozen"] = service.frozen()
     except Exception:  # noqa: BLE001 - optional panels must never break the snapshot
