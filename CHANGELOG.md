@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Agents show their real logos (Claude, Codex, Gemini, Cursor, OpenCode, Kimi, Z.ai, Hermes;
+  from lobe-icons, MIT) instead of letters. Kimi, Z.ai and Hermes are listed as coming soon.
 - Connecting Claude Code also puts the limits tap in front of the status line, so Claude usage
   limits show up in the panel. Your own status line is kept and still printed; disconnecting puts it back.
 - New app icon: the menu-bar eye on a graphite tile, ochre pupil. The panel logo and the site match.

@@ -31,4 +31,4 @@ agb = "agents_balancer.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-agents_balancer = ["ui/static/*", "assets/*", "assets/pi/*"]
+agents_balancer = ["ui/static/*", "ui/static/agents/*", "assets/*", "assets/pi/*"]

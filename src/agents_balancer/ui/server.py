@@ -14,7 +14,9 @@ Routes:
 from __future__ import annotations
 
 import hmac
+import functools
 import json
+import re
 import secrets
 import threading
 import time
@@ -28,6 +30,19 @@ HOST = "127.0.0.1"
 TOKEN_HEADER = "X-AB-Token"
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BODY = 64 * 1024
+LOGO_MARK = b"/*LOGOS*/{}"
+
+
+@functools.lru_cache(maxsize=1)
+def logos_json() -> bytes:
+    """Agent logos (ui/static/agents/*.svg, from lobe-icons) as a JS object literal, inlined into pages."""
+    out = {}
+    for p in sorted((STATIC / "agents").glob("*.svg")):
+        svg = re.sub(r"<title>.*?</title>", "", p.read_text(encoding="utf-8"), flags=re.S)
+        out[p.stem.removesuffix("-color")] = svg
+    return json.dumps(out).replace("</", "<\\/").encode()
+
+
 PAGES = {"/": "index.html", "/index.html": "index.html", "/panel": "panel.html"}
 
 Provider = Callable[[], dict]
@@ -248,6 +263,8 @@ class Handler(BaseHTTPRequestHandler):
         if page:
             try:
                 body = (STATIC / page).read_bytes()
+                if LOGO_MARK in body:
+                    body = body.replace(LOGO_MARK, logos_json())
             except OSError:
                 return self._json(500, {"ok": False, "message": f"{page} missing"})
             csp = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
