@@ -95,7 +95,7 @@ def queue(cfg: dict) -> dict:
 
 # The slow parts of a snapshot (transcript scans, the report, hook checks) change slowly; the menu-bar
 # icon polls every few seconds, so they are reused for a while instead of being rescanned each time.
-TTL = {"sessions": 15.0, "limits": 60.0, "report": 60.0, "integrations": 30.0}
+TTL = {"sessions": 15.0, "limits": 60.0, "report": 60.0, "integrations": 30.0, "accent": 30.0}
 _slow: dict = {}
 _slow_lock = threading.Lock()
 
@@ -129,6 +129,25 @@ def _away(cfg: dict) -> dict:
         return {}
 
 
+def _read_accent() -> int | None:
+    """macOS `AppleAccentColor` (-1 graphite ... 6 pink); None for Multicolor or off macOS."""
+    import subprocess
+    import sys
+    if sys.platform != "darwin":
+        return None
+    try:
+        out = subprocess.run(["defaults", "read", "-g", "AppleAccentColor"], capture_output=True, text=True,
+                             timeout=2).stdout.strip()
+        v = int(out)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return v if -1 <= v <= 6 else None
+
+
+def accent() -> int | None:
+    return _cached("accent", _read_accent)
+
+
 def tray(cfg: dict) -> dict:
     """What the menu-bar icon needs: machine, queue, away state and limits. No transcript scan."""
     return {"version": __version__, "time": time.time(), "machine": machine(), "queue": queue(cfg),
@@ -136,7 +155,8 @@ def tray(cfg: dict) -> dict:
 
 
 def snapshot(cfg: dict, sessions_since_s: float = 2 * 86400) -> dict:
-    out: dict = {"version": __version__, "time": time.time(), "machine": machine(), "queue": queue(cfg)}
+    out: dict = {"version": __version__, "time": time.time(), "machine": machine(), "queue": queue(cfg),
+                 "accent": accent()}
     out["sessions"] = _cached("sessions", lambda: [s.to_dict() for s in
                                                    harnesses.sessions(cfg, since_s=sessions_since_s)])
     _enrich(out["queue"], out["sessions"])
