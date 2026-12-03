@@ -9,7 +9,7 @@
 :root{
   --bg:#F1F1F2; --card:#FFFFFF; --fg:#1D1D1F; --muted:#5E5E63; --faint:#6E6E73; --line:#DCDCE0; --sep:#E8E8EB; --hover:#E8E8EB;
   --accent:#007AFF; --accent-fg:#FFFFFF; --fill:#8E8E93; --ok:#2B7A4B; --warn:#A84B0A; --bad:#B83226; --bad-soft:#FBE4E1; --warn-soft:#FBEBDD;
-  --logo-tile:#2C2C2A; --logo-disc:#D4A05A; --logo-ink:#F2F2F4;
+  --logo-tile:#2C2C2A; --logo-disc:#D4A05A; --logo-ink:#F1EFE8;
   --bC:#F6E6D6; --fC:#8A4B2A; --bP:#DDEFE8; --fP:#0F5A45; --bX:#ECEAF7; --fX:#3C3489; --bG:#E4EEFA; --fG:#0C447C; --bN:#E8E8EB; --fN:#48484C;
 }
 @media (prefers-color-scheme: dark){
@@ -133,7 +133,7 @@ footer .sp{flex:1}
 <!-- ============ main view ============ -->
 <div id="main">
 <header>
-  <svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="var(--logo-tile)"/><rect x="12" y="55" width="76" height="7" rx="3.5" fill="var(--logo-ink)"/><circle cx="29" cy="40" r="14" fill="var(--logo-disc)"/><circle cx="63" cy="46" r="8" fill="var(--logo-ink)"/><circle cx="81" cy="46" r="8" fill="var(--logo-ink)"/><path d="M50 62 L41 82 H59 Z" fill="var(--logo-ink)"/></svg>
+  <svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="var(--logo-tile)"/><path d="M16 50 A38.5 38.5 0 0 1 84 50 A38.5 38.5 0 0 1 16 50 Z" fill="none" stroke="var(--logo-ink)" stroke-width="6.5" stroke-linejoin="round"/><circle cx="50" cy="50" r="11.5" fill="var(--logo-disc)"/></svg>
   <div class="t"><div class="name">Agents Balancer</div><div class="st" id="status">…</div></div>
 </header>
 
@@ -378,8 +378,9 @@ function renderSettings(s){
   $("awNotify").setAttribute("aria-checked", String(aw.notify !== false));
   if (document.activeElement !== $("awIdle")) $("awIdle").value = String(aw.idle_min ?? 15);
   const lims = (s.limits || []).filter(l => l.used_pct != null);
-  $("limHead").hidden = $("limits").hidden = !lims.length;
-  $("limits").innerHTML = lims.map(l => {
+  const ccWait = (s.integrations || {}).claude && !lims.some(l => l.harness === "claude-code");
+  $("limHead").hidden = $("limits").hidden = !lims.length && !ccWait;
+  $("limits").innerHTML = (ccWait ? `<div class="note">Claude limits appear once Claude Code in a terminal refreshes its status line. The Claude desktop app does not share them.</div>` : "") + lims.map(l => {
     const p = l.used_pct, cls = p >= 90 ? "bad" : "";
     const rs = l.resets_at ? "resets in " + dur(l.resets_at - Date.now()/1000) : "";
     const a = AGENTS[l.harness] || ["?", l.harness];

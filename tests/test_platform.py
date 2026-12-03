@@ -455,6 +455,30 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(json.loads(settings.read_text()), original)
         self.assertFalse(ext.exists() or ext.is_symlink())
 
+    def test_claude_statusline_tap_keeps_users_line(self):
+        hook = '"/opt/ab bin/agents-balancer" hook claude'
+        mine = {"type": "command", "command": "bash ~/.claude/my line.sh", "padding": 0}
+        s = integrations_claude.merged({"statusLine": mine}, "install", hook)
+        cmd = s["statusLine"]["command"]
+        self.assertTrue(integrations_claude.is_our_statusline(cmd), cmd)
+        self.assertEqual(integrations_claude.chained(cmd), mine["command"])
+        self.assertEqual(s["statusLine"]["padding"], 0)
+        again = integrations_claude.merged(s, "install", hook)  # idempotent, no double chain
+        self.assertEqual(again["statusLine"], s["statusLine"])
+        self.assertEqual(integrations_claude.merged(s, "uninstall")["statusLine"], mine)
+        bare = integrations_claude.merged({}, "install", hook)
+        self.assertEqual(bare["statusLine"]["command"], '"/opt/ab bin/agents-balancer" statusline')
+        self.assertNotIn("statusLine", integrations_claude.merged(bare, "uninstall"))
+
+    def test_statusline_chain_gets_same_stdin(self):
+        from agents_balancer.harnesses import statusline
+        payload = json.dumps({"session_id": "s1", "rate_limits": {"five_hour": {"used_percentage": 42}}}).encode()
+        out = io.StringIO()
+        statusline.run({}, stdin=io.BytesIO(payload), stdout=out,
+                       chain=f'"{sys.executable}" -c "import sys; print(len(sys.stdin.read()))"')
+        self.assertEqual(out.getvalue().strip(), str(len(payload)))
+        self.assertEqual(statusline.limits()[0].used_pct, 42.0)
+
     def test_install_rejects_unknown_component(self):
         with self.assertRaises(SystemExit):
             service._components("claude,nope")

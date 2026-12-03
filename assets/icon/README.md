@@ -1,7 +1,7 @@
 # Agents Balancer icon
 
-**Mark:** a seesaw. One heavy ochre disc on the left is balanced by two light discs on the right:
-heavy work and light work, kept in balance on one machine. Same family as Heron Focus: paper
+**Mark:** an eye, the same one as the menu-bar icon: the balancer watches the machine. A paper
+outline with an ochre pupil. Same family as Heron Focus: paper
 `#F1EFE8` and ochre `#D4A05A` on charcoal `#2C2C2A`, rounded square rx 185 on a 1024 canvas.
 
 **Menu bar:** the app's tray icons are drawn by `app/scripts/tray-icons.py` (an eye: calm, waiting,
