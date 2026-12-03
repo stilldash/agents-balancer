@@ -107,6 +107,10 @@ class ServerTests(unittest.TestCase):
         for needle in (b"Memory pressure", b"Disk free", b"abapp://", b'id="settings"'):
             self.assertIn(needle, body)
         self.assertNotIn(b"Night mode", body)
+        self.assertNotIn(b"/*LOGOS*/", body)  # agent logos are inlined
+        for logo in (b'"claude":', b'"codex":', b'"gemini":', b'"cursor":', b'"opencode":', b'"kimi":', b'"zai":'):
+            self.assertIn(logo, body)
+        self.assertNotIn(b"<title>", body.split(b"const LOGOS", 1)[1][:60000])
 
     def test_open_dashboard_uses_own_url(self):
         from unittest import mock

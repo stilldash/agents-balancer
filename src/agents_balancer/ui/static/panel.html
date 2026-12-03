@@ -9,13 +9,13 @@
 :root{
   --bg:#F1F1F2; --card:#FFFFFF; --fg:#1D1D1F; --muted:#5E5E63; --faint:#6E6E73; --line:#DCDCE0; --sep:#E8E8EB; --hover:#E8E8EB;
   --accent:#007AFF; --accent-fg:#FFFFFF; --fill:#8E8E93; --ok:#2B7A4B; --warn:#A84B0A; --bad:#B83226; --bad-soft:#FBE4E1; --warn-soft:#FBEBDD;
-  --logo-tile:#2C2C2A; --logo-disc:#D4A05A; --logo-ink:#F1EFE8;
+  --logo-tile:#2C2C2A; --logo-bg:#FFFFFF; --logo-fg:#1D1D1F; --logo-disc:#D4A05A; --logo-ink:#F1EFE8;
   --bC:#F6E6D6; --fC:#8A4B2A; --bP:#DDEFE8; --fP:#0F5A45; --bX:#ECEAF7; --fX:#3C3489; --bG:#E4EEFA; --fG:#0C447C; --bN:#E8E8EB; --fN:#48484C;
 }
 @media (prefers-color-scheme: dark){
   :root{--bg:#1C1C1E; --card:#2A2A2D; --fg:#F2F2F4; --muted:#C7C7CC; --faint:#9C9CA3; --line:#3A3A3E; --sep:#333336; --hover:#333336;
     --accent:#0A84FF; --accent-fg:#FFFFFF; --fill:#AEAEB2; --ok:#6CC08F; --warn:#F28C3C; --bad:#FF6B5E; --bad-soft:#3D2220; --warn-soft:#3A2A1C;
-    --logo-disc:#D9A862; --bC:#4A3418; --fC:#F3C9A6; --bP:#1F3A31; --fP:#9FE1CB; --bX:#2E2B4A; --fX:#C9C4F2; --bG:#1E2E44; --fG:#A9CBF0; --bN:#3A3A3E; --fN:#C7C7CC}
+    --logo-disc:#D9A862; --logo-bg:#3A3A3C; --logo-fg:#F2F2F7; --bC:#4A3418; --fC:#F3C9A6; --bP:#1F3A31; --fP:#9FE1CB; --bX:#2E2B4A; --fX:#C9C4F2; --bG:#1E2E44; --fG:#A9CBF0; --bN:#3A3A3E; --fN:#C7C7CC}
 }
 @media (prefers-contrast: more){ :root{--muted:#3A3A3E; --faint:#48484C; --line:#8E8E93} }
 @media (prefers-contrast: more) and (prefers-color-scheme: dark){ :root{--muted:#E5E5EA; --faint:#C7C7CC; --line:#8E8E93} }
@@ -98,6 +98,8 @@ header .st.bad{color:var(--bad)}
 .pills{display:flex;flex-wrap:wrap;gap:6px}
 .pill{height:30px;padding:0 10px 0 4px;border-radius:15px;border:1px solid var(--line);background:var(--card);font-size:12px;font-weight:500;display:flex;align-items:center;gap:6px}
 .pill .badge{width:22px;height:22px;border-radius:11px}
+.badge.logo{background:var(--logo-bg);color:var(--logo-fg);box-shadow:inset 0 0 0 .5px var(--sep)}
+.badge.logo svg{width:14px;height:14px;display:block}
 .pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .pill:disabled{opacity:.55;cursor:default}
 .srow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--sep)}
@@ -210,7 +212,12 @@ const IN_APP = Q.get("shell") === "1";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const AGENTS = {"claude-code":["C","Claude Code"],"claude":["C","Claude Code"],"cc":["C","Claude Code"],"codex":["X","Codex"],"pi":["π","pi"],"orca":["π","Orca"],
-  "gemini":["G","Gemini"],"gemini-cli":["G","Gemini"],"cursor":["Cu","Cursor"],"opencode":["oc","opencode"],"aider":["Ai","Aider"],"mcp":["M","MCP"],"cli":["›","Terminal"]};
+  "omp":["π","oh-my-pi"],"oh-my-pi":["π","oh-my-pi"],"gemini":["G","Gemini"],"gemini-cli":["G","Gemini"],"cursor":["Cu","Cursor"],"opencode":["oc","OpenCode"],
+  "kimi":["K","Kimi"],"zai":["Z","Z.ai"],"hermes":["H","Hermes"],"aider":["Ai","Aider"],"mcp":["M","MCP"],"cli":["›","Terminal"]};
+// Real app logos (lobe-icons, MIT), inlined by the server; letters stay as the fallback.
+const LOGOS = /*LOGOS*/{};
+const LOGO_OF = {"claude-code":"claude","claude":"claude","cc":"claude","codex":"codex","gemini":"gemini","gemini-cli":"gemini",
+  "cursor":"cursor","opencode":"opencode","kimi":"kimi","zai":"zai","hermes":"hermesagent"};
 const W = {"weekly":"week","week":"week","7d":"week","5h":"5 hours","spend":"spend","daily":"day","monthly":"month"};
 let snap = null, busy = false, idleOpen = false, pausedAny = false;
 // Neutral grays; the accent follows the macOS accent setting (blue when it is Multicolor).
@@ -225,7 +232,9 @@ function applyAccent(i){
 function dur(s){ s = Math.max(0, Math.round(s||0)); if (s < 60) return s+" s"; if (s < 3600) return Math.floor(s/60)+" min"; const h = Math.floor(s/3600); return h < 48 ? h+" h "+(Math.floor(s%3600/60) ? Math.floor(s%3600/60)+" min" : "") : Math.floor(h/24)+" days"; }
 function gb(mb){ if (mb == null) return "–"; return mb >= 1024 ? (mb/1024).toFixed(1)+" GB" : Math.round(mb)+" MB"; }
 function toast(t){ const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 3500); }
-function badge(h){ const a = AGENTS[h] || ["?", h || "unknown"]; return `<span class="badge b-${esc(h||"none")}" title="${esc(a[1])}">${esc(a[0])}</span>`; }
+function badge(h){ const a = AGENTS[h] || ["?", h || "unknown"], svg = LOGOS[LOGO_OF[h]];
+  if (svg) return `<span class="badge logo" title="${esc(a[1])}">${svg}</span>`;
+  return `<span class="badge b-${esc(h||"none")}" title="${esc(a[1])}">${esc(a[0])}</span>`; }
 
 async function api(path, body){
   const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json","X-AB-Token":TOKEN}, body:JSON.stringify(body)}
@@ -365,7 +374,7 @@ function render(s){
 }
 
 // ---------------- settings ----------------
-const PILLS = [["claude","claude-code","Claude Code",true],["pi","pi","pi and Orca",true],["codex","codex","Codex",false],["gemini","gemini","Gemini",false],["cursor","cursor","Cursor",false],["opencode","opencode","opencode",false]];
+const PILLS = [["claude","claude-code","Claude Code",true],["pi","pi","pi and Orca",true],["codex","codex","Codex",false],["gemini","gemini","Gemini",false],["cursor","cursor","Cursor",false],["opencode","opencode","OpenCode",false],["kimi","kimi","Kimi",false],["zai","zai","Z.ai",false],["hermes","hermes","Hermes",false]];
 function renderSettings(s){
   const ig = s.integrations || {};
   $("pills").innerHTML = PILLS.map(([k, h, label, ready]) =>
