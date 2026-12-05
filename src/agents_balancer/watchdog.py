@@ -240,6 +240,11 @@ class Watchdog:
             while not stop["flag"] and (max_ticks is None or n < max_ticks):
                 r = self.tick()
                 self.sample(self.last_snap)
+                try:  # "Send automatically": at most one share a day, never in the way of the watchdog
+                    from . import share
+                    share.maybe_auto(self.q.cfg)
+                except Exception:  # noqa: BLE001
+                    pass
                 if r["triggers"] and not r["action"]:
                     self.q.log("watchdog-trigger", triggers=r["triggers"])
                 n += 1

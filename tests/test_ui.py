@@ -162,7 +162,8 @@ class ModelTests(unittest.TestCase):
                  "tests: pytest -x": "Python tests", "build: xcodebuild -scheme App test": "Xcode tests",
                  "build: pnpm run build": "JS build", "render: blender -b a.blend": "Blender render",
                  "heavy: /opt/bin/whatever --flag": "whatever --flag",
-                 "js: npm ci 2>&1 | tail -5": "Installing packages", "build: cd /x && make -j8": "Native build",
+                 "js: npm ci 2>&1 | tail -5": "Installing packages",
+                 "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Helpers/Go": "Browser (Chrome)", "build: cd /x && make -j8": "Native build",
                  "heavy: cd /x && ./gen.sh a b": "gen.sh a", "": "Heavy task", None: "Heavy task"}
         for label, want in cases.items():
             self.assertEqual(model.task_name(label), want, label)

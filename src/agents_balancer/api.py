@@ -161,6 +161,11 @@ def snapshot(cfg: dict, sessions_since_s: float = 2 * 86400) -> dict:
     from . import prefs
     out["enforce"] = prefs.enforce(cfg)
     try:
+        from . import share
+        out["share"] = share.status(cfg)
+    except Exception:  # noqa: BLE001
+        out["share"] = {}
+    try:
         from . import loadtest, service
         out["integrations"] = _cached("integrations", service.integration_status)
         out["loadtest"] = loadtest.read_state()
