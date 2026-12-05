@@ -159,6 +159,19 @@ def open_in_browser(url: str) -> dict:
     return {"ok": bool(ok), "message": "opened the dashboard" if ok else "could not open a browser"}
 
 
+def _set_share(a: dict) -> dict:
+    from .. import prefs
+    ch: dict = {}
+    if "auto" in a:
+        ch["share_auto"] = bool(a["auto"])
+    if "url" in a:
+        ch["share_url"] = str(a["url"] or "").strip()
+    prefs.save(**ch)
+    if ch.get("share_auto") is not None:
+        return {"ok": True, "message": "Test data is sent once a day" if ch["share_auto"] else "Test data stays on this computer"}
+    return {"ok": True, "message": "Address saved"}
+
+
 def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
     """Map UI action names onto actions.* (the same functions the CLI and MCP use)."""
 
@@ -186,6 +199,8 @@ def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
                 int(a.get("agents") or 4), int(a.get("tasks") or 3), float(a["gb"]) if a.get("gb") else None,
                 float(a.get("seconds") or 15), "baseline" if a.get("mode") == "baseline" else "balanced"),
             "loadtest_stop": lambda: _loadtest().stop_running(),
+            "share_test": lambda: __import__("agents_balancer.share", fromlist=["x"]).share(cfg),
+            "set_share": lambda: _set_share(a),
         }
         if name == "set_priority" and a.get("level") not in actions.LEVELS:
             return {"ok": False, "message": f"unknown level {a.get('level')!r}"}

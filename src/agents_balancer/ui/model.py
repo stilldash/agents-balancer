@@ -170,6 +170,7 @@ _TASKS: list[tuple[str, str]] = [
     (r"\bgradlew?\b|\bmvn\b", "JVM build"),
     (r"\bflutter\b", "Flutter build"),
     (r"\bdocker\s+(?:compose\s+)?build\b", "Docker build"),
+    (r"Google Chrome|Chromium|chrome-headless|msedge|Microsoft Edge", "Browser (Chrome)"),
     (r"\bblender\b", "Blender render"),
     (r"\bffmpeg\b", "Video encode"),
     (r"\bwhisper\b", "Speech transcription"),

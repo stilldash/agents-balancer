@@ -5,6 +5,20 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- Test data: everything the balancer records stays on the computer. Settings → Test data → Share test
+  packs the last 7 days (machine samples, queue and pause events, load-test results; home folder and
+  user name replaced) and sends it to the developer address; "Send automatically" does it once a day.
+  `agents-balancer share` does the same from the command line, `agents-balancer receive` collects shares.
+
+### Fixed
+
+- Dragging projects to reorder them works in the app (Tauri's file-drop handler no longer eats it).
+- A session holds its place under the session ceiling only while it has work and 5 minutes after,
+  not for as long as the agent runs. Notes written with heredocs are not classified as builds.
+- Readable names: `npm ci` shows as Installing packages, an agent's headless Chrome as Browser (Chrome).
+
 ### Removed
 
 - Removed token usage, subscription limits, the Claude status line tap and the morning report.

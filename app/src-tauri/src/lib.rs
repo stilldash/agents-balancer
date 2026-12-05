@@ -200,6 +200,8 @@ fn ensure_panel(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         .decorations(false)
         .always_on_top(true)
         .skip_taskbar(true)
+        // Tauri's file-drop handler swallows HTML drag and drop; the page reorders projects by dragging.
+        .disable_drag_drop_handler()
         .visible(false);
     // macOS: a transparent window, so the page can round its own corners like a system popover.
     #[cfg(target_os = "macos")]
@@ -225,6 +227,7 @@ fn open_dashboard_window(app: &AppHandle) {
         .title("Agents Balancer")
         .inner_size(1180.0, 800.0)
         .min_inner_size(420.0, 560.0)
+        .disable_drag_drop_handler()
         .build();
 }
 

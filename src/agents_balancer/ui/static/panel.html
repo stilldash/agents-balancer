@@ -188,6 +188,13 @@ footer .sp{flex:1}
   <div class="note" id="lt"></div>
   <div style="padding:0 12px 12px;display:flex;gap:6px"><button class="btn" id="ltStart">Run load test</button><button class="btn" id="ltStop" hidden>Stop</button></div>
 </div>
+<div class="sec"><h2>Test data</h2><span id="shState"></span></div>
+<div class="card">
+  <div class="note" id="shNote">Everything the balancer records stays on this computer.</div>
+  <div class="srow"><div class="l"><b>Send automatically</b><span>Once a day, the last 7 days</span></div><button class="sw" role="switch" id="shAuto" aria-label="Send test data automatically"></button></div>
+  <div class="srow"><div class="l"><b>Developer address</b><span>Where shared tests go</span></div><input class="sel" id="shUrl" style="width:150px" placeholder="http://host:47821/share" aria-label="Developer address" spellcheck="false"></div>
+  <div style="padding:0 12px 12px;display:flex;gap:6px"><button class="btn" id="shBtn">Share test</button></div>
+</div>
 <div class="ver" id="ver"></div>
 </div>
 
@@ -297,7 +304,7 @@ function nowItems(s){
   }
   return items;
 }
-const TASKS = [[/\bcargo\b/,"Rust build"],[/\bxcodebuild\b/,"Xcode build"],[/\b(pytest|unittest)\b/,"Python tests"],[/\b(jest|vitest)\b/,"JS tests"],[/\b(npm|pnpm|yarn|bun)\b.*\bbuild\b/,"JS build"],[/\bblender\b/,"Blender render"],[/\bffmpeg\b/,"Video encode"],[/\bwhisper\b/,"Speech transcription"],[/\b(npm|pnpm|yarn|bun)\s+(ci|install|i|add)\b|\bpip\s+install\b/,"Installing packages"],[/\bswift\b/,"Swift build"],[/\bgo (build|test)\b/,"Go build"]];
+const TASKS = [[/\bcargo\b/,"Rust build"],[/\bxcodebuild\b/,"Xcode build"],[/\b(pytest|unittest)\b/,"Python tests"],[/\b(jest|vitest)\b/,"JS tests"],[/\b(npm|pnpm|yarn|bun)\b.*\bbuild\b/,"JS build"],[/Google Chrome|Chromium|chrome-headless|msedge|Microsoft Edge/,"Browser (Chrome)"],[/\bblender\b/,"Blender render"],[/\bffmpeg\b/,"Video encode"],[/\bwhisper\b/,"Speech transcription"],[/\b(npm|pnpm|yarn|bun)\s+(ci|install|i|add)\b|\bpip\s+install\b/,"Installing packages"],[/\bswift\b/,"Swift build"],[/\bgo (build|test)\b/,"Go build"]];
 function taskName(cmd){ for (const [re, n] of TASKS) if (re.test(cmd || "")) return n; const ws = (cmd || "").trim().replace(/^(\s*(cd|export|source)\s+[^;&|]*(&&|;))+/, "").split(/\s*(\|\||&&|\||;|2>|>)/)[0].split(/\s+/).filter(Boolean); if (ws.length) ws[0] = ws[0].split("/").pop(); return ws.slice(0, 2).join(" ").slice(0, 40) || "Heavy task"; }
 
 function renderNow(s){
@@ -388,6 +395,12 @@ function renderSettings(s){
     : `Last run: ${lt.done}/${lt.total} tasks` + (lt.wall_s ? ` in ${dur(lt.wall_s)}, lowest free memory ${lt.min_free_pct}%, swap +${lt.swap_growth_gb} GB, longest wait ${dur(lt.max_wait_s)}` : "") + (lt.why ? ` (${lt.why})` : "");
   $("ltStart").hidden = running; $("ltStop").hidden = !running;
   $("ltStart").textContent = lt.status === "idle" ? "Run load test" : "Run again";
+  const sh = s.share || {};
+  $("shAuto").setAttribute("aria-checked", String(!!sh.auto));
+  $("shNote").textContent = "Everything the balancer records stays on this computer" + (sh.since ? `, ${dur(Date.now()/1000 - sh.since)} so far` : "")
+    + ". Share test sends the last 7 days to the developers: memory and CPU samples, queue and pause events with the start of each heavy command, load-test results. No prompts or files; your home folder and user name are replaced.";
+  $("shState").textContent = sh.last ? "sent " + dur(Date.now()/1000 - sh.last) + " ago" : "";
+  if (document.activeElement !== $("shUrl") && sh.url !== undefined) $("shUrl").value = sh.url || "";
   $("ver").textContent = /^\d/.test(s.version || "") ? "Agents Balancer " + s.version : "";
 }
 function localStorageGet(k){ try { return localStorage.getItem("ab." + k); } catch(e){ return null; } }
@@ -422,6 +435,9 @@ $("ltStop").onclick = () => act("loadtest_stop", {});
 $("pauseAll").onclick = () => act(pausedAny ? "resume_all" : "pause_all", {});
 $("openDash").onclick = () => shell("dashboard", () => act("open_dashboard", {}, true));
 $("mQuit").onclick = () => shell("quit", () => window.close());
+$("shAuto").onclick = () => act("set_share", {auto: $("shAuto").getAttribute("aria-checked") !== "true"});
+$("shUrl").onchange = () => act("set_share", {url: $("shUrl").value});
+$("shBtn").onclick = () => act("share_test");
 $("enforce").onclick = () => act("set_enforce", {on: $("enforce").getAttribute("aria-checked") !== "true"});
 $("awLock").onclick = () => act("set_away_prefs", {on_lock: $("awLock").getAttribute("aria-checked") !== "true"});
 $("awNotify").onclick = () => act("set_away_prefs", {notify: $("awNotify").getAttribute("aria-checked") !== "true"});
