@@ -131,7 +131,9 @@ SHELL_TOOLS = {"bash", "shell", "exec_command", "unified_exec", "local_shell", "
 # one format; Gemini CLI names its events differently; Cursor gets a bare shell command.
 HOOKS = {
     "claude": {"harness": "claude-code", "prefix": "cc", "pre": {"PreToolUse"},
-               "post": {"PostToolUse", "PostToolUseFailure"}, "end": {"SessionEnd"}},
+               # An interrupted tool call (Esc) sends no PostToolUse; the end of the turn, or the next prompt,
+               # means nothing of this session runs in the foreground any more.
+               "post": {"PostToolUse", "PostToolUseFailure"}, "end": {"SessionEnd", "Stop", "UserPromptSubmit"}},
     "codex": {"harness": "codex", "prefix": "cx", "pre": {"PreToolUse"},
               "post": {"PostToolUse", "PostToolUseFailure"}, "end": {"SessionEnd"}},
     "gemini": {"harness": "gemini", "prefix": "gm", "pre": {"BeforeTool"}, "post": {"AfterTool"},

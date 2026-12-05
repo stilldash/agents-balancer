@@ -21,7 +21,7 @@ _OURS = re.compile(r"(?i)agents[-_]balancer(\.exe)?\"?\s+hook\s+claude")
 _OURS_SL = re.compile(r"(?i)agents[-_]balancer(\.exe)?\"?\s+statusline\b")
 MATCH = "Bash|mcp__blender__.*"
 EVENTS = {"PreToolUse": (MATCH, 3600), "PostToolUse": (MATCH, 30), "PostToolUseFailure": (MATCH, 30),
-          "SessionEnd": (None, 30)}
+          "SessionEnd": (None, 30), "Stop": (None, 30), "UserPromptSubmit": (None, 30)}
 
 
 def is_ours(command: str) -> bool:
