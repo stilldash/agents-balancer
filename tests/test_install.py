@@ -27,7 +27,7 @@ class SettingsMergeTests(unittest.TestCase):
         ours = s["hooks"]["PreToolUse"][1]
         self.assertEqual(ours["matcher"], "Bash|mcp__blender__.*")
         self.assertEqual(ours["hooks"][0]["timeout"], 3600)
-        for ev in ("PostToolUse", "PostToolUseFailure", "SessionEnd"):
+        for ev in ("PostToolUse", "PostToolUseFailure", "SessionEnd", "Stop", "UserPromptSubmit"):
             self.assertIn(ev, s["hooks"])
         self.assertTrue((d / "settings.json.bak-agents-balancer").exists())
         subprocess.run([sys.executable, MERGE, "uninstall", str(p)], check=True, capture_output=True)

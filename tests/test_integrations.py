@@ -48,6 +48,15 @@ class HookTests(unittest.TestCase):
         self.hook("claude", {**pre, "hook_event_name": "PostToolUse"})
         self.assertEqual(self.status()["leases"], {})
 
+    def test_claude_interrupted_call_is_freed_at_the_next_prompt(self):
+        pre = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": "s", "tool_use_id": "toolu_B",
+               "tool_input": {"command": "blender -b -P gen.py"}}
+        self.hook("claude", pre)
+        self.assertEqual(len(self.status()["leases"]), 1)
+        # Esc: no PostToolUse; the user's next message ends the old turn
+        self.hook("claude", {"hook_event_name": "UserPromptSubmit", "session_id": "s", "prompt": "go on"})
+        self.assertEqual(self.status()["leases"], {})
+
     def test_claude_second_blender_waits_then_denies(self):
         # Hook processes are short-lived; the lease owner is the long-lived agent (here: this test).
         cfg = Path(self.env["AGENTS_BALANCER_HOME"]) / "config.toml"
