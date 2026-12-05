@@ -281,15 +281,17 @@ function renderTiles(m){
   $("alert").hidden = !al.length; $("alert").innerHTML = al.join("<br>");
 }
 
+// Sessions without a project run in a temporary scratch folder; name them by their title instead.
+const place = (project, title) => /^scratch-\d{4}-/.test(project || "") ? (title || "No project") : (project || title || "");
 function nowItems(s){
   const q = s.queue || {}, items = [];
   const seen = new Set();
-  for (const r of q.running || []) { seen.add(r.session); items.push({kind:"run", h:r.harness, project:r.project, name:r.name || r.label, sub:`Running · ${dur(r.age_s)}`, session:r.session, sort:0}); }
+  for (const r of q.running || []) { seen.add(r.session); items.push({kind:"run", h:r.harness, project:place(r.project, r.task), name:r.name || r.label, sub:`Running · ${dur(r.age_s)}`, session:r.session, sort:0}); }
   let n = 0;
   (q.waiting || []).forEach((w, i) => {
     seen.add(w.session);
-    if (w.priority === "later") { items.push({kind:"later", h:w.harness, project:w.project, name:w.name || w.label, sub:"Later · starts when you step away", session:w.session, sort:50+i}); return; }
-    items.push({kind:"wait", h:w.harness, project:w.project, name:w.name || w.label, sub:n === 0 ? `Next · ${w.reason || "waiting for a slot"}` : `Waiting, #${n+1} · ${w.reason || ""}`, session:w.session, sort:1+i}); n++;
+    if (w.priority === "later") { items.push({kind:"later", h:w.harness, project:place(w.project, w.task), name:w.name || w.label, sub:"Later · starts when you step away", session:w.session, sort:50+i}); return; }
+    items.push({kind:"wait", h:w.harness, project:place(w.project, w.task), name:w.name || w.label, sub:n === 0 ? `Next · ${w.reason || "waiting for a slot"}` : `Waiting, #${n+1} · ${w.reason || ""}`, session:w.session, sort:1+i}); n++;
   });
   for (const [pid, p] of Object.entries(q.paused || {})) {
     const who = p.manual ? "you" : "the balancer";
@@ -300,7 +302,7 @@ function nowItems(s){
     if (!x.live || !(x.heavy||[]).length) continue;
     const key = ({"claude-code":"cc"}[x.harness] || x.harness) + ":" + x.id;
     if (seen.has(key)) continue;
-    items.push({kind:"run", h:x.harness, project:x.project, name:taskName(x.heavy[0]), sub:`Running · ${gb(x.mem_mb)}`, session:key, sort:0});
+    items.push({kind:"run", h:x.harness, project:place(x.project, x.title), name:taskName(x.heavy[0]), sub:`Running · ${gb(x.mem_mb)}`, session:key, sort:0});
   }
   return items;
 }
@@ -347,7 +349,7 @@ function renderIdle(s){
   $("idleToggle").textContent = idleOpen ? "Hide" : "See which";
   $("idleList").hidden = !idleOpen || !idle.length;
   if (idleOpen) $("idleList").innerHTML = idle.sort((a,b) => (b.mem_mb||0) - (a.mem_mb||0)).map(x =>
-    `<div class="row">${badge(x.harness)}<div style="min-width:0"><div class="nm"><span>${esc(x.title || x.project || x.id)}</span></div><div class="sub">${esc(x.project || "")}${x.last_active ? " · quiet for " + dur(Date.now()/1000 - x.last_active) : ""}</div></div><span class="faint" style="font-size:12px">${gb(x.mem_mb)}</span></div>`).join("");
+    `<div class="row">${badge(x.harness)}<div style="min-width:0"><div class="nm"><span>${esc(x.title || x.project || x.id)}</span></div><div class="sub">${esc(place(x.project, ""))}${x.last_active ? " · quiet for " + dur(Date.now()/1000 - x.last_active) : ""}</div></div><span class="faint" style="font-size:12px">${gb(x.mem_mb)}</span></div>`).join("");
 }
 
 function render(s){
