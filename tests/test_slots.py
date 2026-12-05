@@ -69,6 +69,28 @@ class SlotTests(unittest.TestCase):
         # an admitted session keeps going
         self.assertTrue(q.try_acquire("d", {"cpu_heavy": 1}, self.me, session="s1")["granted"])
 
+    def test_text_written_to_a_file_is_not_work(self):
+        from agents_balancer import config as cfgmod
+        from agents_balancer.slots import classify
+        cfg = cfgmod.load()
+        note = "cd /p && cat >> docs/notes.md <<'EOF'\n## Round 4\nran cargo build --release and xcodebuild test\nEOF"
+        self.assertIsNone(classify(cfg, "Bash", note))
+        self.assertIsNotNone(classify(cfg, "Bash", note + "\ncargo build --release"))
+        self.assertIsNotNone(classify(cfg, "Bash", "bash <<'EOF'\ncargo build --release\nEOF"))
+
+    def test_session_ceiling_frees_idle_sessions(self):
+        q = make_queue(general={"max_active_sessions": 2, "session_idle_seconds": 300}, capacity={"cpu_heavy": 10})
+        self.assertTrue(q.try_acquire("a", {"cpu_heavy": 1}, self.me, session="s1")["granted"])
+        self.assertTrue(q.try_acquire("b", {"cpu_heavy": 1}, self.me, session="s2")["granted"])
+        q.release("a"); q.release("b")
+        # just finished: both still hold their place
+        self.assertFalse(q.try_acquire("c", {"cpu_heavy": 1}, self.me, session="s3")["granted"])
+        with q._locked() as st:
+            for s in st["sessions"].values():
+                s["last"] -= 600
+        r = q.try_acquire("c", {"cpu_heavy": 1}, self.me, session="s3")
+        self.assertTrue(r["granted"], r)
+
     def test_gate_blocks_only_when_busy(self):
         low = metrics.Snapshot(time.time(), 2, 5, 0, 0, 100)  # warn + 5% free
         self.assertTrue(self.q.try_acquire("a", {"cpu_heavy": 1}, self.me, snap=low)["granted"],

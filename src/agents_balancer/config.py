@@ -21,6 +21,8 @@ DEFAULTS: dict = {
         # Soft ceiling: at most this many agent sessions may hold heavy work at once.
         # New sessions wait before their first heavy action. 0 disables the ceiling.
         "max_active_sessions": 4,
+        # A session that has held no heavy work for this long stops counting towards the ceiling.
+        "session_idle_seconds": 300,
         # A lease whose owner never reports back is dropped after this long.
         "lease_max_seconds": 4 * 3600,
         # A waiting client that stops polling for this long is forgotten.
