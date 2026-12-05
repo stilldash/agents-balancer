@@ -19,6 +19,7 @@ class SessionInfo:
     cpu_pct: float = 0.0
     mem_mb: float = 0.0
     heavy: list[str] = field(default_factory=list)
+    heavy_procs: list[dict] = field(default_factory=list)
     path: str | None = None
     priority: str | None = None
 

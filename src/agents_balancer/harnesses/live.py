@@ -38,6 +38,7 @@ class LiveProc:
     cpu_pct: float = 0.0
     mem_mb: float = 0.0
     heavy: list[str] = field(default_factory=list)
+    heavy_procs: list[dict] = field(default_factory=list)  # {pid, command, mem_mb, cpu_pct} per heavy process
 
 
 _WIN_ABS = re.compile(r"^[A-Za-z]:[\\/]")
@@ -166,6 +167,8 @@ def find(cfg: dict, procs: dict | None = None, cwd_fn: Callable[[int], str | Non
             lp.mem_mb += mb
             if c != pid and mb >= heavy_min:
                 lp.heavy.append(q.command[:120])
+                lp.heavy_procs.append({"pid": c, "command": q.command[:200], "mem_mb": round(mb, 1),
+                                       "cpu_pct": round(float(getattr(q, "cpu", 0.0) or 0.0), 1)})
         lp.cpu_pct = round(lp.cpu_pct, 1)
         lp.mem_mb = round(lp.mem_mb, 1)
         anc, seen, cur = [], set(), p.ppid
@@ -205,6 +208,7 @@ def attach(sessions: list[SessionInfo], lives: list[LiveProc], now: float | None
         s.cpu_pct = lp.cpu_pct
         s.mem_mb = lp.mem_mb
         s.heavy = list(lp.heavy)
+        s.heavy_procs = list(lp.heavy_procs)
         if lp.orca and s.harness == "pi":
             s.harness = "orca"
         if not s.cwd and lp.cwd:

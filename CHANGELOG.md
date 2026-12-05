@@ -12,6 +12,13 @@ All notable changes to this project are documented here. The format is based on
   user name replaced) and sends it to the developer address; "Send automatically" does it once a day.
   `agents-balancer share` does the same from the command line, `agents-balancer receive` collects shares.
 
+### Changed
+
+- The dashboard is grouped by session: one card per working session (title, project, agent, CPU and
+  memory, priority, Pause) with its tasks inside. Many processes of one kind show as one task with a
+  count (Python ×14) and open into a list with each process's CPU and memory. Idle and recent
+  sessions are listed below; machine tiles and slot use sit on the left.
+
 ### Fixed
 
 - Dragging projects to reorder them works in the app (Tauri's file-drop handler no longer eats it).
