@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Removed
+
+- Removed token usage, subscription limits, the Claude status line tap and the morning report.
+  `agents-balancer usage`, `limits` and `report` and the `balancer_report` MCP tool are gone, and
+  sessions no longer carry token counts. Connecting Claude Code again takes an old status line tap
+  out and puts your own status line back; until then `agents-balancer statusline --chain` only
+  passes through to it.
+
 ### Changed
 
 - Codex, Gemini CLI, Cursor and OpenCode can be connected in Settings, like Claude Code and pi: their
@@ -12,8 +20,6 @@ All notable changes to this project are documented here. The format is based on
 - The pi chip says pi and has the pi logo. On macOS the panel has rounded corners.
 - Agents show their real logos (Claude, Codex, Gemini, Cursor, OpenCode, Kimi, Z.ai, Hermes;
   from lobe-icons, MIT) instead of letters. Kimi, Z.ai and Hermes are listed as coming soon.
-- Connecting Claude Code also puts the limits tap in front of the status line, so Claude usage
-  limits show up in the panel. Your own status line is kept and still printed; disconnecting puts it back.
 - New app icon: the menu-bar eye on a graphite tile, ochre pupil. The panel logo and the site match.
 - Panel footer is four small icon buttons: dashboard, one pause/resume toggle, settings, quit.
   The duplicate settings gear and the ⋯ menu are gone.

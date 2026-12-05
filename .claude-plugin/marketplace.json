@@ -11,7 +11,7 @@
     {
       "name": "agents-balancer",
       "source": "./",
-      "description": "Queue heavy tool calls across agent sessions; memory/swap/thermal watchdog; usage and limits."
+      "description": "Queue heavy tool calls across agent sessions; memory/swap/thermal watchdog; sessions across harnesses."
     }
   ]
 }

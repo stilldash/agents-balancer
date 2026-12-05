@@ -1,4 +1,4 @@
-"""CLI commands: harnesses, sessions, usage, limits, statusline.
+"""CLI commands: harnesses, sessions, statusline.
 
 Kept import-light: `statusline` runs on every Claude Code status refresh.
 """
@@ -37,25 +37,6 @@ def ago(ts: float | None, now: float | None = None) -> str:
     if d < 2 * 86400:
         return f"{d / 3600:.0f}h ago"
     return f"{d / 86400:.0f}d ago"
-
-
-def until(ts: float | None, now: float | None = None) -> str:
-    if not ts:
-        return "-"
-    d = max(0, ts - (now or time.time()))
-    if d < 5400:
-        return f"in {int(d // 60)}m"
-    if d < 2 * 86400:
-        return f"in {d / 3600:.1f}h"
-    return f"in {d / 86400:.1f}d"
-
-
-def human(n: float) -> str:
-    n = float(n or 0)
-    for unit, div in (("G", 1e9), ("M", 1e6), ("k", 1e3)):
-        if abs(n) >= div:
-            return f"{n / div:.1f}{unit}"
-    return f"{n:.0f}"
 
 
 def table(rows: list[list[str]], header: list[str]) -> str:
@@ -112,55 +93,14 @@ def cmd_sessions(args, cfg) -> int:
         return 0
     rows = []
     for s in ss:
-        tokens = s.tokens_in + s.tokens_out + s.tokens_cache
         rows.append([s.harness, (s.project or "-")[:24], (s.title or "-")[:48],
                      f"pid {s.pids[0]}" if s.live and s.pids else ("yes" if s.live else ""),
                      f"{s.cpu_pct:.0f}%" if s.live else "", f"{s.mem_mb:.0f}M" if s.live else "",
-                     human(tokens) if tokens else "", ago(s.last_active, now)])
-    print(table(rows, ["harness", "project", "title", "live", "cpu", "mem", "tokens", "last active"]))
+                     ago(s.last_active, now)])
+    print(table(rows, ["harness", "project", "title", "live", "cpu", "mem", "last active"]))
     heavy = [(s, h) for s in ss for h in s.heavy]
     for s, h in heavy:
         print(f"  heavy under {s.harness} {s.project or s.id}: {h[:100]}")
-    return 0
-
-
-def cmd_usage(args, cfg) -> int:
-    from . import usage
-    u = usage(cfg, since_s=args.since)
-    if args.json:
-        print(json.dumps(u, indent=1))
-        return 0
-    rows = [[r["day"], r["harness"], r["model"], human(r["in"]), human(r["out"]), human(r["cache_read"]),
-             human(r["cache_write"]), human(r["total"]), f"${r['cost']:.2f}" if r["cost"] else ""] for r in u["by_day"]]
-    print(table(rows, ["day", "harness", "model", "in", "out", "cache read", "cache write", "total", "cost"]))
-    if u["by_harness"]:
-        print()
-        print(table([[h, human(r["in"]), human(r["out"]), human(r["cache_read"]), human(r["cache_write"]),
-                      human(r["total"])] for h, r in sorted(u["by_harness"].items())],
-                    ["harness", "in", "out", "cache read", "cache write", "total"]))
-    if u["claude_blocks"]:
-        print("\nClaude Code 5h blocks")
-        rows = [[time.strftime("%m-%d %H:%M", time.localtime(b["start"])), time.strftime("%H:%M", time.localtime(b["end"])),
-                 "active" if b["active"] else "", human(b["in"]), human(b["out"]), human(b["cache_read"]),
-                 human(b["cache_write"]), human(b["total"]), ", ".join(b["models"])[:40]] for b in u["claude_blocks"]]
-        print(table(rows, ["start", "end", "", "in", "out", "cache read", "cache write", "total", "models"]))
-    return 0
-
-
-def cmd_limits(args, cfg) -> int:
-    from . import limits
-    now = time.time()
-    lims = limits(cfg)
-    if args.json:
-        print(json.dumps([x.to_dict() for x in lims], indent=1))
-        return 0
-    if not lims:
-        print("no limits observed (Codex: run a session; Claude Code: set `agents-balancer statusline` "
-              "as the status line command)")
-        return 0
-    rows = [[x.harness, x.name, "-" if x.used_pct is None else f"{x.used_pct:.0f}%", until(x.resets_at, now),
-             x.plan or "", x.source, ago(x.observed_at, now)] for x in lims]
-    print(table(rows, ["harness", "window", "used", "resets", "plan", "source", "observed"]))
     return 0
 
 
@@ -187,17 +127,8 @@ def register(sub) -> None:
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_sessions)
 
-    u = sub.add_parser("usage", help="tokens per day/harness/model and Claude Code 5h blocks")
-    u.add_argument("--since", type=_duration, default=86400, help="e.g. 1d (default), 7d")
-    u.add_argument("--json", action="store_true")
-    u.set_defaults(func=cmd_usage)
-
-    lm = sub.add_parser("limits", help="subscription windows (Codex logs, Claude Code statusline tap)")
-    lm.add_argument("--json", action="store_true")
-    lm.set_defaults(func=cmd_limits)
-
-    st = sub.add_parser("statusline", help="Claude Code status line tap (reads its JSON on stdin)")
-    st.add_argument("--chain", help="status line command to run after the tap (gets the same stdin)")
+    st = sub.add_parser("statusline", help="compatibility: runs --chain with the same stdin (old Claude Code setups)")
+    st.add_argument("--chain", help="status line command to run (gets the same stdin)")
     st.set_defaults(func=cmd_statusline)
 
 

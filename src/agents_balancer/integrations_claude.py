@@ -4,9 +4,9 @@ Our entries are recognised by their command: `agents-balancer hook claude` (any 
 quoted, optionally `.exe`) or `... -m agents_balancer hook claude`. A backup is written next to the
 file before the first change (SETTINGS_JSON.bak-agents-balancer).
 
-Install also puts the statusline tap (`agents-balancer statusline`) in front of the status line:
-it is the only local source of the subscription limits. A status line the user already had is kept
-and still printed: `... statusline --chain '<their command>'`. Uninstall puts it back as it was.
+Older versions also put a status line tap (`agents-balancer statusline --chain '<their command>'`)
+in front of the user's status line. Install and uninstall both take it out again and put back the
+user's own command (or drop the key when there was none).
 """
 from __future__ import annotations
 
@@ -44,12 +44,6 @@ def chained(command: str) -> str | None:
     return parts[0] if len(parts) == 1 else None
 
 
-def statusline_command(hook_cmd: str, chain: str | None) -> str:
-    base = re.sub(r"\s+hook\s+claude\s*$", "", hook_cmd)
-    cmd = f"{base} statusline"
-    return f"{cmd} --chain {shlex.quote(chain)}" if chain else cmd
-
-
 def strip(settings: dict) -> dict:
     sl = settings.get("statusLine")
     if isinstance(sl, dict) and is_our_statusline(sl.get("command", "")):
@@ -78,11 +72,6 @@ def merged(settings: dict, action: str, command: str = "") -> dict:
     """Settings with our hooks removed, then (for install) added back with `command`."""
     settings = strip(json.loads(json.dumps(settings)))
     if action == "install":
-        sl = settings.get("statusLine")
-        prev = sl.get("command") if isinstance(sl, dict) and sl.get("type", "command") == "command" else None
-        if sl is None or prev:
-            settings["statusLine"] = {**(sl or {}), "type": "command",
-                                      "command": statusline_command(command, prev or None)}
         hooks = settings.setdefault("hooks", {})
         for ev, (matcher, timeout) in EVENTS.items():
             g = {"hooks": [{"type": "command", "command": command, "timeout": timeout}]}

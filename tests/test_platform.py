@@ -455,29 +455,34 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(json.loads(settings.read_text()), original)
         self.assertFalse(ext.exists() or ext.is_symlink())
 
-    def test_claude_statusline_tap_keeps_users_line(self):
-        hook = '"/opt/ab bin/agents-balancer" hook claude'
+    def test_claude_install_removes_old_statusline_tap(self):
+        settings = Path(os.environ["CLAUDE_SETTINGS"])
+        settings.parent.mkdir(parents=True)
         mine = {"type": "command", "command": "bash ~/.claude/my line.sh", "padding": 0}
-        s = integrations_claude.merged({"statusLine": mine}, "install", hook)
-        cmd = s["statusLine"]["command"]
-        self.assertTrue(integrations_claude.is_our_statusline(cmd), cmd)
-        self.assertEqual(integrations_claude.chained(cmd), mine["command"])
-        self.assertEqual(s["statusLine"]["padding"], 0)
-        again = integrations_claude.merged(s, "install", hook)  # idempotent, no double chain
-        self.assertEqual(again["statusLine"], s["statusLine"])
-        self.assertEqual(integrations_claude.merged(s, "uninstall")["statusLine"], mine)
-        bare = integrations_claude.merged({}, "install", hook)
-        self.assertEqual(bare["statusLine"]["command"], '"/opt/ab bin/agents-balancer" statusline')
-        self.assertNotIn("statusLine", integrations_claude.merged(bare, "uninstall"))
+        tap = dict(mine, command="\"/opt/ab bin/agents-balancer\" statusline --chain 'bash ~/.claude/my line.sh'")
+        settings.write_text(json.dumps({"model": "x", "statusLine": tap}))
+        rc, out = self.run_cli("install", "--only", "claude")
+        self.assertEqual(rc, 0, out)
+        s = json.loads(settings.read_text())
+        self.assertEqual(s["statusLine"], mine)  # the user's own line is back
+        self.assertTrue(integrations_claude.is_ours(s["hooks"]["PreToolUse"][0]["hooks"][0]["command"]))
+        # a tap without --chain (there was no status line before) is dropped; none is added
+        settings.write_text(json.dumps({"statusLine": {"type": "command", "command": "agents-balancer statusline"}}))
+        self.assertEqual(self.run_cli("install", "--only", "claude")[0], 0)
+        self.assertNotIn("statusLine", json.loads(settings.read_text()))
+        self.assertNotIn("statusLine", integrations_claude.merged({}, "install", "agents-balancer hook claude"))
 
     def test_statusline_chain_gets_same_stdin(self):
         from agents_balancer.harnesses import statusline
         payload = json.dumps({"session_id": "s1", "rate_limits": {"five_hour": {"used_percentage": 42}}}).encode()
         out = io.StringIO()
-        statusline.run({}, stdin=io.BytesIO(payload), stdout=out,
-                       chain=f'"{sys.executable}" -c "import sys; print(len(sys.stdin.read()))"')
-        self.assertEqual(out.getvalue().strip(), str(len(payload)))
-        self.assertEqual(statusline.limits()[0].used_pct, 42.0)
+        rc = statusline.run({}, stdin=io.BytesIO(payload), stdout=out,
+                            chain=f'"{sys.executable}" -c "import sys; print(len(sys.stdin.read()))"')
+        self.assertEqual((rc, out.getvalue().strip()), (0, str(len(payload))))
+        out = io.StringIO()  # no chain, broken input, failing command: never an error
+        self.assertEqual(statusline.run({}, stdin=io.BytesIO(b"\xff"), stdout=out), 0)
+        self.assertEqual(statusline.run({}, stdin=io.BytesIO(b""), stdout=out, chain="exit 3"), 0)
+        self.assertEqual(out.getvalue(), "")
 
     def test_install_uninstall_other_agents_keeps_user_hooks(self):
         env = {"CODEX_HOOKS": self.home / "codex" / "hooks.json", "GEMINI_SETTINGS": self.home / "gemini" / "settings.json",

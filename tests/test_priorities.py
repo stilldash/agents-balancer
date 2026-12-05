@@ -53,7 +53,6 @@ class PriorityTests(unittest.TestCase):
         st = priorities.load_state()["away"]
         self.assertIsNotNone(st["last_start"])
         self.assertIsNone(st["since"])
-        self.assertEqual(priorities.last_away_start(cfg), st["last_start"])
 
     def test_old_night_override_migrates(self):
         priorities._path().write_text(json.dumps({"overrides": {}, "night_override": True}))

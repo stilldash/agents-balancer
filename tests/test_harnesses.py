@@ -1,9 +1,8 @@
-"""Harness adapters, live-process mapping, limits, statusline tap, usage and the parse cache.
+"""Harness adapters, live-process mapping and the parse cache.
 
 All data comes from synthetic fake home dirs in tests/fixtures/harnesses (copied to a temp dir).
 """
 import hashlib
-import io
 import json
 import os
 import shutil
@@ -11,7 +10,6 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -20,11 +18,10 @@ from helpers import ROOT
 
 from agents_balancer import config as cfgmod
 from agents_balancer import harnesses
-from agents_balancer.harnesses import common, live, statusline
+from agents_balancer.harnesses import common, live
 from agents_balancer.harnesses.aider import ADAPTER as AIDER
 from agents_balancer.harnesses.claude_code import ADAPTER as CLAUDE
 from agents_balancer.harnesses.cli import parse_duration
-from agents_balancer.harnesses.codex import ADAPTER as CODEX
 from agents_balancer.harnesses.common import Ctx, Index
 from agents_balancer.harnesses.cursor import ADAPTER as CURSOR
 from agents_balancer.metrics import Proc
@@ -90,8 +87,6 @@ class ParserTests(FakeHome):
         self.assertEqual(s.project, "demo-alpha")
         self.assertEqual(s.title, "Demo: hello endpoint")  # custom title beats ai title and first prompt
         self.assertEqual(s.model, "claude-test-1")
-        # duplicate (message id, request id) counted once; the subagent file counts under the parent
-        self.assertEqual((s.tokens_in, s.tokens_out, s.tokens_cache), (16, 72, 3207))
         self.assertAlmostEqual(s.started, FIXED - 2 * 3600, delta=1)
         self.assertTrue(s.path.endswith(f"{SID}.jsonl"))
         self.assertFalse(s.live)
@@ -99,13 +94,11 @@ class ParserTests(FakeHome):
     def test_claude_first_prompt_title_skips_injected_text(self):
         s = self.by_id(self.sessions())[SID2]
         self.assertEqual(s.title, "Fix the flaky test")
-        self.assertEqual((s.tokens_in, s.tokens_out, s.tokens_cache), (100, 200, 700))
 
     def test_codex_session(self):
         s = self.by_id(self.sessions())[CID]
         self.assertEqual((s.harness, s.cwd, s.model), ("codex", "/tmp/demo-beta", "gpt-test-codex"))
         self.assertEqual(s.title, "Parser refactor")  # from session_index.jsonl
-        self.assertEqual((s.tokens_in, s.tokens_out, s.tokens_cache), (1600, 300, 1400))
 
     def test_codex_title_falls_back_to_first_prompt(self):
         os.unlink(self.home / ".codex" / "session_index.jsonl")
@@ -121,7 +114,6 @@ class ParserTests(FakeHome):
     def test_pi_session(self):
         s = self.by_id(self.sessions())[PID]
         self.assertEqual((s.harness, s.cwd, s.model, s.title), ("pi", "/tmp/demo-gamma", "qwen-test", "Readme summary"))
-        self.assertEqual((s.tokens_in, s.tokens_out, s.tokens_cache), (110, 35, 50))
 
     def test_pi_agent_dir_env(self):
         alt = self.tmp / "pi-agent"
@@ -133,14 +125,12 @@ class ParserTests(FakeHome):
         ss = self.by_id(harnesses.sessions(self.cfg, since_s=86400, procs={}, cwd_fn=lambda p: None, now=FIXED))
         oc = ss["ses_demo1"]
         self.assertEqual((oc.harness, oc.title, oc.cwd, oc.model), ("opencode", "Opencode demo", "/tmp/demo-delta", "oc-model"))
-        self.assertEqual((oc.tokens_in, oc.tokens_out, oc.tokens_cache), (7, 10, 10))
         g = ss["gem-demo-1"]
         self.assertEqual((g.harness, g.title, g.model), ("gemini", "List the files", "gemini-test"))
-        self.assertEqual((g.tokens_in, g.tokens_out, g.tokens_cache), (30, 10, 20))
         self.assertIsNone(g.cwd)  # project hash unknown without a hint
         ctx = Ctx(self.cfg, Index(None), 0, FIXED, hint_dirs={"/tmp/demo-zeta"})
         from agents_balancer.harnesses.gemini import ADAPTER as GEMINI
-        self.assertEqual(GEMINI.scan(ctx)[0][0].cwd, "/tmp/demo-zeta")
+        self.assertEqual(GEMINI.scan(ctx)[0].cwd, "/tmp/demo-zeta")
 
     def test_experimental_cursor(self):
         chat = self.home / ".cursor" / "chats" / hashlib.md5(b"/tmp/demo-eta").hexdigest() / "chat-1"
@@ -152,7 +142,7 @@ class ParserTests(FakeHome):
         con.commit()
         con.close()
         ctx = Ctx(self.cfg, Index(None), FIXED - 86400, FIXED, hint_dirs={"/tmp/demo-eta"})
-        (s, _), = CURSOR.scan(ctx)
+        s, = CURSOR.scan(ctx)
         self.assertEqual((s.id, s.title, s.cwd), ("chat-1", "Cursor demo chat", "/tmp/demo-eta"))
 
     def test_experimental_aider_only_in_known_dirs(self):
@@ -163,8 +153,8 @@ class ParserTests(FakeHome):
             "# aider chat started at 2026-01-02 09:00:00\n\n#### add a docstring to main\n\n"
             "> Tokens: 2.5k sent, 1k cache hit, 120 received. Cost: $0.01 message, $0.01 session.\n")
         self.assertEqual(AIDER.scan(Ctx(self.cfg, Index(None), 0, FIXED)), [])
-        (s, _), = AIDER.scan(Ctx(self.cfg, Index(None), 0, FIXED, hint_dirs={str(proj)}))
-        self.assertEqual((s.title, s.tokens_in, s.tokens_out, s.tokens_cache), ("add a docstring to main", 2500, 120, 1000))
+        s, = AIDER.scan(Ctx(self.cfg, Index(None), 0, FIXED, hint_dirs={str(proj)}))
+        self.assertEqual(s.title, "add a docstring to main")
 
     def test_broken_and_unknown_files_never_crash(self):
         d = self.home / ".claude" / "projects" / "-tmp-junk"
@@ -174,7 +164,7 @@ class ParserTests(FakeHome):
         (self.home / ".gemini" / "tmp" / "x" / "chats" / "session-bad.json").write_text("[]")
         ss = self.by_id(self.sessions())
         self.assertIn("junk", ss)
-        self.assertEqual(ss["junk"].tokens_in, 0)
+        self.assertIsNone(ss["junk"].model)
 
     def test_since_window_uses_mtime(self):
         self.assertEqual(self.sessions(since_s=60), [])
@@ -189,72 +179,6 @@ class ParserTests(FakeHome):
         self.assertTrue(d["opencode"]["experimental"])
         self.assertFalse(d["cursor"]["installed"] and not shutil.which("cursor-agent"))
         self.assertIn("orca", d)
-
-
-class LimitTests(FakeHome):
-    def test_codex_limits_and_expiry(self):
-        lims = {x.name: x for x in CODEX.limits(self.cfg, index=Index(None), now=FIXED)}
-        self.assertEqual(set(lims), {"5h", "weekly"})
-        self.assertEqual((lims["5h"].used_pct, lims["5h"].plan, lims["5h"].source), (20.0, "plus", "codex-log"))
-        self.assertEqual(lims["weekly"].window_minutes, 10080)
-        self.assertEqual(lims["5h"].resets_at, FIXED + 3600)
-        later = {x.name for x in CODEX.limits(self.cfg, index=Index(None), now=FIXED + 7200)}
-        self.assertEqual(later, {"weekly"})  # the 5h window rolled over
-
-    def test_statusline_record_and_expiry(self):
-        now = time.time()
-        payload = {"session_id": "s-1", "model": {"id": "claude-test-1"}, "cost": {"total_cost_usd": 1.25},
-                   "rate_limits": {"five_hour": {"used_percentage": 23.4, "resets_at": now + 3600},
-                                   "seven_day": {"used_percentage": 41, "resets_at": now + 86400},
-                                   "seven_day_opus": {"used_percentage": 5, "resets_at": now - 10}}}
-        statusline.record(payload)
-        stored = json.loads(statusline.store_path().read_text())
-        self.assertEqual(stored["sessions"]["s-1"]["cost_usd"], 1.25)
-        lims = {x.name: x for x in harnesses.limits(self.cfg) if x.harness == "claude-code"}
-        self.assertEqual(set(lims), {"5h", "weekly"})  # the expired window is dropped
-        self.assertEqual(lims["5h"].used_pct, 23.4)
-        self.assertEqual(lims["5h"].source, "claude-statusline")
-        # ISO resets_at works too
-        statusline.record({"rate_limits": {"five_hour": {"used_percentage": 1, "resets_at": "2000-01-01T00:00:00Z"}}})
-        self.assertEqual([x.name for x in harnesses.limits(self.cfg) if x.harness == "claude-code"], [])
-
-    def test_statusline_default_line_and_queue(self):
-        now = time.time()
-        (self.state).mkdir(parents=True, exist_ok=True)
-        (self.state / "state.json").write_text(json.dumps({"waiters": {"w1": {}}, "leases": {}}))
-        out = io.StringIO()
-        data = {"rate_limits": {"five_hour": {"used_percentage": 23, "resets_at": now + 600},
-                                "seven_day": {"used_percentage": 41.2, "resets_at": now + 6000}}}
-        rc = statusline.run(self.cfg, stdin=io.BytesIO(json.dumps(data).encode()), stdout=out)
-        self.assertEqual(rc, 0)
-        self.assertEqual(out.getvalue().strip(), "5h 23% · 7d 41% · queue 1 waiting")
-
-    def test_statusline_garbage_input_is_quiet(self):
-        out = io.StringIO()
-        self.assertEqual(statusline.run(self.cfg, stdin=io.BytesIO(b"\xff not json"), stdout=out), 0)
-        self.assertEqual(out.getvalue().strip(), "agents-balancer")
-
-    def test_statusline_chain(self):
-        cfg = dict(self.cfg, harnesses={"claude-code": {"statusline_chain":
-                                                       f"{sys.executable} -c \"import sys,json;"
-                                                       f"print('mine', json.load(sys.stdin)['session_id'])\""}})
-        out = io.StringIO()
-        data = {"session_id": "abc", "rate_limits": {"five_hour": {"used_percentage": 9, "resets_at": time.time() + 99}}}
-        statusline.run(cfg, stdin=io.BytesIO(json.dumps(data).encode()), stdout=out)
-        self.assertEqual(out.getvalue().strip(), "mine abc")
-        self.assertEqual([x.used_pct for x in statusline.limits()], [9.0])  # still recorded
-
-    def test_statusline_cli_end_to_end(self):
-        conf = self.tmp / "config.toml"
-        conf.write_text('[harnesses.claude-code]\nstatusline_chain = "echo chained"\n')
-        env = dict(self.env, AGENTS_BALANCER_CONFIG=str(conf))
-        data = {"session_id": "x", "rate_limits": {"five_hour": {"used_percentage": 50, "resets_at": time.time() + 99}}}
-        t = time.time()
-        r = subprocess.run([*CLI, "statusline"], input=json.dumps(data), capture_output=True, text=True, encoding="utf-8", env=env, timeout=20)
-        self.assertLess(time.time() - t, 5)
-        self.assertEqual((r.returncode, r.stdout.strip(), r.stderr), (0, "chained", ""))
-        r = subprocess.run([*CLI, "limits", "--json"], capture_output=True, text=True, encoding="utf-8", env=env, timeout=20)
-        self.assertEqual([x["used_pct"] for x in json.loads(r.stdout) if x["harness"] == "claude-code"], [50])
 
 
 class LiveTests(FakeHome):
@@ -347,7 +271,7 @@ class CacheTests(FakeHome):
         self.assertGreater(idx.stats["hit"], 3)
         main = self.home / ".claude" / "projects" / "-tmp-demo-alpha" / f"{SID}.jsonl"
         line = {"type": "assistant", "requestId": "req_99", "timestamp": "2026-01-02T11:50:00Z",
-                "message": {"id": "msg_99", "model": "claude-test-1", "usage": {"input_tokens": 1000, "output_tokens": 1}}}
+                "message": {"id": "msg_99", "model": "claude-test-2", "usage": {"input_tokens": 1000, "output_tokens": 1}}}
         with open(main, "a") as f:
             f.write(json.dumps(line) + "\n")
             f.write('{"type":"assistant","partial')  # incomplete line: read next time
@@ -356,7 +280,7 @@ class CacheTests(FakeHome):
         s = self.by_id(self.sessions(index=idx))[SID]
         idx.save()
         self.assertEqual(idx.stats["grow"], 1)
-        self.assertEqual(s.tokens_in, 1016)
+        self.assertEqual(s.model, "claude-test-2")  # read from the appended line
         os.unlink(self.home / ".claude" / "projects" / "-tmp-demo-epsilon" / f"{SID2}.jsonl")
         idx = Index(idx_path)
         self.sessions(index=idx)
@@ -376,27 +300,7 @@ class CacheTests(FakeHome):
             s = self.by_id(self.sessions(index=idx))[CID]
         self.assertGreater(idx.stats["partial"], 0)
         self.assertEqual(s.cwd, "/tmp/demo-beta")  # from the head
-        self.assertEqual(s.tokens_out, 300)  # cumulative total from the tail
-
-
-class UsageTests(FakeHome):
-    def test_usage_by_day_and_blocks(self):
-        u = harnesses.usage(self.cfg, since_s=86400, now=FIXED)
-        rows = {(r["harness"], r["model"]): r for r in u["by_day"]}
-        cc = rows[("claude-code", "claude-test-1")]
-        self.assertEqual((cc["in"], cc["out"], cc["cache_read"], cc["cache_write"]), (115, 270, 3300, 600))
-        self.assertEqual(rows[("claude-code", "claude-test-small")]["total"], 10)
-        self.assertEqual(u["by_harness"]["codex"]["in"], 1600)
-        self.assertAlmostEqual(rows[("pi", "qwen-test")]["cost"], 0.012)
-        blocks = u["claude_blocks"]
-        self.assertEqual([(b["start"], b["end"]) for b in blocks],
-                         [(FIXED - 10 * 3600, FIXED - 5 * 3600), (FIXED - 2 * 3600, FIXED + 3 * 3600)])
-        self.assertTrue(blocks[1]["active"])
-        self.assertEqual(blocks[1]["in"], 16)
-
-    def test_usage_window(self):
-        u = harnesses.usage(self.cfg, since_s=1800, now=FIXED)
-        self.assertEqual({r["harness"] for r in u["by_day"]}, {"claude-code"})  # only the 11:xx hour
+        self.assertEqual(idx.files[s.path]["st"]["last"], common.parse_ts("2026-01-02T10:15:00Z"))  # from the tail
 
 
 class DeepScanTests(FakeHome):
@@ -439,10 +343,14 @@ class CliTests(FakeHome):
         ss = json.loads(self.run_cli("sessions", "--since", "1d", "--json"))
         self.assertIn(SID, {s["id"] for s in ss})
         self.assertIn("Demo: hello endpoint", self.run_cli("sessions", "--since", "1d"))
-        self.assertIsInstance(json.loads(self.run_cli("usage", "--since", "1w", "--json"))["by_day"], list)
-        self.run_cli("usage", "--since", "1w")
-        self.run_cli("limits")
         self.assertIsInstance(json.loads(self.run_cli("harnesses", "--json"))["harnesses"], list)
+
+    def test_statusline_passes_stdin_through(self):
+        chain = f'"{sys.executable}" -c "import sys, json; print(\'mine\', json.load(sys.stdin)[\'session_id\'])"'
+        r = subprocess.run([*CLI, "statusline", "--chain", chain], input=json.dumps({"session_id": "abc"}),
+                           capture_output=True, text=True, encoding="utf-8", env=self.env, timeout=20)
+        self.assertEqual((r.returncode, r.stdout.strip(), r.stderr), (0, "mine abc", ""))
+        self.assertFalse((self.state / "limits").exists())  # nothing is stored any more
 
 
 if __name__ == "__main__":

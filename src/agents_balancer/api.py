@@ -93,9 +93,9 @@ def queue(cfg: dict) -> dict:
             "sessions_admitted": len(st["sessions"]), "max_sessions": cfg["general"]["max_active_sessions"]}
 
 
-# The slow parts of a snapshot (transcript scans, the report, hook checks) change slowly; the menu-bar
+# The slow parts of a snapshot (transcript scans, hook checks) change slowly; the menu-bar
 # icon polls every few seconds, so they are reused for a while instead of being rescanned each time.
-TTL = {"sessions": 15.0, "limits": 60.0, "report": 60.0, "integrations": 30.0, "accent": 30.0}
+TTL = {"sessions": 15.0, "integrations": 30.0, "accent": 30.0}
 _slow: dict = {}
 _slow_lock = threading.Lock()
 
@@ -116,10 +116,6 @@ def invalidate() -> None:
     """Forget the cached slow parts (after a user action, so the panel shows its effect)."""
     with _slow_lock:
         _slow.clear()
-
-
-def _limits(cfg: dict) -> list:
-    return _cached("limits", lambda: [lim.to_dict() for lim in harnesses.limits(cfg)])
 
 
 def _away(cfg: dict) -> dict:
@@ -149,9 +145,9 @@ def accent() -> int | None:
 
 
 def tray(cfg: dict) -> dict:
-    """What the menu-bar icon needs: machine, queue, away state and limits. No transcript scan."""
+    """What the menu-bar icon needs: machine, queue and away state. No transcript scan."""
     return {"version": __version__, "time": time.time(), "machine": machine(), "queue": queue(cfg),
-            "away": _away(cfg), "limits": _limits(cfg)}
+            "away": _away(cfg)}
 
 
 def snapshot(cfg: dict, sessions_since_s: float = 2 * 86400) -> dict:
@@ -160,16 +156,10 @@ def snapshot(cfg: dict, sessions_since_s: float = 2 * 86400) -> dict:
     out["sessions"] = _cached("sessions", lambda: [s.to_dict() for s in
                                                    harnesses.sessions(cfg, since_s=sessions_since_s)])
     _enrich(out["queue"], out["sessions"])
-    out["limits"] = _limits(cfg)
     out["priorities"] = priorities.describe(cfg)
     out["away"] = _away(cfg)
     from . import prefs
     out["enforce"] = prefs.enforce(cfg)
-    try:
-        from . import report
-        out["report"] = _cached("report", lambda: report.summary(cfg))
-    except ImportError:
-        out["report"] = {}
     try:
         from . import loadtest, service
         out["integrations"] = _cached("integrations", service.integration_status)

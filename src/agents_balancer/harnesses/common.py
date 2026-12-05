@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterable, Iterator
 
-INDEX_VERSION = 1
+INDEX_VERSION = 2  # 2: parser states no longer carry token counts
 BIG_FILE_BYTES = 256 * 2**20     # first read of a larger file: head + tail only
 HEAD_BYTES = 2 * 2**20
 TAIL_BYTES = 8 * 2**20
@@ -46,10 +46,6 @@ def parse_ts(v) -> float | None:
             d = d.replace(tzinfo=timezone.utc)
         return d.timestamp()
     return None
-
-
-def hour_key(ts: float) -> str:
-    return str(int(ts // 3600 * 3600))
 
 
 def clean_title(text) -> str | None:
@@ -88,22 +84,6 @@ def project_of(cwd: str | None) -> str | None:
             p = p.split(marker, 1)[0]
             break
     return os.path.basename(p) or p or None
-
-
-def add_bucket(state: dict, ts: float | None, model: str | None, vals: Iterable[int]) -> None:
-    """state['h'][hour][model] += [in, out, cache_read, cache_write] (+ cost when given)."""
-    if ts is None:
-        return
-    h = state.setdefault("h", {}).setdefault(hour_key(ts), {})
-    row = h.setdefault(model or "unknown", [0, 0, 0, 0])
-    for i, v in enumerate(vals):
-        if i >= len(row):
-            row.append(0)
-        row[i] += v or 0
-
-
-def iso_day(ts: float) -> str:
-    return time.strftime("%Y-%m-%d", time.localtime(ts))
 
 
 @dataclass

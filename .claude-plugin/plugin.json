@@ -1,7 +1,7 @@
 {
   "name": "agents-balancer",
   "version": "0.2.0",
-  "description": "Queue heavy tool calls (Blender, builds, generation) across all your agent sessions so the machine never swaps itself to death; shows memory, the queue, sessions and limits.",
+  "description": "Queue heavy tool calls (Blender, builds, generation) across all your agent sessions so the machine never swaps itself to death; shows memory, the queue and sessions.",
   "author": { "name": "agents-balancer contributors" },
   "license": "MIT",
   "keywords": ["resources", "memory", "queue", "parallel-sessions", "blender", "builds"]

@@ -8,7 +8,7 @@ Every tick:
 Priority comes from the lease whose owner the process runs under (later < low < normal < high), so
 later and low work is paused first. Processes the user paused by hand (`manual`) are never resumed
 or killed by the watchdog. With enforce, heavy processes of low/later leases are reniced. Every
-tick of `run()` appends one machine sample to <home>/samples.log for the morning report.
+tick of `run()` appends one machine sample to <home>/samples.log (the queue reads swap growth from it).
 
 Candidates are heavy processes that run *under* an agent session (claude / pi / orca) or under a
 `agents-balancer run` wrapper. Agent processes themselves, their ancestors and `never_touch` matches
@@ -256,7 +256,7 @@ class Watchdog:
             if path.exists() and path.stat().st_size > max_bytes:
                 os.replace(path, path.with_suffix(".log.1"))
             st = self.q.read()
-            # raw numbers (pressure 1/2/4, thermal 0-3), which report.summary aggregates
+            # raw numbers (pressure 1/2/4, thermal 0-3)
             row = {"t": round(time.time(), 1), "pressure": snap.pressure, "free_pct": round(snap.free_pct, 1),
                    "swap_gb": round(snap.swap_gb, 2), "thermal": snap.thermal,
                    "disk_free_gb": round(snap.disk_free_gb, 1),

@@ -2,7 +2,7 @@
 
 Each chat is a SQLite store. We list chats by directory and read the chat name from the `meta`
 table when that table exists (opened read-only and immutable, so nothing is written). The workspace
-hash is matched against known project dirs (md5). Token usage is not stored locally.
+hash is matched against known project dirs (md5).
 """
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ class Cursor(Adapter):
             out += list_files(r / "chats", ".db", max_depth=3, name_filter=lambda n: n == "store.db")
         return out
 
-    def scan(self, ctx: Ctx) -> list[tuple[SessionInfo, dict]]:
+    def scan(self, ctx: Ctx) -> list[SessionInfo]:
         out = []
         hashes = {hashlib.md5(d.encode()).hexdigest(): d for d in set(ctx.hint_dirs) | {os.getcwd()}}
         for ref in self.files(self.roots(ctx.cfg)):
@@ -71,9 +71,9 @@ class Cursor(Adapter):
                 continue
             meta = ctx.index.computed(ref, "cursor-chat/1", lambda p=ref.path: chat_meta(p))
             cwd = hashes.get(chat_dir.parent.name)
-            out.append((SessionInfo(harness=self.name, id=chat_dir.name, cwd=cwd, project=project_of(cwd),
+            out.append(SessionInfo(harness=self.name, id=chat_dir.name, cwd=cwd, project=project_of(cwd),
                                     title=clean_title(meta.get("name")), started=meta.get("created"),
-                                    last_active=mtime, model=meta.get("model"), path=ref.path), {}))
+                                    last_active=mtime, model=meta.get("model"), path=ref.path))
         return out
 
 

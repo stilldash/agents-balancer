@@ -2,7 +2,7 @@
 
 Documented layout: <project> is the sha256 of the project root (newer versions: a short name with
 a .project_root file). A chat file is {sessionId, startTime, lastUpdated, messages:[{type: "user" |
-"gemini", content, model, tokens:{input, output, cached, thoughts}, timestamp}]}. logs.json is a
+"gemini", content, model, timestamp}]}. logs.json is a
 list of {sessionId, type: "user", message, timestamp}. Not verified on a real install.
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .adapter import Adapter
 from .base import SessionInfo
-from .common import (Ctx, FileRef, add_bucket, clean_title, list_files, looks_synthetic, parse_ts,
+from .common import (Ctx, FileRef, clean_title, list_files, looks_synthetic, parse_ts,
                      project_of, text_of)
 
 
@@ -26,35 +26,21 @@ def _load(path: str):
         return None
 
 
-def _n(v) -> int:
-    return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
-
-
 def chat_stats(path: str) -> dict:
     d = _load(path)
     if not isinstance(d, dict):
         return {}
     st: dict = {"id": d.get("sessionId"), "started": parse_ts(d.get("startTime")),
-                "last": parse_ts(d.get("lastUpdated")), "tin": 0, "tout": 0, "tcr": 0, "tcw": 0}
+                "last": parse_ts(d.get("lastUpdated"))}
     for m in d.get("messages") or []:
         if not isinstance(m, dict):
             continue
-        ts = parse_ts(m.get("timestamp"))
         if m.get("type") == "user" and "title" not in st:
             t = m.get("content") if isinstance(m.get("content"), str) else text_of(m.get("content"))
             if t and not looks_synthetic(t):
                 st["title"] = clean_title(t)
-        tok = m.get("tokens")
-        if isinstance(tok, dict):
-            cached = _n(tok.get("cached"))
-            vals = [max(_n(tok.get("input")) - cached, 0), _n(tok.get("output")) + _n(tok.get("thoughts")), cached, 0]
-            model = m.get("model") if isinstance(m.get("model"), str) else None
-            if model:
-                st["model"] = model
-            st["tin"] += vals[0]
-            st["tout"] += vals[1]
-            st["tcr"] += vals[2]
-            add_bucket(st, ts, model, vals)
+        if isinstance(m.get("model"), str) and m["model"]:
+            st["model"] = m["model"]
     return st
 
 
@@ -88,7 +74,7 @@ class Gemini(Adapter):
                 return d
         return None
 
-    def scan(self, ctx: Ctx) -> list[tuple[SessionInfo, dict]]:
+    def scan(self, ctx: Ctx) -> list[SessionInfo]:
         out = []
         hints = set(ctx.hint_dirs) | {os.getcwd()}
         seen_ids: set[str] = set()
@@ -109,9 +95,8 @@ class Gemini(Adapter):
             s = SessionInfo(harness=self.name, id=sid, cwd=cwd, project=project_of(cwd) or proj_dir.name[:12],
                             title=st.get("title"), started=st.get("started"),
                             last_active=max(st.get("last") or 0, ref.mtime) or None, model=st.get("model"),
-                            tokens_in=st.get("tin", 0), tokens_out=st.get("tout", 0),
-                            tokens_cache=st.get("tcr", 0), path=ref.path)
-            out.append((s, st.get("h", {})))
+                            path=ref.path)
+            out.append(s)
         for ref in logs:  # sessions that only have prompts logged (no chat file)
             if not ctx.wanted(ref):
                 continue
@@ -132,7 +117,7 @@ class Gemini(Adapter):
                     s.last_active = max(s.last_active or 0, ts)
                 if s.title is None and isinstance(e.get("message"), str) and not looks_synthetic(e["message"]):
                     s.title = clean_title(e["message"])
-            out += [(s, {}) for s in by_id.values() if (s.last_active or 0) >= ctx.since_ts]
+            out += [s for s in by_id.values() if (s.last_active or 0) >= ctx.since_ts]
         return out
 
 

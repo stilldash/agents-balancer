@@ -67,7 +67,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("application/json", hdr["Content-Type"])
         snap = json.loads(body)
-        for key in ("machine", "queue", "sessions", "limits", "away", "report"):
+        for key in ("machine", "queue", "sessions", "away"):
             self.assertIn(key, snap)
         _req(f"{self.base}/api/snapshot?token={self.tok}")
         self.assertEqual(self.calls, 1)  # second request served from the cache
@@ -187,24 +187,18 @@ class ModelTests(unittest.TestCase):
 
     def test_icon_state(self):
         self.assertEqual(model.icon_state(None), model.WARN)
-        s = {"machine": {"pressure": "normal", "free_pct": 60, "thermal": "nominal"}, "queue": {}, "limits": []}
+        s = {"machine": {"pressure": "normal", "free_pct": 60, "thermal": "nominal"}, "queue": {}}
         self.assertEqual(model.icon_state(s), model.OK)
         s["queue"]["waiting"] = [{"id": "w"}]
         self.assertEqual(model.icon_state(s), model.WARN)
         s["queue"]["paused"] = {"123": {}}
         self.assertEqual(model.icon_state(s), model.CRITICAL)
         self.assertEqual(model.icon_state({"machine": {"pressure": "critical"}}), model.CRITICAL)
-        self.assertEqual(model.icon_state({"limits": [{"used_pct": 95}]}), model.WARN)
 
     def test_status_line(self):
         self.assertEqual(model.status_line(self.snap), "mem 41% free · 2 running · 2 waiting · 1 later")
         self.assertEqual(model.status_line({}), "no data yet")
         self.assertEqual(model.status_line({"machine": {}, "queue": {}}), "mem ? · 0 running · 0 waiting")
-
-    def test_limit_lines(self):
-        self.assertEqual(model.limit_lines(self.snap),
-                         ["Claude 5h 23% · 7d 41%", "Codex 5h 19% · wk 92%", "pi spend unknown"])
-        self.assertEqual(model.limit_lines({"limits": []}), [])
 
     def test_top_sessions_sorted_by_load(self):
         lines = model.top_session_lines(self.snap)
@@ -216,11 +210,10 @@ class ModelTests(unittest.TestCase):
 
     def test_gauge_and_title(self):
         g = model.gauge_levels(self.snap)
-        self.assertEqual(len(g), 3)
+        self.assertEqual(len(g), 2)
         self.assertAlmostEqual(g[0], 0.59)
         self.assertEqual(g[1], 1.0)  # someone is waiting
-        self.assertAlmostEqual(g[2], 0.92)
-        self.assertEqual(model.gauge_levels(None), [0.0, 0.0, 0.0])
+        self.assertEqual(model.gauge_levels(None), [0.0, 0.0])
         self.assertEqual(model.title_text(self.snap), "")
 
     def test_tray_state(self):
@@ -244,7 +237,6 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(model.fmt_duration(2 * 3600 + 13 * 60), "2h 13m")
         self.assertEqual(model.fmt_duration(3 * 86400), "3d")
         self.assertEqual(model.fmt_mem(512), "512 MB")
-        self.assertIn("resets in", model.resets_in({"resets_at": time.time() + 600}))
 
 
 class TrayIconTests(unittest.TestCase):
