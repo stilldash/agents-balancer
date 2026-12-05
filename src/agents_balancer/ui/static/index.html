@@ -141,6 +141,7 @@ const LOGOS = /*LOGOS*/{};
 const LOGO_OF = {"claude-code":"claude","claude":"claude","cc":"claude","codex":"codex","gemini":"gemini","gemini-cli":"gemini",
   "cursor":"cursor","opencode":"opencode","pi":"pi","orca":"pi"};
 const PREFIX = {cc:"claude-code"};
+const proj = p => /^scratch-\d{4}-/.test(p || "") ? "no project" : (p || "no project");
 const LEVELS = ["high","normal","low","later"];
 const RANK = {run:0, paused:1, wait:2, later:3};
 let snap = null, now = Date.now()/1000, busy = false, timer = null;
@@ -295,7 +296,7 @@ function cardHtml(c){
       : kinds.has("run") ? `<button class="btn" data-act="pause" data-h="${esc(x.harness)}" data-id="${esc(x.id)}" title="Pause its heavy processes (never the agent)">Pause</button>` : "";
     const started = x.started ? " · " + dur(now - x.started) : "";
     head = `<div class="sh">${badge(x.harness)}<div style="min-width:0"><div class="nm" title="${esc(x.title)}">${esc(x.title || x.project || x.id)}</div>`
-      + `<div class="sub">${esc(x.project || "no project")} · ${esc(agentName(x.harness))}${started}</div></div>`
+      + `<div class="sub">${esc(proj(x.project))} · ${esc(agentName(x.harness))}${started}</div></div>`
       + `<div class="ctl"><span class="load">${x.live ? `<b>${Math.round(x.cpu_pct || 0)}%</b> CPU · <b>${gb(x.mem_mb)}</b>` : ""}</span>${prioSelect(x)}${btn}</div></div>`;
   } else {
     head = `<div class="sh">${badge(c.harness)}<div style="min-width:0"><div class="nm">${c.harness ? esc(agentName(c.harness)) : "Not tied to a session"}</div>`
@@ -320,7 +321,7 @@ function cardHtml(c){
 function idleRow(x){
   const quiet = x.last_active ? "quiet for " + dur(now - x.last_active) : "";
   return `<div class="row">${badge(x.harness)}<div style="min-width:0"><div class="nm" title="${esc(x.title)}">${esc(x.title || x.project || x.id)}</div>`
-    + `<div class="sub">${esc(x.project || "no project")} · ${esc(agentName(x.harness))}${quiet ? " · " + quiet : ""}</div></div>`
+    + `<div class="sub">${esc(proj(x.project))} · ${esc(agentName(x.harness))}${quiet ? " · " + quiet : ""}</div></div>`
     + `<div class="ctl"><span class="load">${x.live ? gb(x.mem_mb) : ""}</span>${prioSelect(x)}</div></div>`;
 }
 
