@@ -98,7 +98,7 @@ class ServerTests(unittest.TestCase):
         self.assertIn("text/html", hdr["Content-Type"])
         self.assertIn(b"/api/snapshot", body)
         self.assertIn("frame-ancestors 'none'", hdr["Content-Security-Policy"])
-        self.assertNotIn(b"http://", body.replace(b"http://127.0.0.1", b""))  # no CDN
+        self.assertNotIn(b"http://", body.replace(b"http://127.0.0.1", b"").replace(b"http://www.w3.org/", b""))  # no CDN
 
 
     def test_panel_served(self):
