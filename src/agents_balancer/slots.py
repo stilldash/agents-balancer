@@ -100,8 +100,14 @@ class Queue:
         for wid, w in list(st["waiters"].items()):
             if not metrics.pid_alive(w["pid"]) or now - w["seen"] > gen["waiter_stale_seconds"]:
                 del st["waiters"][wid]
+        # A session counts towards the ceiling while it holds work and for a short grace period after,
+        # so a build-test loop keeps its place, but a session that finished long ago frees it.
+        holding = {l.get("session") for l in st["leases"].values()}
+        idle_s = gen.get("session_idle_seconds", 300)
         for sk, s in list(st["sessions"].items()):
-            if not metrics.pid_alive(s["pid"]):
+            if sk in holding:
+                s["last"] = now
+            if not metrics.pid_alive(s["pid"]) or (sk not in holding and now - s.get("last", s["since"]) > idle_s):
                 del st["sessions"][sk]
         for pid in list(st["paused"]):
             if not metrics.pid_alive(int(pid)):
@@ -273,7 +279,7 @@ class Queue:
                                      "created": now, "track": track, "waited": round(now - w["enqueued"], 1),
                                      "priority": w.get("priority", "normal"), "project": w.get("project", "")}
                 if session:
-                    st["sessions"].setdefault(session, {"pid": owner_pid, "since": now})
+                    st["sessions"].setdefault(session, {"pid": owner_pid, "since": now})["last"] = now
                 self.log("grant", lease=wid, label=label, demand=demand, waited=round(now - w["enqueued"], 1),
                          session=session, priority=w.get("priority", "normal"))
             return {"granted": ok, "reason": reason, "position": pos}
@@ -371,9 +377,40 @@ class Queue:
             st["paused"].pop(str(pid), None)
 
 
+_HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][\w-]*)\1")
+_DATA_CMDS = {"cat", "tee", "printf", "echo", "read"}
+
+
+def strip_data_heredocs(command: str) -> str:
+    """Drop heredoc bodies that are only text written to a file (`cat >> notes.md <<'EOF' ... EOF`), so a note
+    that mentions `cargo build` is not mistaken for a build. Bodies fed to an interpreter (`python3 - <<EOF`)
+    are kept: they are the program."""
+    if "<<" not in (command or ""):
+        return command
+    lines, out, i = command.split("\n"), [], 0
+    while i < len(lines):
+        line = lines[i]
+        out.append(line)
+        m = _HEREDOC.search(line)
+        i += 1
+        if not m:
+            continue
+        seg = re.split(r"&&|\|\||;|\|", line[:m.start()])[-1].split()
+        if not seg or seg[0].rsplit("/", 1)[-1] not in _DATA_CMDS:
+            continue
+        end = m.group(2)
+        while i < len(lines) and lines[i].strip() != end:
+            i += 1
+        if i < len(lines):
+            out.append(lines[i])
+            i += 1
+    return "\n".join(out)
+
+
 def classify(cfg: dict, tool: str, command: str = "") -> dict | None:
     """Return the first rule matching this tool call, or None for light work."""
     import fnmatch
+    command = strip_data_heredocs(command or "")
     if "agents-balancer" in command and re.search(r"\bagents-balancer\s+(run|offload)\b", command):
         return None  # already wrapped; the wrapper holds its own lease
     for rule in cfg["rules"]:

@@ -187,6 +187,7 @@ _TASKS: list[tuple[str, str]] = [
     (r"\b(?:jest|vitest|mocha|playwright\s+test)\b", "JS tests"),
     (r"\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b", "JS tests"),
     (r"\b(?:next|vite|webpack|turbo|nx)\s+build\b|\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?build\b", "JS build"),
+    (r"\b(?:npm|pnpm|yarn|bun)\s+(?:ci|install|i|add)\b|\bpip\s+install\b|\buv\s+(?:sync|pip\s+install)\b", "Installing packages"),
     (r"\btsc\b", "Type check"),
     (r"\bgo\s+test\b", "Go tests"),
     (r"\bgo\s+build\b", "Go build"),
@@ -209,5 +210,10 @@ def task_name(label: str | None) -> str:
         if re.search(pat, text):
             return name
     cmd = text.split(":", 1)[1].strip() if re.match(r"^[\w-]+:\s", text) else text
-    word = cmd.split()[0].rsplit("/", 1)[-1] if cmd.split() else ""
-    return word[:1].upper() + word[1:40] if word else "Heavy task"
+    # Unknown command: show its first two words as typed ("npm ci"), not a capitalised first word ("Npm").
+    cmd = re.sub(r"^(?:\s*(?:cd|export|source)\s+[^;&|]*(?:&&|;))+", "", cmd)
+    words = [w for w in re.split(r"\s+", re.split(r"\s*(?:\|\||&&|\||;|2>|>)", cmd)[0]) if w]
+    if words:
+        words[0] = words[0].rsplit("/", 1)[-1]
+    short = " ".join(words[:2])
+    return short[:40] if short else "Heavy task"

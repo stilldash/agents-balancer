@@ -306,8 +306,8 @@ function nowItems(s){
   }
   return items;
 }
-const TASKS = [[/\bcargo\b/,"Rust build"],[/\bxcodebuild\b/,"Xcode build"],[/\b(pytest|unittest)\b/,"Python tests"],[/\b(jest|vitest)\b/,"JS tests"],[/\b(npm|pnpm|yarn|bun)\b.*\bbuild\b/,"JS build"],[/\bblender\b/,"Blender render"],[/\bffmpeg\b/,"Video encode"],[/\bwhisper\b/,"Speech transcription"],[/\bswift\b/,"Swift build"],[/\bgo (build|test)\b/,"Go build"]];
-function taskName(cmd){ for (const [re, n] of TASKS) if (re.test(cmd || "")) return n; const w = (cmd || "").trim().split(/\s+/)[0].split("/").pop(); return w ? w[0].toUpperCase() + w.slice(1, 40) : "Heavy task"; }
+const TASKS = [[/\bcargo\b/,"Rust build"],[/\bxcodebuild\b/,"Xcode build"],[/\b(pytest|unittest)\b/,"Python tests"],[/\b(jest|vitest)\b/,"JS tests"],[/\b(npm|pnpm|yarn|bun)\b.*\bbuild\b/,"JS build"],[/\bblender\b/,"Blender render"],[/\bffmpeg\b/,"Video encode"],[/\bwhisper\b/,"Speech transcription"],[/\b(npm|pnpm|yarn|bun)\s+(ci|install|i|add)\b|\bpip\s+install\b/,"Installing packages"],[/\bswift\b/,"Swift build"],[/\bgo (build|test)\b/,"Go build"]];
+function taskName(cmd){ for (const [re, n] of TASKS) if (re.test(cmd || "")) return n; const ws = (cmd || "").trim().replace(/^(\s*(cd|export|source)\s+[^;&|]*(&&|;))+/, "").split(/\s*(\|\||&&|\||;|2>|>)/)[0].split(/\s+/).filter(Boolean); if (ws.length) ws[0] = ws[0].split("/").pop(); return ws.slice(0, 2).join(" ").slice(0, 40) || "Heavy task"; }
 
 function renderNow(s){
   const items = nowItems(s);
