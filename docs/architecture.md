@@ -11,10 +11,9 @@ there is no server process except the optional dashboard/tray and the watchdog s
    MCP clients
    any CLI (run)
                      harnesses/  — finds agent tools installed on this machine, their sessions on
-                                   disk, live agent processes and their load, usage and limits
+                                   disk, live agent processes and their load
                      api.py      — one read model for UI, MCP and CLI (`snapshot()`)
                      ui/         — dashboard (local HTTP, 127.0.0.1) + tray/menu-bar icon + app window
-                     report.py   — morning report from events.log
 ```
 
 ## Module ownership and contracts
@@ -49,32 +48,17 @@ class SessionInfo:
     started: float | None   # epoch seconds
     last_active: float | None
     model: str | None
-    tokens_in: int = 0
-    tokens_out: int = 0
-    tokens_cache: int = 0
     live: bool = False      # a running process belongs to it
     pids: list[int] = []
     cpu_pct: float = 0.0    # of the session's live process tree
     mem_mb: float = 0.0
     heavy: list[str] = []   # commands of heavy child processes
     path: str | None = None # session log file
-
-@dataclass
-class LimitInfo:
-    harness: str            # "codex", "claude-code", ...
-    name: str               # "5h", "weekly", "spend"
-    used_pct: float | None
-    resets_at: float | None
-    window_minutes: int | None
-    plan: str | None
-    source: str             # "codex-log", "claude-statusline", "estimate"
-    observed_at: float
 ```
 
 `harnesses.detect() -> list[dict]` (name, installed, data_dirs, sessions_count),
-`harnesses.sessions(cfg, since_s=7*86400, live_only=False) -> list[SessionInfo]`,
-`harnesses.limits(cfg) -> list[LimitInfo]`, `harnesses.usage(cfg, since_s) -> dict` (tokens per
-harness/model/day). CLI: `agents-balancer sessions`, `usage`, `harnesses`, `statusline`.
+`harnesses.sessions(cfg, since_s=7*86400, live_only=False) -> list[SessionInfo]`.
+CLI: `agents-balancer sessions`, `harnesses`.
 
 ### Priorities (`priorities.py`)
 Levels `high > normal > low > later` (`night` is read as `later`). Rules in config map
@@ -85,8 +69,8 @@ for `[away] idle_min` (macOS `ioreg`), or away mode forced on.
 The watchdog renices live agent trees to their level and pauses lower levels first.
 
 ### Read model (`api.py`)
-`snapshot(cfg) -> dict` with keys `machine`, `queue`, `sessions`, `limits`, `priorities`, `away`,
-`report`, `version`. All values are JSON-serialisable. UI, MCP and `status --json` use it.
+`snapshot(cfg) -> dict` with keys `machine`, `queue`, `sessions`, `priorities`, `away`,
+`version` (plus `enforce`, `integrations`, `loadtest` for the panel). All values are JSON-serialisable. UI, MCP and `status --json` use it.
 
 ### UI (`ui/`)
 `agents-balancer app` opens the dashboard window (pywebview if installed, otherwise the browser),

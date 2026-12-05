@@ -24,11 +24,10 @@ INSTRUCTIONS = (
 
 TOOLS = [
     {"name": "balancer_status",
-     "description": "Machine health (memory, swap, thermal), the heavy-work queue, live agent sessions and "
-                    "subscription limits.",
+     "description": "Machine health (memory, swap, thermal), the heavy-work queue and live agent sessions.",
      "inputSchema": {"type": "object", "properties": {
          "sections": {"type": "array", "items": {"type": "string",
-                                                 "enum": ["machine", "queue", "sessions", "limits", "away"]}}}}},
+                                                 "enum": ["machine", "queue", "sessions", "away"]}}}}},
     {"name": "balancer_acquire",
      "description": "Ask for a heavy-work slot. Returns granted=true with a lease id, or granted=false with the "
                     "queue position and reason; call again with the same lease id to keep your place.",
@@ -49,10 +48,6 @@ TOOLS = [
      "inputSchema": {"type": "object", "required": ["target", "level"], "properties": {
          "target": {"type": "string", "description": "session:<id> | project:<name> | harness:<name>"},
          "level": {"type": "string", "enum": list(priorities.LEVELS)}}}},
-    {"name": "balancer_report",
-     "description": "Report of heavy tasks, queue waits, watchdog pauses/kills and tokens since a time.",
-     "inputSchema": {"type": "object", "properties": {
-         "since": {"type": "string", "description": "12h | 90m | 2d | ISO time; default: start of the last away period"}}}},
 ]
 
 
@@ -66,7 +61,7 @@ class Server:
     def call(self, name: str, a: dict) -> dict:
         if name == "balancer_status":
             snap = api.snapshot(self.cfg)
-            want = a.get("sections") or ["machine", "queue", "sessions", "limits", "away"]
+            want = a.get("sections") or ["machine", "queue", "sessions", "away"]
             if "sessions" in snap:
                 snap["sessions"] = [s for s in snap["sessions"] if s.get("live")][:20]
             return {k: snap.get(k) for k in want}
@@ -97,10 +92,6 @@ class Server:
             return actions.release_lease(self.cfg, a["lease"])
         if name == "balancer_set_priority":
             return actions.set_priority(self.cfg, a["target"], a["level"])
-        if name == "balancer_report":
-            from . import report
-            r = report.summary(self.cfg, report.parse_since(a.get("since"), self.cfg))
-            return {"text": report.render(r), "data": r}
         raise KeyError(name)
 
     # ---------- JSON-RPC ----------

@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from typing import Iterator
 
-from .base import LimitInfo, SessionInfo
+from .base import SessionInfo
 from .common import Ctx, FileRef, Index
 
 
@@ -66,17 +66,12 @@ class Adapter:
     def session_keys(self, files: list[FileRef]) -> set[str]:
         return {f.path for f in files}
 
-    def scan(self, ctx: Ctx) -> list[tuple[SessionInfo, dict]]:
-        """(session, hourly buckets {hour_epoch: {model: [in, out, cache_read, cache_write]}})."""
+    def scan(self, ctx: Ctx) -> list[SessionInfo]:
         return []
 
     def iter_sessions(self, since_ts: float, cfg: dict | None = None, index: Index | None = None) -> Iterator[SessionInfo]:
         ctx = Ctx(cfg or {}, index or Index(None), since_ts)
-        for s, _ in self.scan(ctx):
-            yield s
-
-    def limits(self, cfg: dict | None = None) -> list[LimitInfo]:
-        return []
+        yield from self.scan(ctx)
 
 
 def env_path(var: str) -> Path | None:

@@ -2,8 +2,7 @@
 
 There is no central store, so only known project dirs are checked (cwds of other sessions, live
 aider processes, extra roots); nothing is crawled. Each history file becomes one session: the last
-"# aider chat started at ..." block gives the start time, its first "#### " line the title and its
-"> Tokens: X sent, Y received" lines the token counts.
+"# aider chat started at ..." block gives the start time and its first "#### " line the title.
 """
 from __future__ import annotations
 
@@ -19,12 +18,6 @@ from .common import Ctx, FileRef, clean_title, project_of
 HISTORY = ".aider.chat.history.md"
 TAIL_BYTES = 256 * 1024
 START_RX = re.compile(r"^# aider chat started at (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)", re.M)
-TOKENS_RX = re.compile(r"^> Tokens: ([\d.]+)(k?) sent(?:, ([\d.]+)(k?) cache write)?(?:, ([\d.]+)(k?) cache hit)?, "
-                       r"([\d.]+)(k?) received", re.M)
-
-
-def _k(n: str, k: str) -> int:
-    return int(float(n) * (1000 if k else 1)) if n else 0
 
 
 def history_stats(path: str) -> dict:
@@ -46,12 +39,6 @@ def history_stats(path: str) -> dict:
         if line.startswith("#### ") and line[5:].strip():
             st["title"] = clean_title(line[5:])
             break
-    tin = tout = tc = 0
-    for m in TOKENS_RX.finditer(block):
-        tin += _k(m.group(1), m.group(2))
-        tc += _k(m.group(3), m.group(4)) + _k(m.group(5), m.group(6))
-        tout += _k(m.group(7), m.group(8))
-    st.update(tin=tin, tout=tout, tcache=tc)
     return st
 
 
@@ -73,7 +60,7 @@ class Aider(Adapter):
         d["sessions_count"] = None
         return d
 
-    def scan(self, ctx: Ctx) -> list[tuple[SessionInfo, dict]]:
+    def scan(self, ctx: Ctx) -> list[SessionInfo]:
         out = []
         dirs = set(ctx.hint_dirs) | {str(r) for r in ctx.extra_roots()}
         for d in sorted(dirs):
@@ -86,10 +73,9 @@ class Aider(Adapter):
             if not ctx.wanted(ref):
                 continue
             st = ctx.index.computed(ref, "aider-history/1", lambda p=p: history_stats(p))
-            out.append((SessionInfo(harness=self.name, id="aider-" + hashlib.md5(p.encode()).hexdigest()[:12], cwd=d,
-                                    project=project_of(d), title=st.get("title"), started=st.get("started"),
-                                    last_active=ref.mtime, tokens_in=st.get("tin", 0), tokens_out=st.get("tout", 0),
-                                    tokens_cache=st.get("tcache", 0), path=p), {}))
+            out.append(SessionInfo(harness=self.name, id="aider-" + hashlib.md5(p.encode()).hexdigest()[:12], cwd=d,
+                                   project=project_of(d), title=st.get("title"), started=st.get("started"),
+                                   last_active=ref.mtime, path=p))
         return out
 
 

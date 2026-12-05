@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -118,14 +119,13 @@ class WatchdogTests(unittest.TestCase):
         self.assertIn(str(p.pid), self.q.read()["paused"])
 
     def test_samples_log(self):
-        from agents_balancer import report
         home = self.q.home
         wd = Watchdog(self.q, enforce=False, only_tree=99999999, log=lambda s: None)
         wd.run(interval=0.01, max_ticks=2)
         rows = (home / "samples.log").read_text().splitlines()
         self.assertEqual(len(rows), 2)
-        r = report.summary(self.q.cfg, time.time() - 60, home=home, with_harnesses=False)
-        self.assertEqual(r["machine"]["samples"], 2)
+        self.assertEqual(set(json.loads(rows[0])), {"t", "pressure", "free_pct", "swap_gb", "thermal",
+                                                    "disk_free_gb", "leases", "waiters", "paused"})
 
 
 if __name__ == "__main__":

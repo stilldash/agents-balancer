@@ -8,7 +8,7 @@ Each agent keeps its hooks in a JSON file:
 
 Our entries are recognised by their command (`agents-balancer hook <agent>`). A backup is written next to
 the file before the first change (FILE.bak-agents-balancer). Claude Code has its own module
-(integrations_claude.py) because it also carries the statusline tap.
+(integrations_claude.py) because it also cleans up the old status line tap.
 """
 from __future__ import annotations
 

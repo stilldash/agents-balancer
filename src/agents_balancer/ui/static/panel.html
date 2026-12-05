@@ -111,12 +111,6 @@ header .st.bad{color:var(--bad)}
 .srow .l b{display:block;font-weight:500}
 .srow .l span{display:block;font-size:11px;color:var(--faint)}
 .note{font-size:12px;color:var(--muted);line-height:1.45;padding:12px}
-.lim{padding:8px 12px;border-top:1px solid var(--sep)}
-.lim:first-child{border-top:0}
-.lim .top{display:flex;gap:6px;align-items:baseline;margin-bottom:4px;font-size:12.5px}
-.lim .top .n{flex:1}
-.lim .top .r{font-size:11px;color:var(--faint)}
-.lim.bad .p{color:var(--bad)}
 .ver{text-align:center;font-size:11px;color:var(--faint);padding:6px 0 10px}
 
 footer{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;align-items:center;padding:10px 12px;background:var(--bg);border-top:1px solid var(--line)}
@@ -189,8 +183,6 @@ footer .sp{flex:1}
   <div class="srow"><div class="l"><b>Pause heavy work when memory runs out</b><span id="enfSub">Off: the watchdog only records what it would do</span></div><button class="sw" role="switch" id="enforce" aria-label="Pause heavy work when memory runs out"></button></div>
   <div class="srow"><div class="l"><b>Watch even when the app is closed</b><span>A login service keeps the watchdog running</span></div><button class="btn" id="svcBtn">Turn on</button></div>
 </div>
-<div class="sec" id="limHead"><h2>Usage limits</h2></div>
-<div class="card" id="limits"></div>
 <div class="sec"><h2>Load test</h2><span id="ltState"></span></div>
 <div class="card">
   <div class="note" id="lt"></div>
@@ -222,7 +214,6 @@ const AGENTS = {"claude-code":["C","Claude Code"],"claude":["C","Claude Code"],"
 const LOGOS = /*LOGOS*/{};
 const LOGO_OF = {"claude-code":"claude","claude":"claude","cc":"claude","codex":"codex","gemini":"gemini","gemini-cli":"gemini",
   "cursor":"cursor","opencode":"opencode","pi":"pi","orca":"pi","kimi":"kimi","zai":"zai","hermes":"hermesagent"};
-const W = {"weekly":"week","week":"week","7d":"week","5h":"5 hours","spend":"spend","daily":"day","monthly":"month"};
 let snap = null, busy = false, idleOpen = false, pausedAny = false;
 // Neutral grays; the accent follows the macOS accent setting (blue when it is Multicolor).
 const ACCENTS = {"-1":["#8C8C8C","#989898"],0:["#E0383E","#FF5257"],1:["#F7821B","#F7821B"],2:["#FFC600","#FFC600"],3:["#62BA46","#62BA46"],4:["#007AFF","#0A84FF"],5:["#953D96","#A550A7"],6:["#F74F9E","#F74F9E"]};
@@ -390,15 +381,6 @@ function renderSettings(s){
   $("awLock").setAttribute("aria-checked", String(aw.on_lock !== false));
   $("awNotify").setAttribute("aria-checked", String(aw.notify !== false));
   if (document.activeElement !== $("awIdle")) $("awIdle").value = String(aw.idle_min ?? 15);
-  const lims = (s.limits || []).filter(l => l.used_pct != null);
-  const ccWait = (s.integrations || {}).claude && !lims.some(l => l.harness === "claude-code");
-  $("limHead").hidden = $("limits").hidden = !lims.length && !ccWait;
-  $("limits").innerHTML = (ccWait ? `<div class="note">Claude limits appear once Claude Code in a terminal refreshes its status line. The Claude desktop app does not share them.</div>` : "") + lims.map(l => {
-    const p = l.used_pct, cls = p >= 90 ? "bad" : "";
-    const rs = l.resets_at ? "resets in " + dur(l.resets_at - Date.now()/1000) : "";
-    const a = AGENTS[l.harness] || ["?", l.harness];
-    return `<div class="lim ${cls}"><div class="top"><span class="n">${esc(a[1])} · ${esc(W[l.name] || l.name)}</span><span class="r">${esc(rs)}</span><b class="p">${Math.round(p)}%</b></div><div class="bar"><i style="width:${Math.min(100,p)}%;${p >= 90 ? "background:var(--bad)" : ""}"></i></div></div>`;
-  }).join("");
   const lt = s.loadtest || {status:"idle"}, running = lt.status === "running";
   $("ltState").textContent = running ? "running" : "";
   $("lt").textContent = running ? `${lt.done||0} of ${lt.total} tasks done · ${lt.agents} fake agents, about ${lt.gb} GB each`

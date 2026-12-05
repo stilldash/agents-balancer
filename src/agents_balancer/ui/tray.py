@@ -17,16 +17,17 @@ REFRESH_S = 5.0
 
 
 def render_icon(snap: dict | None, size: int = 64):
-    """Three rounded bars (memory used, queue load, top limit) in the state colour."""
+    """Rounded bars (memory used, queue load) in the state colour."""
     from PIL import Image, ImageDraw
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     colour = model.COLORS[model.icon_state(snap)]
     track = colour + (70,)
     pad, gap = size // 8, size // 10
-    bw = (size - 2 * pad - 2 * gap) // 3
+    levels = model.gauge_levels(snap)
+    bw = (size - 2 * pad - (len(levels) - 1) * gap) // len(levels)
     top, bottom = pad, size - pad
-    for i, level in enumerate(model.gauge_levels(snap)):
+    for i, level in enumerate(levels):
         x0 = pad + i * (bw + gap)
         d.rounded_rectangle([x0, top, x0 + bw, bottom], radius=bw // 3, fill=track)
         h = max(bw, int((bottom - top) * max(level, 0.12)))
@@ -100,10 +101,8 @@ class Tray:
         snap = self.snap
         info = lambda text: Item(text, None, enabled=False)  # noqa: E731
         items = [info(model.status_line(snap)), info(model.gate_line(snap)), sep]
-        lims = model.limit_lines(snap)
-        items += [info(t) for t in lims] or [info("limits: no data")]
         tops = model.top_session_lines(snap)
-        items += [sep] + ([info(t) for t in tops] or [info("no live sessions")])
+        items += [info(t) for t in tops] or [info("no live sessions")]
         if self.last_msg:
             items += [sep, info(self.last_msg[:80])]
         items += [sep,

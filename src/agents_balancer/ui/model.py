@@ -4,8 +4,6 @@ Every function takes the dict produced by api.snapshot() and tolerates missing o
 """
 from __future__ import annotations
 
-import time
-
 OK, WARN, CRITICAL = "ok", "warn", "critical"
 
 COLORS = {OK: (52, 168, 83), WARN: (242, 153, 0), CRITICAL: (217, 48, 37)}
@@ -13,7 +11,6 @@ COLORS = {OK: (52, 168, 83), WARN: (242, 153, 0), CRITICAL: (217, 48, 37)}
 HARNESS_NAMES = {"claude-code": "Claude", "claude": "Claude", "codex": "Codex", "pi": "pi", "orca": "Orca",
                  "opencode": "OpenCode", "gemini": "Gemini", "gemini-cli": "Gemini", "cursor": "Cursor",
                  "aider": "Aider"}
-WINDOW_NAMES = {"weekly": "wk", "week": "wk", "daily": "day", "monthly": "mo"}
 
 
 def harness_name(h: str | None) -> str:
@@ -67,8 +64,7 @@ def icon_state(snap: dict | None) -> str:
     m, q = _m(snap), _q(snap)
     if m.get("pressure") == "critical" or m.get("thermal") in ("serious", "critical") or q.get("paused"):
         return CRITICAL
-    if (_waiting(q) or q.get("gate") or m.get("pressure") == "warn" or m.get("thermal") == "fair"
-            or any((lim.get("used_pct") or 0) >= 90 for lim in snap.get("limits") or [])):
+    if _waiting(q) or q.get("gate") or m.get("pressure") == "warn" or m.get("thermal") == "fair":
         return WARN
     return OK
 
@@ -96,9 +92,9 @@ def tray_state(snap: dict | None) -> str:
 
 
 def gauge_levels(snap: dict | None) -> list[float]:
-    """Three bars in [0, 1]: memory in use, queue load, highest subscription usage."""
+    """Two bars in [0, 1]: memory in use and queue load."""
     if not snap:
-        return [0.0, 0.0, 0.0]
+        return [0.0, 0.0]
     free = _m(snap).get("free_pct")
     mem = 1 - free / 100 if isinstance(free, (int, float)) else 0.0
     q = _q(snap)
@@ -106,9 +102,7 @@ def gauge_levels(snap: dict | None) -> list[float]:
     load = max([use.get(k, 0) / v for k, v in cap.items() if v] + [0.0])
     if _waiting(q):
         load = 1.0
-    lims = [lim.get("used_pct") for lim in snap.get("limits") or [] if lim.get("used_pct") is not None]
-    lim = max(lims) / 100 if lims else 0.0
-    return [min(1.0, max(0.0, x)) for x in (mem, load, lim)]
+    return [min(1.0, max(0.0, x)) for x in (mem, load)]
 
 
 def status_line(snap: dict | None) -> str:
@@ -133,17 +127,6 @@ def gate_line(snap: dict | None) -> str:
     return f"gate closed: {gate}" if gate else "gate open"
 
 
-def limit_lines(snap: dict | None) -> list[str]:
-    """One line per harness, e.g. "Claude 5h 23% · 7d 41%"."""
-    by: dict[str, list[str]] = {}
-    for lim in (snap or {}).get("limits") or []:
-        name = WINDOW_NAMES.get(lim.get("name") or "", lim.get("name") or "?")
-        used = lim.get("used_pct")
-        by.setdefault(harness_name(lim.get("harness")), []).append(
-            f"{name} {used:.0f}%" if isinstance(used, (int, float)) else f"{name} unknown")
-    return [f"{h} " + " · ".join(ws) for h, ws in by.items()]
-
-
 def load_key(s: dict) -> tuple:
     return (s.get("cpu_pct") or 0.0, s.get("mem_mb") or 0.0)
 
@@ -165,13 +148,6 @@ def title_text(snap: dict | None) -> str:
     """Menu-bar title next to the icon: none. The icon's shape carries the state; details are in the
     tooltip and the panel."""
     return ""
-
-
-def resets_in(lim: dict, now: float | None = None) -> str:
-    r = lim.get("resets_at")
-    if not r:
-        return ""
-    return "resets in " + fmt_duration(r - (now or time.time()))
 
 
 # ---------------- readable task names ----------------

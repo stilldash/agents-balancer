@@ -186,11 +186,6 @@ def _note_transition(st: dict, on: bool, now: float) -> None:
     _save(st)
 
 
-def last_away_start(cfg: dict, now: float | None = None) -> float:
-    """Start of the most recent away period (used by the report); 12 h ago if there was none."""
-    return load_state()["away"].get("last_start") or (now or time.time()) - 12 * 3600
-
-
 def away_status(cfg: dict) -> dict:
     active = away_active(cfg)
     st = load_state()

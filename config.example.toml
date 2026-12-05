@@ -52,9 +52,6 @@ run_when_idle = false        # also start later work while you are here when not
 [harnesses]
 extra_roots = []             # more directories with session logs (e.g. a synced copy); `harnesses --deep` finds candidates
 
-[harnesses.claude-code]
-# statusline_chain = "~/.claude/statusline.sh"   # your previous status line, printed by `agents-balancer statusline`
-
 [offload]                    # optional; see README "Offload"
 enabled = false
 host = "user@your-pc"        # ssh destination with key auth (e.g. a Tailscale name)

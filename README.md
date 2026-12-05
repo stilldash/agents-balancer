@@ -34,9 +34,7 @@ or pushed swap up by 3–4 GB (see [Benchmark](#benchmark)).
 | **Priorities and "while you're away"** | `high > normal > low > later`, per session, project, harness or command; drag projects in the panel to order them. `later` work waits until you step away: the screen locks or you are idle for 15 min (macOS). One notification when it is done. Under memory pressure the watchdog pauses lower priorities first. |
 | **Watchdog** | Every 10 s: available memory, pressure, swap and its growth, disk, thermal state. Ladder: pause the youngest heavy process under an agent → resume when calm → kill only if memory/disk is still critical. Never touches the agents themselves, local LLM servers or anything outside agent process trees. **Dry-run by default.** |
 | **Sessions across harnesses** | Finds Claude Code, Codex, pi, Orca, OpenCode, Gemini CLI and Cursor sessions on disk, maps live processes to them and shows which ones load the machine (CPU, memory, heavy children). `--deep` scans your home directory for session stores in non-default places. |
-| **Usage and limits** | Tokens per harness/model/day from local logs; subscription windows like CodexBar: Codex 5h/weekly from its session logs, Claude 5h/7-day through a status-line tap. Nothing leaves the machine. |
 | **Menu bar + app** | `agents-balancer tray` runs only the menu-bar/tray icon; `agents-balancer app` opens the full window; both use the same local dashboard (127.0.0.1, random port, per-run token). |
-| **Away report** | `agents-balancer report`: tasks that ran since you last stepped away, queue waits, pauses and kills, lowest memory, tokens, limits. |
 | **Offload (optional)** | Run declared heavy jobs on another machine over ssh (Windows or POSIX), falling back to the local queue when it is unreachable or busy. |
 
 ## Install
@@ -51,8 +49,8 @@ Download it from [balancer.stilldash.com](https://balancer.stilldash.com) or the
 - **Windows:** installer (`.exe`). Unsigned for now: SmartScreen → **More info** → **Run anyway**.
 - **Linux:** AppImage or `.deb`.
 
-Open it and click the icon in your menu bar (tray). The panel shows memory, the heavy-work queue,
-every agent session on the machine and your subscription limits. In **Settings → Agents**, click an
+Open it and click the icon in your menu bar (tray). The panel shows memory, the heavy-work queue
+and every agent session on the machine. In **Settings → Agents**, click an
 agent (Claude Code, Codex, Gemini, Cursor, OpenCode, pi) to add its hooks; click it again to remove them. The app runs the watchdog in dry-run while
 it is open, and **Open at login** in the icon's menu keeps it running. Everything the app does is
 the CLI below, bundled inside it.
@@ -68,8 +66,8 @@ agents-balancer tray               # menu-bar icon (needs the [tray] extra: uv t
 ```
 
 `agents-balancer install --print` shows what would change. `agents-balancer uninstall` reverses
-everything (removed files go to the Trash). Watch `agents-balancer status`, the tray and
-`agents-balancer report` for a day or two in dry-run, then `agents-balancer install --enforce`.
+everything (removed files go to the Trash). Watch `agents-balancer status` and the tray
+for a day or two in dry-run, then `agents-balancer install --enforce`.
 
 ### Try it: load test
 
@@ -80,7 +78,7 @@ agents-balancer loadtest --mode baseline  # the same work without the queue, for
 
 Or press **Run load test** in the panel. Each fake agent asks the queue for a slot and then runs a
 task that really allocates memory and burns a CPU core, so you can watch them queue, see the
-watchdog react and read the result in `agents-balancer report`. Only processes the test started are
+watchdog react and read the result in the panel. Only processes the test started are
 ever touched, and it stops itself if available memory drops below 5%.
 
 ### Per harness
@@ -96,31 +94,16 @@ ever touched, and it stops itself if available memory drops below 5%.
 | any MCP client | MCP server `agents-balancer mcp` (cooperative: the agent calls `balancer_acquire`) | add `{"command": "agents-balancer", "args": ["mcp"]}` to the client's MCP config |
 | scripts, Makefiles, anything | `agents-balancer run -- <command>` | — |
 
-All harnesses are *observed* (sessions, load, tokens, limits) whether or not they are balanced.
-
-Claude subscription limits come from Claude Code's status line. Connecting Claude Code (panel or
-`agents-balancer install --only claude`) puts the tap in front of it: it records the limits and
-still prints your own status line, kept as `--chain`:
-
-```jsonc
-// ~/.claude/settings.json
-"statusLine": { "type": "command", "command": "agents-balancer statusline --chain 'bash ~/.claude/statusline.sh'" }
-```
-
-Disconnecting restores your status line. Only Claude Code in a terminal runs a status line; the
-Claude desktop app does not, so its sessions add no limits.
+All harnesses are *observed* (sessions and their load) whether or not they are balanced.
 
 ## Everyday commands
 
 ```bash
 agents-balancer status                    # machine, queue, heavy processes
 agents-balancer sessions --live           # agent sessions by load, across harnesses
-agents-balancer limits                    # subscription windows (5h / weekly) per harness
-agents-balancer usage --since 1d          # tokens per harness and model
 agents-balancer priority set project:render-farm later
 agents-balancer priority set session:<id> high
 agents-balancer away on|off|auto          # force away mode or follow screen lock / idle
-agents-balancer report                    # since you last stepped away; --save writes a markdown file
 agents-balancer run -p low -- make -j8    # wrap any command
 ```
 
@@ -149,7 +132,7 @@ idle_min = 15
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
-| queue, hooks, MCP, priorities, report | ✓ | ✓ | ✓ |
+| queue, hooks, MCP, priorities | ✓ | ✓ | ✓ |
 | memory / swap / pressure | memorystatus, vm.swapusage | /proc/meminfo, PSI | GlobalMemoryStatusEx / psutil |
 | thermal | NSProcessInfo.thermalState | /sys/class/thermal | — |
 | pause / resume | SIGSTOP / SIGCONT | SIGSTOP / SIGCONT | NtSuspendProcess (psutil) |
@@ -245,7 +228,7 @@ Claude Code hook, memory budget, LLM-ordered queue), [load-lock](https://github.
 (counting semaphore for many harnesses via a daemon and MCP), [agent-locks](https://github.com/mfinean/agent-locks)
 (Linux, systemd memory caps), agentgc (Claude Code, core-count slots). agents-balancer differs in
 combining memory-aware admission with a pause/resume/kill watchdog, priorities with a "while you're away" mode,
-cross-harness session and limits tracking, and optional offload to another machine.
+cross-harness session tracking, and optional offload to another machine.
 
 ## Limitations
 
@@ -254,7 +237,6 @@ cross-harness session and limits tracking, and optional offload to another machi
 - Pausing a process does not free its memory; only the kill step does.
 - MCP clients cooperate voluntarily; only hooks (Claude Code, Codex, Gemini, Cursor, OpenCode, pi) enforce
   the queue. Some Cursor CLI builds ignore the user-level `~/.cursor/hooks.json`; the Cursor app reads it.
-- Claude limits are known only after a Claude Code session has drawn its status line.
 - Offload needs jobs that declare their inputs and outputs; it does not move arbitrary shell commands.
 
 ## License

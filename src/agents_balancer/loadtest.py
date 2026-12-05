@@ -8,8 +8,7 @@
 Each fake agent is a process that, per task, thinks for a moment, asks the queue for a slot
 (`mem_gb` = the task's size, `cpu_heavy` = 1) and then runs a hog: a child that allocates the memory
 (random bytes, so the OS cannot compress it away) and burns one CPU core. The menu-bar panel shows the
-agents queueing, the watchdog reacts to the pressure (dry-run unless enforce is on) and the morning
-report counts the tasks.
+agents queueing and the watchdog reacts to the pressure (dry-run unless enforce is on).
 
 Safety: only processes this command started are ever signalled. The run stops itself when available
 memory drops below 5 %, pressure stays critical for 20 s, swap grows by more than 4 GB, or it exceeds
