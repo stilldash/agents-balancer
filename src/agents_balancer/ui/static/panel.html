@@ -81,6 +81,14 @@ header .st.bad{color:var(--bad)}
 .pg.drag{opacity:.4}.pg.over{box-shadow:inset 0 2px 0 var(--accent)}
 .grp{display:flex;align-items:center;gap:6px;cursor:grab}
 .grp .hd{color:var(--faint);font-size:11px;letter-spacing:-1px}
+.grp .ld{margin-left:auto;font-weight:400;color:var(--faint)}
+.g.agent{border:1.5px solid var(--fill)}
+.tag{font-size:11px;color:var(--faint);white-space:nowrap}
+.tag.next{color:var(--warn);font-weight:600}
+.away{margin-top:12px}
+.away .hdr{display:flex;justify-content:space-between;align-items:baseline;padding:8px 12px 2px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.away .hdr span{font-weight:400;color:var(--faint)}
+.alert .act{display:block;margin-top:8px}
 .sw{width:36px;height:22px;border-radius:11px;border:0;background:var(--line);padding:2px;display:flex;flex:none}
 .sw::after{content:"";width:18px;height:18px;border-radius:9px;background:#fff;transition:transform .15s}
 .sw[aria-checked="true"]{background:var(--accent)}.sw[aria-checked="true"]::after{transform:translateX(14px)}
@@ -156,6 +164,7 @@ footer .sp{flex:1}
 <div class="guard" id="guard" hidden></div>
 <div class="sec"><h2>Now</h2><span id="nowCount"></span></div>
 <div class="card" id="now"></div>
+<div class="card away" id="awayZone" hidden><div class="hdr">While you're away<span id="awayWhen"></span></div><div id="awayList"></div></div>
 <div class="idle" id="idle" hidden><span id="idleText"></span><button class="link" id="idleToggle">See which</button></div>
 <div class="card idlelist" id="idleList" hidden></div>
 </div>
@@ -177,6 +186,12 @@ footer .sp{flex:1}
   <div class="srow"><div class="l"><b>Start when the screen locks</b></div><button class="sw" role="switch" id="awLock" aria-label="Start when the screen locks"></button></div>
   <div class="srow"><div class="l"><b>Or after I'm idle for</b></div><select class="sel" id="awIdle" aria-label="Idle time"><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="0">Never</option></select></div>
   <div class="srow"><div class="l"><b>Tell me when it's done</b><span>One notification, not one per task</span></div><button class="sw" role="switch" id="awNotify" aria-label="Tell me when it's done"></button></div>
+</div>
+<div class="sec"><h2>Limits</h2></div>
+<div class="card">
+  <div class="srow"><div class="l"><b>Hold heavy work above</b><span>Memory in use; new builds and tests wait</span></div><select class="sel" id="limMem" aria-label="Hold heavy work above"><option value="70">70% memory</option><option value="75">75% memory</option><option value="80">80% memory</option><option value="85">85% memory</option><option value="90">90% memory</option></select></div>
+  <div class="srow"><div class="l"><b>Sessions with heavy work at once</b><span>The rest wait their turn</span></div><select class="sel" id="limSes" aria-label="Sessions with heavy work at once"><option value="auto">Auto</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="6">6</option><option value="0">No limit</option></select></div>
+  <div class="srow"><div class="l"><b>Warn me when the disk has less than</b></div><select class="sel" id="limDisk" aria-label="Disk warning"><option value="20">20 GB</option><option value="50">50 GB</option><option value="10%">10%</option></select></div>
 </div>
 <div class="sec"><h2>Background</h2></div>
 <div class="card">
@@ -254,7 +269,7 @@ function shell(cmd, fallback){ if (IN_APP) location.href = "abapp://" + cmd; els
 
 // ---------------- main view ----------------
 const PRESSURE = {normal:["Normal",1,""], warn:["Elevated",2,"warn"], critical:["High",3,"bad"]};
-function renderTiles(m){
+function renderTiles(m, s){
   const [pv, segs, pcls] = PRESSURE[m.pressure] || ["–",0,""];
   $("tMem").className = "tile " + pcls;
   $("memV").textContent = pv;
@@ -268,7 +283,8 @@ function renderTiles(m){
   $("swapV").textContent = m.swap_gb != null ? m.swap_gb.toFixed(1) + " GB" : "–";
   $("swapTrend").textContent = m.swap_delta_gb == null ? "" : (m.swap_delta_gb >= 0.1 ? "↑ " : m.swap_delta_gb <= -0.1 ? "↓ " : "") + (Math.abs(m.swap_delta_gb) >= 0.1 ? Math.abs(m.swap_delta_gb).toFixed(1) + " GB" : "steady");
   $("swapD").textContent = growing ? `Growing: +${m.swap_delta_gb.toFixed(1)} GB in 10 min` : "Memory parked on disk";
-  const low = m.disk_free_gb != null && m.disk_free_gb < 20;
+  const dw = (s.limits || {}).disk_warn || "20";
+  const low = m.disk_free_gb != null && (dw.endsWith("%") ? m.disk_total_gb && m.disk_free_gb / m.disk_total_gb * 100 < parseFloat(dw) : m.disk_free_gb < parseFloat(dw));
   $("tDisk").className = "tile" + (low ? " bad" : "");
   $("diskV").textContent = m.disk_free_gb != null && m.disk_free_gb < 1e6 ? Math.round(m.disk_free_gb) + " GB" : "–";
   $("diskTotal").textContent = m.disk_total_gb ? "of " + m.disk_total_gb + " GB" : "";
@@ -278,6 +294,10 @@ function renderTiles(m){
   else if (m.pressure === "critical") al.push(`<b>Memory is tight.</b> New heavy work waits until it settles.`);
   if (low) al.push(`<b>Disk almost full:</b> ${Math.round(m.disk_free_gb)} GB left. Builds may fail when it runs out.`);
   if (["serious","critical"].includes(m.thermal)) al.push(`<b>The Mac is hot</b> and slowing itself down.`);
+  const quiet = (s.sessions || []).filter(x => x.live && !x.working && x.last_active && Date.now()/1000 - x.last_active >= 600);
+  const qmb = quiet.reduce((a, x) => a + (x.mem_mb || 0), 0);
+  const tightMem = (growing && m.swap_delta_gb >= 2) || m.pressure === "critical";
+  if (tightMem && quiet.length) al.push(`<button class="btn act" id="closeIdle" data-ids="${esc(quiet.map(x => x.id).join(","))}">${closeArmed ? `Close ${quiet.length} sessions? Chats stay saved. Click again` : `Close ${quiet.length} idle session${quiet.length === 1 ? "" : "s"} · ${gb(qmb)}`}</button>`);
   $("alert").hidden = !al.length; $("alert").innerHTML = al.join("<br>");
 }
 
@@ -289,6 +309,7 @@ function sessionLine(title, project, rest){
   const t = cleanTitle(title), head = /^scratch-\d{4}-/.test(project || "") ? "" : t;
   return [head ? "Session: " + head : "", ...rest].filter(Boolean).join(" · ");
 }
+const ORD = n => n + ({1:"st",2:"nd",3:"rd"}[n % 10 > 3 || [11,12,13].includes(n % 100) ? 0 : n % 10] || "th");
 function nowItems(s){
   const q = s.queue || {}, items = [];
   const seen = new Set();
@@ -296,8 +317,8 @@ function nowItems(s){
   let n = 0;
   (q.waiting || []).forEach((w, i) => {
     seen.add(w.session);
-    if (w.priority === "later") { items.push({kind:"later", h:w.harness, project:place(w.project, w.task), name:w.name || w.label, sub:"Later · starts when you step away", session:w.session, sort:50+i}); return; }
-    items.push({kind:"wait", h:w.harness, project:place(w.project, w.task), name:w.name || w.label, sub:n === 0 ? `Next · ${w.reason || "waiting for a slot"}` : `Waiting, #${n+1} · ${w.reason || ""}`, session:w.session, sort:1+i}); n++;
+    if (w.priority === "later") { items.push({kind:"later", h:w.harness, project:place(w.project, w.task), name:w.name || w.label, sub:[place(w.project, w.task), "the agent knows it waits"].filter(Boolean).join(" · "), session:w.session, sort:50+i}); return; }
+    items.push({kind:"wait", h:w.harness, project:place(w.project, w.task), name:w.name || w.label, tag: n === 0 ? "next" : ORD(n+1), sub:sessionLine(w.task, w.project, [w.reason || "waiting for a slot"]), session:w.session, sort:1+i}); n++;
   });
   for (const [pid, p] of Object.entries(q.paused || {})) {
     const who = p.manual ? "you" : "the balancer";
@@ -310,6 +331,14 @@ function nowItems(s){
     if (seen.has(key)) continue;
     const cmd = ((x.heavy_procs || [])[0] || {}).command || x.heavy[0];
     items.push({kind:"run", h:x.harness, project:place(x.project, x.title), name:taskName(cmd), sub:sessionLine(x.title, x.project, [what(cmd), gb(x.mem_mb)]), session:key, sort:0});
+    seen.add(key);
+  }
+  // every other session that is working right now: the agent itself is busy on a prompt
+  for (const x of s.sessions || []) {
+    if (!x.live || !x.working) continue;
+    const key = ({"claude-code":"cc"}[x.harness] || x.harness) + ":" + x.id;
+    if (seen.has(key)) continue;
+    items.push({kind:"agent", h:x.harness, project:place(x.project, x.title), name:cleanTitle(x.title) || "Working", sub:"Working" + (x.working_since ? " · " + dur(Date.now()/1000 - x.working_since) : ""), session:key, sort:200});
   }
   return items;
 }
@@ -329,7 +358,20 @@ function what(cmd){
 function taskName(cmd){ for (const [re, n] of TASKS) if (re.test(cmd || "")) return n; return what(cmd) || "Heavy task"; }
 
 function renderNow(s){
-  const items = nowItems(s);
+  const all = nowItems(s), items = all.filter(i => i.kind !== "later"), later = all.filter(i => i.kind === "later");
+  const load = new Map();
+  for (const x of s.sessions || []) {
+    if (!x.live || !x.working) continue;
+    const k = place(x.project, x.title) || "Other", l = load.get(k) || {cpu:0, mb:0};
+    l.cpu += x.cpu_pct || 0; l.mb += x.mem_mb || 0; load.set(k, l);
+  }
+  const aw = s.away || {};
+  $("awayZone").hidden = !later.length;
+  $("awayWhen").textContent = aw.active ? "running now" : ["Screen locked", aw.idle_min ? `or ${aw.idle_min} min idle` : ""].filter(Boolean).join(" ");
+  $("awayList").innerHTML = later.map(it => {
+    const sid = String(it.session || "").split(/:(.*)/s)[1];
+    return `<div class="row">${badge(it.h)}<div style="min-width:0"><div class="nm"><span class="g later" aria-hidden="true"></span><span>${esc(it.name)}</span>${it.kind === "wait" && it.tag && sid ? `<span class="tag${it.tag === "next" ? " next" : ""}">${it.tag}</span>` : ""}</div><div class="sub">${esc(it.sub)}</div></div>${sid ? `<button class="rb" data-act="set_priority" data-t="session:${esc(sid)}" data-l="normal">Run now</button>` : ""}</div>`;
+  }).join("");
   const groups = new Map();
   for (const it of items.sort((a,b) => a.sort - b.sort)) {
     const k = it.project || "Other";
@@ -341,7 +383,7 @@ function renderNow(s){
   let h = "";
   for (const proj of keys) {
     const rows = groups.get(proj);
-    h += `<div class="pg" draggable="${keys.length > 1}" data-p="${esc(proj)}"><div class="grp" title="${keys.length > 1 ? "Drag to change which project goes first" : ""}">${keys.length > 1 ? '<span class="hd" aria-hidden="true">⋮⋮</span>' : ""}${esc(proj)}</div>`;
+    h += `<div class="pg" draggable="${keys.length > 1}" data-p="${esc(proj)}"><div class="grp" title="${keys.length > 1 ? "Drag to change which project goes first" : ""}">${keys.length > 1 ? '<span class="hd" aria-hidden="true">⋮⋮</span>' : ""}${esc(proj)}${load.get(proj) ? `<span class="ld">${load.get(proj).cpu >= 10 ? (load.get(proj).cpu / 100).toFixed(1) + " cores · " : ""}${gb(load.get(proj).mb)}</span>` : ""}</div>`;
     for (const it of rows) {
       const [hk, sid] = String(it.session || "").split(/:(.*)/s);
       const harness = {cc:"claude-code"}[hk] || hk || it.h || "";
@@ -349,19 +391,19 @@ function renderNow(s){
       if (it.kind === "run" && sid) btn = `<button class="rb" data-act="pause_session" data-h="${esc(harness)}" data-s="${esc(sid)}">Pause</button>`;
       if (it.kind === "paused" && sid) btn = `<button class="rb" data-act="resume_session" data-h="${esc(harness)}" data-s="${esc(sid)}">Resume</button>`;
       if (it.kind === "wait" && sid) btn = `<button class="rb" data-act="set_priority" data-t="session:${esc(sid)}" data-l="later" title="Run it when you step away">Later</button>`;
-      if (it.kind === "later" && sid) btn = `<button class="rb" data-act="set_priority" data-t="session:${esc(sid)}" data-l="normal">Run now</button>`;
+      if (it.kind === "wait" && !btn && it.tag) btn = `<span class="tag${it.tag === "next" ? " next" : ""}">${it.tag}</span>`;
       h += `<div class="row">${badge(it.h || harness)}<div style="min-width:0"><div class="nm"><span class="g ${it.kind}" aria-hidden="true"></span><span>${esc(it.name)}</span></div><div class="sub ${it.kind === "wait" ? "wait" : ""}">${esc(it.sub)}</div></div>${btn}</div>`;
     }
     h += `</div>`;
   }
-  $("now").innerHTML = h || `<div class="empty">Nothing heavy is running. Builds, test suites and renders your agents start show up here.</div>`;
-  const run = items.filter(i => i.kind === "run").length, wait = items.filter(i => i.kind === "wait").length, paused = items.filter(i => i.kind === "paused").length, later = items.filter(i => i.kind === "later").length;
-  $("nowCount").textContent = items.length ? [run && run + " running", wait && wait + " waiting", paused && paused + " paused", later && later + " later"].filter(Boolean).join(" · ") : "";
-  return {run, wait, paused, later};
+  $("now").innerHTML = h || `<div class="empty">No agent is working right now. Sessions show up here while they work, with their builds, tests and renders.</div>`;
+  const run = items.filter(i => i.kind === "run").length, wait = items.filter(i => i.kind === "wait").length, paused = items.filter(i => i.kind === "paused").length, nLater = later.length, working = items.filter(i => i.kind === "agent").length;
+  $("nowCount").textContent = items.length ? [working && working + " working", run && run + " running", wait && wait + " waiting", paused && paused + " paused"].filter(Boolean).join(" · ") : "";
+  return {run, wait, paused, later: nLater, working};
 }
 
 function renderIdle(s){
-  const idle = (s.sessions || []).filter(x => x.live && !(x.heavy||[]).length && (x.cpu_pct || 0) < 5);
+  const idle = (s.sessions || []).filter(x => x.live && !x.working && !(x.heavy||[]).length);
   const mb = idle.reduce((a, x) => a + (x.mem_mb || 0), 0);
   $("idle").hidden = !idle.length;
   $("idleText").textContent = `${idle.length} idle session${idle.length === 1 ? " holds" : "s hold"} ${gb(mb)}`;
@@ -377,10 +419,10 @@ function render(s){
   pausedAny = Object.keys((s.queue || {}).paused || {}).length > 0;
   $("pauseIco").hidden = pausedAny; $("playIco").hidden = !pausedAny;
   $("pauseAll").title = $("pauseAll").ariaLabel = pausedAny ? "Resume everything paused" : "Pause all heavy work";
-  renderTiles(m);
+  renderTiles(m, s);
   const c = renderNow(s);
   renderIdle(s);
-  const parts = [c.run && c.run + " running", c.wait && c.wait + " waiting", c.paused && c.paused + " paused"].filter(Boolean);
+  const parts = [c.run && c.run + " running", c.wait && c.wait + " waiting", c.paused && c.paused + " paused", c.later && c.later + " saved for later"].filter(Boolean);
   if ((s.away || {}).active && c.later + c.run) parts.unshift("Away");
   const tight = m.pressure === "critical" || (m.swap_delta_gb || 0) >= 2;
   $("status").textContent = (tight ? "Memory is tight" + (parts.length ? " · " : "") : "") + (parts.join(" · ") || (tight ? "" : "All calm"));
@@ -422,6 +464,12 @@ function renderSettings(s){
     + ". Share test sends the last 7 days to the developers: memory and CPU samples, queue and pause events with the start of each heavy command, load-test results. No prompts or files; your home folder and user name are replaced.";
   $("shState").textContent = sh.last ? "sent " + dur(Date.now()/1000 - sh.last) + " ago" : "";
   if (document.activeElement !== $("shUrl") && sh.url !== undefined) $("shUrl").value = sh.url || "";
+  const lim = s.limits || {};
+  const setSel = (id, v) => { const el = $(id); if (document.activeElement === el || v == null) return; if (![...el.options].some(o => o.value === String(v))) el.add(new Option(id === "limMem" ? v + "% memory" : String(v), String(v))); el.value = String(v); };
+  setSel("limMem", lim.hold_mem_pct);
+  setSel("limSes", lim.max_sessions === lim.max_sessions_default ? "auto" : lim.max_sessions);
+  $("limSes").options[0].textContent = `Auto (${lim.max_sessions_default || 4})`;
+  setSel("limDisk", lim.disk_warn);
   $("ver").textContent = /^\d/.test(s.version || "") ? "Agents Balancer " + s.version : "";
 }
 function localStorageGet(k){ try { return localStorage.getItem("ab." + k); } catch(e){ return null; } }
@@ -438,6 +486,14 @@ async function refresh(){
 }
 
 // ---------------- events ----------------
+// Closing sessions takes a second click: the first one says what will happen.
+let closeArmed = false;
+document.addEventListener("click", (e) => {
+  const c = e.target.closest("#closeIdle");
+  if (!c) return;
+  if (!closeArmed) { closeArmed = true; if (snap) render(snap); setTimeout(() => { closeArmed = false; if (snap) render(snap); }, 5000); return; }
+  closeArmed = false; act("close_idle_sessions", {ids: (c.dataset.ids || "").split(",").filter(Boolean)});
+});
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]");
   if (b) act(b.dataset.act, b.dataset.t ? {target: b.dataset.t, level: b.dataset.l} : {harness: b.dataset.h, session_id: b.dataset.s});
@@ -463,6 +519,9 @@ $("enforce").onclick = () => act("set_enforce", {on: $("enforce").getAttribute("
 $("awLock").onclick = () => act("set_away_prefs", {on_lock: $("awLock").getAttribute("aria-checked") !== "true"});
 $("awNotify").onclick = () => act("set_away_prefs", {notify: $("awNotify").getAttribute("aria-checked") !== "true"});
 $("awIdle").onchange = () => act("set_away_prefs", {idle_min: Number($("awIdle").value)});
+$("limMem").onchange = () => act("set_limits", {hold_mem_pct: Number($("limMem").value)});
+$("limSes").onchange = () => act("set_limits", {max_sessions: $("limSes").value === "auto" ? "auto" : Number($("limSes").value)});
+$("limDisk").onchange = () => act("set_limits", {disk_warn: $("limDisk").value});
 // drag a project up or down: the order breaks ties inside a priority level
 let dragging = null;
 $("now").addEventListener("dragstart", (e) => { const g = e.target.closest(".pg"); if (!g) return; dragging = g; g.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", g.dataset.p); });

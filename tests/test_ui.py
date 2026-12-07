@@ -265,5 +265,27 @@ class TrayIconTests(unittest.TestCase):
         self.assertEqual(tray.run({}), 2)
 
 
+class WorkingTests(unittest.TestCase):
+    def test_mark_working(self):
+        from agents_balancer import api
+        now = 1000.0
+        q = {"turns": {"cc:a": 900.0}, "running": [{"session": "cc:b"}], "waiting": [], "paused": {}}
+        ss = [{"id": "a", "live": True, "last_active": 0}, {"id": "b", "live": True, "last_active": 0},
+              {"id": "c", "live": True, "last_active": 990}, {"id": "d", "live": True, "last_active": 0, "cpu_pct": 1},
+              {"id": "e", "live": False, "last_active": 999}]
+        got = {s["id"]: (s["working"], s["working_since"]) for s in api.mark_working(q, ss, now)}
+        self.assertEqual(got, {"a": (True, 900.0), "b": (True, None), "c": (True, None), "d": (False, None), "e": (False, None)})
+
+    def test_limits_from_panel(self):
+        from agents_balancer import config
+        cfg = config.load()
+        config.apply_limits(cfg, {"hold_mem_pct": 85, "max_sessions": 2, "disk_warn": "10%"})
+        self.assertEqual(config.limits(cfg)["hold_mem_pct"], 85)
+        self.assertEqual(cfg["gates"]["min_free_pct"], 15)
+        self.assertEqual(cfg["general"]["max_active_sessions"], 2)
+        self.assertEqual(config.limits(cfg)["disk_warn"], "10%")
+
+
 if __name__ == "__main__":
     unittest.main()
+

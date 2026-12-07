@@ -13,6 +13,13 @@ All notable changes to this project are documented here. The format is based on
   `agents-balancer share` does the same from the command line, `agents-balancer receive` collects shares.
 
 ### Changed
+- "Working" (panel and dashboard) lists every session that is working right now, not only ones running
+  something heavy. Claude Code turns are tracked from the prompt to Stop; other agents count while they
+  hold work, write to their transcript or use the processor.
+- Priority is a High / Normal / Low switch on working sessions, replacing the session/project drop-down.
+- Panel follows the design: project load in group headers, "next" / "2nd" on waiting work, work saved for
+  later in its own "While you're away" zone, and "Close N idle sessions" when memory is tight.
+- Settings has Limits: hold heavy work above N% memory, sessions with heavy work at once, disk warning.
 
 - The dashboard is grouped by session: one card per working session (title, project, agent, CPU and
   memory, priority, Pause) with its tasks inside. Many processes of one kind show as one task with a

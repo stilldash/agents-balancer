@@ -208,6 +208,8 @@ def cmd_hook(args, cfg) -> int:
         agent = metrics.find_agent_ancestor(cfg["watchdog"]["agent_process"])
         rule, ok = _pre_tool(cfg, q, tool, command, lid, session, agent, wait, harness=spec["harness"],
                              cwd=ev.get("cwd") or next(iter(ev.get("workspace_roots") or []), None))
+        if "Stop" in spec["end"]:
+            q.turn(session, True, agent)
         if not ok:
             print(json.dumps(_deny(args.agent, deny_text(rule, wait))))
         elif args.agent == "cursor":
@@ -217,6 +219,14 @@ def cmd_hook(args, cfg) -> int:
         q.release(lid, soft=True)
     elif name in spec["end"]:
         q.release_session(session)
+    # Agents that report the end of a turn (Claude's Stop) are working from the prompt until it.
+    if "Stop" in spec["end"]:
+        if name == "UserPromptSubmit":
+            q.turn(session, True, metrics.find_agent_ancestor(cfg["watchdog"]["agent_process"]))
+        elif name in spec["post"]:
+            q.turn(session, True)
+        elif name in spec["end"]:
+            q.turn(session, False)
     return 0
 
 

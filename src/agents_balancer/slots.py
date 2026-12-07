@@ -63,6 +63,7 @@ class Queue:
             st.setdefault("waiters", {})
             st.setdefault("sessions", {})
             st.setdefault("paused", {})
+            st.setdefault("turns", {})
             yield st
             tmp = self.state_path.with_suffix(".tmp")
             tmp.write_text(json.dumps(st, indent=1), encoding="utf-8")
@@ -112,6 +113,10 @@ class Queue:
         for pid in list(st["paused"]):
             if not metrics.pid_alive(int(pid)):
                 del st["paused"][pid]
+        # A turn whose agent died, or that never got its end event, stops counting after a while.
+        for sk, tr in list(st.get("turns", {}).items()):
+            if not metrics.pid_alive(tr.get("pid", 0)) or now - tr.get("seen", tr["since"]) > gen.get("turn_max_seconds", 3 * 3600):
+                del st["turns"][sk]
 
     @staticmethod
     def _tracked_alive(lease: dict, procs: dict) -> bool:
@@ -362,6 +367,21 @@ class Queue:
                     del st["waiters"][wid]
             self._gc(st)
         return n
+
+    # ---------- agent turns ----------
+    def turn(self, session: str, active: bool, pid: int = 0) -> None:
+        """Record that an agent is working on a prompt (from the prompt until it stops)."""
+        now = time.time()
+        with self._locked() as st:
+            if not active:
+                st["turns"].pop(session, None)
+                return
+            if session not in st["turns"] and not pid:
+                return
+            tr = st["turns"].setdefault(session, {"since": now, "pid": pid})
+            tr["seen"] = now
+            if pid:
+                tr["pid"] = pid
 
     def gc(self) -> None:
         with self._locked() as st:

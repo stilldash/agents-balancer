@@ -57,6 +57,16 @@ class HookTests(unittest.TestCase):
         self.hook("claude", {"hook_event_name": "UserPromptSubmit", "session_id": "s", "prompt": "go on"})
         self.assertEqual(self.status()["leases"], {})
 
+    def turns(self):
+        st = Path(self.env["AGENTS_BALANCER_HOME"]) / "state.json"
+        return json.loads(st.read_text()).get("turns", {}) if st.exists() else {}
+
+    def test_claude_turn_runs_from_prompt_to_stop(self):
+        self.hook("claude", {"hook_event_name": "UserPromptSubmit", "session_id": "t", "prompt": "hi"})
+        self.assertIn("cc:t", self.turns())
+        self.hook("claude", {"hook_event_name": "Stop", "session_id": "t"})
+        self.assertNotIn("cc:t", self.turns())
+
     def test_claude_second_blender_waits_then_denies(self):
         # Hook processes are short-lived; the lease owner is the long-lived agent (here: this test).
         cfg = Path(self.env["AGENTS_BALANCER_HOME"]) / "config.toml"

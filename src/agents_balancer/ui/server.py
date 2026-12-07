@@ -172,6 +172,50 @@ def _set_share(a: dict) -> dict:
     return {"ok": True, "message": "Address saved"}
 
 
+def _set_limits(cfg: dict, a: dict) -> dict:
+    from .. import config as cfgmod, prefs
+    lim = dict(prefs.load().get("limits") or {})
+    for k in ("hold_mem_pct", "max_sessions", "disk_warn"):
+        if k in a:
+            lim[k] = a[k]
+    if a.get("max_sessions") == "auto":
+        lim.pop("max_sessions", None)
+        cfg["general"]["max_active_sessions"] = cfgmod.DEFAULTS["general"]["max_active_sessions"]
+    prefs.save(limits=lim)
+    cfgmod.apply_limits(cfg, lim)
+    return {"ok": True, "message": "Limits saved"}
+
+
+def close_idle_sessions(cfg: dict, ids: list | None, min_quiet_s: float = 600) -> dict:
+    """Close agent sessions that sit idle and hold memory (the user asked for it in the panel).
+    Only sessions that are not working and have been quiet for a while; the agent process gets
+    SIGTERM, so the conversation stays on disk and can be resumed."""
+    import os
+    import signal
+    import time as _t
+    from .. import api, harnesses
+    now = _t.time()
+    snap_q = api.queue(cfg)
+    sessions = api.mark_working(snap_q, [s.to_dict() for s in harnesses.sessions(cfg, since_s=86400)], now)
+    want = set(map(str, ids)) if ids else None
+    closed, freed = 0, 0.0
+    for s in sessions:
+        if not s.get("live") or s.get("working") or (want is not None and str(s.get("id")) not in want):
+            continue
+        if now - (s.get("last_active") or now) < min_quiet_s:
+            continue
+        for pid in s.get("pids") or []:
+            try:
+                os.kill(int(pid), signal.SIGTERM)
+            except (OSError, ValueError):
+                continue
+        closed += 1
+        freed += s.get("mem_mb") or 0
+    if not closed:
+        return {"ok": False, "message": "No idle sessions to close"}
+    return {"ok": True, "message": f"Closed {closed} idle session{'s' if closed != 1 else ''}, about {freed / 1024:.1f} GB"}
+
+
 def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
     """Map UI action names onto actions.* (the same functions the CLI and MCP use)."""
 
@@ -201,6 +245,8 @@ def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
             "loadtest_stop": lambda: _loadtest().stop_running(),
             "share_test": lambda: __import__("agents_balancer.share", fromlist=["x"]).share(cfg),
             "set_share": lambda: _set_share(a),
+            "set_limits": lambda: _set_limits(cfg, a),
+            "close_idle_sessions": lambda: close_idle_sessions(cfg, a.get("ids")),
         }
         if name == "set_priority" and a.get("level") not in actions.LEVELS:
             return {"ok": False, "message": f"unknown level {a.get('level')!r}"}
