@@ -184,6 +184,17 @@ def _note_transition(st: dict, on: bool, now: float) -> None:
     else:
         return
     _save(st)
+    log_event("away-start" if on else "away-end", now)
+
+
+def log_event(event: str, t: float) -> None:
+    """Record an away transition in events.log, so the day view can shade the time you were away."""
+    try:
+        p = cfgmod.home() / "events.log"
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": round(t, 2), "event": event}) + "\n")
+    except OSError:
+        pass
 
 
 def away_status(cfg: dict) -> dict:
