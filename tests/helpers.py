@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 os.environ["AGENTS_BALANCER_FAKE_METRICS"] = "1,60,0,0,100"
 os.environ["AGENTS_BALANCER_NO_NOTIFY"] = "1"
+os.environ["AGENTS_BALANCER_NO_DISK_SCAN"] = "1"  # the snapshot must not walk the real disk in tests
 os.environ.setdefault("AGENTS_BALANCER_FAKE_PRESENCE", "0,0")
 os.environ["AGENTS_BALANCER_CONFIG"] = str(ROOT / "tests" / "no-such-config.toml")
 

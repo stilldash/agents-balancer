@@ -256,7 +256,7 @@ class Queue:
     # ---------- public API ----------
     def try_acquire(self, wid: str, demand: dict, owner_pid: int, *, label: str = "", session: str = "",
                     track: str = "", client_pid: int | None = None, snap: metrics.Snapshot | None = None,
-                    priority: str = "normal", project: str = "") -> dict:
+                    priority: str = "normal", project: str = "", cwd: str = "") -> dict:
         """Register/refresh waiter `wid`; grant it if possible. Returns {granted, reason, position}."""
         snap = snap or metrics.snapshot()
         priority = priorities.normalize(priority)
@@ -267,7 +267,7 @@ class Queue:
             if w is None:
                 w = st["waiters"][wid] = {"demand": demand, "pid": client_pid or os.getpid(), "owner_pid": owner_pid,
                                           "label": label, "session": session, "enqueued": now, "track": track,
-                                          "priority": priority, "project": project}
+                                          "priority": priority, "project": project, "cwd": cwd}
                 self.log("enqueue", waiter=wid, label=label, demand=demand, session=session, priority=priority)
             w["seen"] = now
             ok, reason = self._decide(st, wid, snap)
@@ -277,7 +277,8 @@ class Queue:
                 del st["waiters"][wid]
                 st["leases"][wid] = {"demand": demand, "owner_pid": owner_pid, "label": label, "session": session,
                                      "created": now, "track": track, "waited": round(now - w["enqueued"], 1),
-                                     "priority": w.get("priority", "normal"), "project": w.get("project", "")}
+                                     "priority": w.get("priority", "normal"), "project": w.get("project", ""),
+                                     "cwd": w.get("cwd", "")}
                 if session:
                     st["sessions"].setdefault(session, {"pid": owner_pid, "since": now})["last"] = now
                 self.log("grant", lease=wid, label=label, demand=demand, waited=round(now - w["enqueued"], 1),
@@ -286,14 +287,14 @@ class Queue:
 
     def acquire(self, demand: dict, owner_pid: int, *, label: str = "", session: str = "", track: str = "",
                 timeout: float | None = None, poll: float = 1.0, on_wait=None, lease_id: str | None = None,
-                priority: str = "normal", project: str = "") -> str | None:
+                priority: str = "normal", project: str = "", cwd: str = "") -> str | None:
         """Block until granted. Returns lease id, or None on timeout."""
         wid = lease_id or uuid.uuid4().hex[:12]
         start = time.time()
         last_reason = None
         while True:
             r = self.try_acquire(wid, demand, owner_pid, label=label, session=session, track=track, priority=priority,
-                                 project=project)
+                                 project=project, cwd=cwd)
             if r["granted"]:
                 return wid
             if on_wait and r["reason"] != last_reason:

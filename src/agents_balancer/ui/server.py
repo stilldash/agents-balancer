@@ -104,6 +104,11 @@ def _loadtest():
     return loadtest
 
 
+def _disk():
+    from .. import disk
+    return disk
+
+
 def _captured(fn) -> tuple[list[str], object]:
     lines: list[str] = []
     r = fn(lambda *x: lines.append(" ".join(str(i) for i in x).strip()))
@@ -201,6 +206,9 @@ def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
             "loadtest_stop": lambda: _loadtest().stop_running(),
             "share_test": lambda: __import__("agents_balancer.share", fromlist=["x"]).share(cfg),
             "set_share": lambda: _set_share(a),
+            "disk_clean": lambda: _disk().clean(cfg, [str(x) for x in (a.get("ids") or [])]),
+            "disk_scan": lambda: _disk().rescan(cfg),
+            "disk_cleanup_agent": lambda: _disk().cleanup_agent(cfg),
         }
         if name == "set_priority" and a.get("level") not in actions.LEVELS:
             return {"ok": False, "message": f"unknown level {a.get('level')!r}"}

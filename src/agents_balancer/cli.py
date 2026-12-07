@@ -47,7 +47,7 @@ def cmd_run(args, cfg) -> int:
     level = args.priority or priorities.level_for(cfg, harness="cli", session=session or None, cwd=os.getcwd(),
                                                   command=" ".join(cmd))
     lid = q.acquire(demand, os.getpid(), label=args.label or " ".join(cmd)[:80], session=session,
-                    timeout=args.timeout, priority=level, project=os.path.basename(os.getcwd()),
+                    timeout=args.timeout, priority=level, project=os.path.basename(os.getcwd()), cwd=os.getcwd(),
                     on_wait=(None if args.quiet else
                                                    lambda r: eprint(f"agents-balancer: waiting (#{r['position']}): {r['reason']}")))
     if lid is None:
@@ -115,7 +115,7 @@ def _pre_tool(cfg, q, tool: str, command: str, lid: str, session: str, agent: in
     level = priorities.level_for(cfg, harness=harness, session=sid, cwd=cwd, command=command, lease=lid)
     got = q.acquire(dict(rule["demand"]), agent, label=f"{rule['name']}: {command or tool}"[:100],
                     session=session, track=rule.get("process", ""), timeout=wait, lease_id=lid, priority=level,
-                    project=os.path.basename((cwd or "").rstrip("/\\")),
+                    project=os.path.basename((cwd or "").rstrip("/\\")), cwd=cwd or "",
                     on_wait=lambda r: eprint(f"agents-balancer: waiting (#{r['position']}): {r['reason']}"))
     return rule, got is not None
 
@@ -348,7 +348,7 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
-EXTENSIONS = ["service", "harnesses.cli", "ui.cli", "priorities", "mcp_server", "loadtest", "ui.appserver", "share"]
+EXTENSIONS = ["service", "harnesses.cli", "ui.cli", "priorities", "mcp_server", "loadtest", "ui.appserver", "share", "disk"]
 
 
 def _utf8_stdio() -> None:
