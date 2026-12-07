@@ -287,7 +287,7 @@ class Queue:
                 if session:
                     st["sessions"].setdefault(session, {"pid": owner_pid, "since": now})["last"] = now
                 self.log("grant", lease=wid, label=label, demand=demand, waited=round(now - w["enqueued"], 1),
-                         session=session, priority=w.get("priority", "normal"))
+                         session=session, priority=w.get("priority", "normal"), project=w.get("project", ""))
             return {"granted": ok, "reason": reason, "position": pos}
 
     def acquire(self, demand: dict, owner_pid: int, *, label: str = "", session: str = "", track: str = "",

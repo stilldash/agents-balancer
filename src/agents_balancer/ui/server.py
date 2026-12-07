@@ -255,6 +255,8 @@ def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
             "disk_clean": lambda: _disk().clean(cfg, [str(x) for x in (a.get("ids") or [])]),
             "disk_scan": lambda: _disk().rescan(cfg),
             "disk_cleanup_agent": lambda: _disk().cleanup_agent(cfg),
+            "close_leftovers": lambda: __import__("agents_balancer.today", fromlist=["x"]).close_leftovers(
+                cfg, a.get("ids"), a.get("pids")),
         }
         if name == "set_priority" and a.get("level") not in actions.LEVELS:
             return {"ok": False, "message": f"unknown level {a.get('level')!r}"}

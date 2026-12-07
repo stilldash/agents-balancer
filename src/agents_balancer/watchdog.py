@@ -22,6 +22,7 @@ import re
 import signal
 import time
 
+from . import config as cfgmod
 from . import metrics, priorities, procctl
 from .slots import Queue
 
@@ -266,6 +267,11 @@ class Watchdog:
                    "swap_gb": round(snap.swap_gb, 2), "thermal": snap.thermal,
                    "disk_free_gb": round(snap.disk_free_gb, 1),
                    "leases": len(st["leases"]), "waiters": len(st["waiters"]), "paused": len(st["paused"])}
+            if self.q.home == cfgmod.home():  # checking presence also records away-start / away-end
+                try:
+                    row["away"] = int(priorities.away_active(self.cfg))
+                except Exception:  # noqa: BLE001
+                    pass
             with open(path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(row) + "\n")
         except OSError:

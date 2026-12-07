@@ -104,6 +104,7 @@ agents-balancer sessions --live           # agent sessions by load, across harne
 agents-balancer priority set project:render-farm later
 agents-balancer priority set session:<id> high
 agents-balancer away on|off|auto          # force away mode or follow screen lock / idle
+agents-balancer today [--json]            # slow patches, away runs and leftovers worth closing today
 agents-balancer run -p low -- make -j8    # wrap any command
 ```
 
