@@ -48,7 +48,10 @@ class DiskTests(unittest.TestCase):
         self.h.mkdir()
         self.env = mock.patch.dict(os.environ, {"HOME": str(self.h), "USERPROFILE": str(self.h),
                                                 "AGENTS_BALANCER_HOME": str(self.state),
-                                                "AGENTS_BALANCER_TRASH": str(self.trash)})
+                                                "AGENTS_BALANCER_TRASH": str(self.trash),
+                                                # Windows finds pip and other caches through these
+                                                "LOCALAPPDATA": str(self.h / "AppData" / "Local"),
+                                                "APPDATA": str(self.h / "AppData" / "Roaming")})
         self.env.start()
         self.sysdirs = mock.patch.object(disk, "_system_dirs", return_value=[])  # never walk /Applications
         self.sysdirs.start()
@@ -183,6 +186,7 @@ class DiskTests(unittest.TestCase):
         self.assertNotEqual(d1, d2)
         self.assertTrue((d1 / "f").exists() and (d2 / "f").exists())
 
+    @unittest.skipIf(os.name == "nt", "freedesktop Trash paths are POSIX paths")
     def test_linux_trash_writes_trashinfo(self):
         src = write(self.tmp / "proj" / "target" / "f").parent
         dest = disk.trash_xdg(src, self.tmp / "xdg", "target")
