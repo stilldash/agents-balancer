@@ -1,13 +1,13 @@
 {
- "mode": "nightshift",
- "when": "2026-11-27 15:58",
+ "mode": "agents-balancer",
+ "when": "2026-11-27 16:04",
  "agents": 6,
  "tasks": 3,
  "seed": 7,
  "hog_gb": 1.5,
  "start_free_pct": 73,
- "start_swap_gb": 5.12,
- "makespan_s": 145.6,
+ "start_swap_gb": 7.0,
+ "makespan_s": 148.9,
  "aborted": null,
  "heavy_ok": 18,
  "heavy_total": 18,
@@ -23,1445 +23,1475 @@
   "resume": 0,
   "kill": 0
  },
- "mean_queue_wait_s": 23.9,
+ "mean_queue_wait_s": 21.9,
  "samples": [
   {
-   "t": 1795791354.58,
+   "t": 1795791692.42,
    "pressure": "normal",
    "free_pct": 73,
-   "swap_gb": 5.12,
+   "swap_gb": 7.0,
    "thermal": "nominal",
-   "disk_free_gb": 100.3,
+   "disk_free_gb": 98.2,
    "pressure_level": 1,
    "thermal_level": 0
   },
   {
-   "t": 1795791355.6,
+   "t": 1795791693.45,
    "pressure": "normal",
    "free_pct": 73,
-   "swap_gb": 5.09,
+   "swap_gb": 7.0,
    "thermal": "nominal",
-   "disk_free_gb": 100.3,
+   "disk_free_gb": 98.2,
    "pressure_level": 1,
    "thermal_level": 0
   },
   {
-   "t": 1795791356.61,
+   "t": 1795791694.46,
    "pressure": "normal",
    "free_pct": 72,
+   "swap_gb": 6.96,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791695.48,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.96,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791696.5,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.95,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791697.51,
+   "pressure": "normal",
+   "free_pct": 72,
+   "swap_gb": 6.94,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791698.53,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.94,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791699.54,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.94,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791700.55,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.94,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791701.55,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.94,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791702.57,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.94,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791703.58,
+   "pressure": "normal",
+   "free_pct": 72,
+   "swap_gb": 6.94,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791704.6,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.94,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791705.61,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.94,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791706.62,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.94,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791707.64,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.94,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791708.65,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.93,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791709.66,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.93,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791710.67,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.93,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791711.68,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.93,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791712.7,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.93,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791713.71,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.93,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791714.72,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.93,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791715.73,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.93,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791716.74,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.92,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791717.75,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.92,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791718.76,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.91,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791719.77,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.91,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791720.78,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.91,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791721.8,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.89,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791722.82,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.89,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791723.83,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.89,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791724.84,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.89,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791725.85,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.89,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791726.86,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.89,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791727.87,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.89,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791728.88,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.89,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791729.89,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.89,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791730.9,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.89,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791731.91,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.86,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791732.92,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.84,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791733.93,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.83,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791734.94,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.82,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791735.95,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.82,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791736.96,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.82,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791737.97,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.81,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791738.99,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.81,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791740.0,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.81,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791741.01,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.8,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791742.02,
+   "pressure": "normal",
+   "free_pct": 72,
+   "swap_gb": 6.8,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791743.04,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.8,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791744.05,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.8,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791745.06,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.8,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791746.08,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.78,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791747.09,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.78,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791748.11,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 6.78,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791749.12,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 6.76,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791750.14,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 6.76,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791751.15,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 6.76,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791752.17,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 6.76,
+   "thermal": "nominal",
+   "disk_free_gb": 98.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791753.18,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 5.06,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791754.2,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.06,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791755.21,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.06,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791756.22,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.06,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791757.24,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 5.06,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791758.25,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 5.06,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791759.25,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.06,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791760.27,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.06,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791761.28,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 5.06,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791762.3,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.06,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791763.31,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.06,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791764.33,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.06,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791765.34,
+   "pressure": "normal",
+   "free_pct": 72,
+   "swap_gb": 5.04,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791766.35,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.02,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791767.36,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.02,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791768.38,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.02,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791769.39,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.02,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791770.41,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.02,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791771.42,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.02,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791772.43,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 5.02,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791773.45,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.02,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791774.45,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 5.02,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791775.46,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.01,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791776.47,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.01,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791777.49,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.0,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791778.5,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.0,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791779.52,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.0,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791780.53,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 5.0,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791781.54,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.99,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791782.55,
+   "pressure": "normal",
+   "free_pct": 73,
    "swap_gb": 4.98,
    "thermal": "nominal",
-   "disk_free_gb": 100.3,
+   "disk_free_gb": 100.2,
    "pressure_level": 1,
    "thermal_level": 0
   },
   {
-   "t": 1795791357.62,
+   "t": 1795791783.57,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791784.59,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791785.6,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791786.6,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791787.62,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791788.63,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791789.64,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791790.65,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791791.66,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791792.67,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791793.68,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791794.69,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791795.71,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791796.72,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791797.74,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791798.75,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.98,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791799.76,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.9,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791800.78,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.9,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791801.79,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.9,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791802.79,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.9,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791803.81,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.9,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791804.83,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.9,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791805.84,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.9,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791806.86,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.9,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791807.87,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.9,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791808.89,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.9,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791809.91,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.89,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791810.91,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.89,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791811.93,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.89,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791812.95,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.88,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791813.96,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.88,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791814.97,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.88,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791815.99,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.88,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791817.01,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.88,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791818.02,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.87,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791819.04,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.83,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791820.05,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.82,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791821.06,
    "pressure": "normal",
    "free_pct": 72,
-   "swap_gb": 4.96,
+   "swap_gb": 4.82,
    "thermal": "nominal",
-   "disk_free_gb": 100.3,
+   "disk_free_gb": 100.2,
    "pressure_level": 1,
    "thermal_level": 0
   },
   {
-   "t": 1795791358.63,
+   "t": 1795791822.08,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.82,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791823.09,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.82,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791824.11,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.82,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791825.12,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.82,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791826.14,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.82,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791827.15,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.82,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791828.16,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.82,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791829.17,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.82,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791830.19,
+   "pressure": "normal",
+   "free_pct": 74,
+   "swap_gb": 4.82,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791831.2,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.82,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791832.21,
    "pressure": "normal",
    "free_pct": 72,
-   "swap_gb": 4.94,
+   "swap_gb": 4.81,
    "thermal": "nominal",
-   "disk_free_gb": 100.3,
+   "disk_free_gb": 100.2,
    "pressure_level": 1,
    "thermal_level": 0
   },
   {
-   "t": 1795791359.64,
+   "t": 1795791833.23,
    "pressure": "normal",
    "free_pct": 73,
-   "swap_gb": 4.94,
+   "swap_gb": 4.81,
    "thermal": "nominal",
-   "disk_free_gb": 100.3,
+   "disk_free_gb": 100.2,
    "pressure_level": 1,
    "thermal_level": 0
   },
   {
-   "t": 1795791360.66,
+   "t": 1795791834.25,
    "pressure": "normal",
    "free_pct": 73,
-   "swap_gb": 4.94,
+   "swap_gb": 4.81,
    "thermal": "nominal",
-   "disk_free_gb": 100.3,
+   "disk_free_gb": 100.2,
    "pressure_level": 1,
    "thermal_level": 0
   },
   {
-   "t": 1795791361.67,
+   "t": 1795791835.26,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.81,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791836.27,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.81,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791837.29,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.81,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791838.31,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.81,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791839.32,
+   "pressure": "normal",
+   "free_pct": 73,
+   "swap_gb": 4.81,
+   "thermal": "nominal",
+   "disk_free_gb": 100.2,
+   "pressure_level": 1,
+   "thermal_level": 0
+  },
+  {
+   "t": 1795791840.34,
    "pressure": "normal",
    "free_pct": 72,
-   "swap_gb": 4.84,
+   "swap_gb": 4.81,
    "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791362.68,
-   "pressure": "normal",
-   "free_pct": 73,
-   "swap_gb": 4.84,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791363.69,
-   "pressure": "normal",
-   "free_pct": 73,
-   "swap_gb": 4.75,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791364.7,
-   "pressure": "normal",
-   "free_pct": 73,
-   "swap_gb": 4.72,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791365.71,
-   "pressure": "normal",
-   "free_pct": 73,
-   "swap_gb": 4.72,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791366.72,
-   "pressure": "normal",
-   "free_pct": 73,
-   "swap_gb": 4.72,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791367.73,
-   "pressure": "normal",
-   "free_pct": 73,
-   "swap_gb": 4.72,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791368.74,
-   "pressure": "normal",
-   "free_pct": 73,
-   "swap_gb": 4.72,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791369.75,
-   "pressure": "normal",
-   "free_pct": 73,
-   "swap_gb": 4.72,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791370.76,
-   "pressure": "normal",
-   "free_pct": 73,
-   "swap_gb": 4.72,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791371.77,
-   "pressure": "normal",
-   "free_pct": 73,
-   "swap_gb": 4.72,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791372.78,
-   "pressure": "normal",
-   "free_pct": 73,
-   "swap_gb": 4.72,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791373.79,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.72,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791374.8,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.7,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791375.81,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.69,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791376.82,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.69,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791377.83,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.69,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791378.84,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.69,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791379.85,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.69,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791380.86,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.69,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791381.87,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.69,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791382.89,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.69,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791383.9,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.69,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791384.91,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.69,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791385.92,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.68,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791386.93,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.68,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791387.94,
-   "pressure": "normal",
-   "free_pct": 73,
-   "swap_gb": 4.68,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791388.95,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.68,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791389.96,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.68,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791390.97,
-   "pressure": "normal",
-   "free_pct": 73,
-   "swap_gb": 4.66,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791391.98,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.66,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791393.0,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.66,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791394.01,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.66,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791395.02,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.65,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791396.03,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.65,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791397.05,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.65,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791398.06,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.65,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791399.07,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.64,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791400.08,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.64,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791401.09,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.64,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791402.1,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.64,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791403.11,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.64,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791404.12,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.64,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791405.13,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.64,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791406.14,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.64,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791407.16,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.63,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791408.16,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.63,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791409.17,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.63,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791410.18,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.63,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791411.2,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.63,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791412.21,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.63,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791413.22,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.63,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791414.23,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.63,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791415.24,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.62,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791416.25,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.62,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791417.26,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.62,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791418.27,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.62,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791419.28,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.62,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791420.29,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.62,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791421.3,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.6,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791422.31,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.59,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791423.32,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.59,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791424.33,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.58,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791425.34,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.58,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791426.35,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.58,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791427.36,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791428.37,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791429.38,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791430.39,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791431.4,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791432.41,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791433.43,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791434.44,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791435.45,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791436.46,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791437.47,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791438.47,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791439.48,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791440.49,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791441.5,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791442.51,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791443.53,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791444.54,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791445.55,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791446.56,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791447.57,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791448.58,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791449.59,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791450.6,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791451.61,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791452.62,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791453.63,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791454.64,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.57,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791455.65,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.56,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791456.66,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.56,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791457.67,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.56,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791458.68,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.56,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791459.69,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791460.7,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791461.72,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791462.73,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791463.74,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791464.75,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791465.76,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791466.77,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791467.78,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791468.79,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791469.8,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791470.81,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791471.83,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791472.83,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791473.84,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.55,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791474.86,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.53,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791475.87,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.53,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791476.88,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.53,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791477.89,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.53,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791478.9,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.53,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791479.91,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.53,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791480.92,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.53,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791481.93,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.53,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791482.94,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.53,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791483.95,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.53,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791484.96,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.53,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791485.97,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.53,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791486.97,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.51,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791487.99,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.51,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791488.99,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.51,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791490.01,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.51,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791491.02,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.51,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791492.04,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.51,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791493.05,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.51,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791494.06,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.5,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791495.07,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.49,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791496.08,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.49,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791497.09,
-   "pressure": "normal",
-   "free_pct": 74,
-   "swap_gb": 4.49,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791498.1,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.49,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
-   "pressure_level": 1,
-   "thermal_level": 0
-  },
-  {
-   "t": 1795791499.11,
-   "pressure": "normal",
-   "free_pct": 75,
-   "swap_gb": 4.49,
-   "thermal": "nominal",
-   "disk_free_gb": 100.3,
+   "disk_free_gb": 100.2,
    "pressure_level": 1,
    "thermal_level": 0
   }
@@ -1475,8 +1505,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791354.606014,
-   "end": 1795791355.529269,
+   "start": 1795791692.4480472,
+   "end": 1795791693.377624,
    "lock_wait": 0.0
   },
   {
@@ -1487,8 +1517,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791354.601583,
-   "end": 1795791355.632596,
+   "start": 1795791692.4520588,
+   "end": 1795791693.47419,
    "lock_wait": 0.0
   },
   {
@@ -1499,8 +1529,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791354.6066098,
-   "end": 1795791355.730308,
+   "start": 1795791692.4518552,
+   "end": 1795791693.5836911,
    "lock_wait": 0.0
   },
   {
@@ -1511,8 +1541,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791354.606795,
-   "end": 1795791356.033043,
+   "start": 1795791692.4550169,
+   "end": 1795791693.8807669,
    "lock_wait": 0.0
   },
   {
@@ -1523,8 +1553,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791354.614063,
-   "end": 1795791356.237419,
+   "start": 1795791692.455565,
+   "end": 1795791694.078086,
    "lock_wait": 0.0
   },
   {
@@ -1535,8 +1565,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791354.605102,
-   "end": 1795791356.332191,
+   "start": 1795791692.4528792,
+   "end": 1795791694.1860218,
    "lock_wait": 0.0
   },
   {
@@ -1547,8 +1577,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791355.529587,
-   "end": 1795791364.063915,
+   "start": 1795791693.3786309,
+   "end": 1795791701.783645,
    "lock_wait": 0.0
   },
   {
@@ -1559,8 +1589,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791364.064069,
-   "end": 1795791364.783963,
+   "start": 1795791701.783751,
+   "end": 1795791702.507133,
    "lock_wait": 0.0
   },
   {
@@ -1571,8 +1601,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791356.033461,
-   "end": 1795791365.451585,
+   "start": 1795791693.880963,
+   "end": 1795791703.1064792,
    "lock_wait": 0.0
   },
   {
@@ -1583,8 +1613,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791365.451787,
-   "end": 1795791366.666711,
+   "start": 1795791703.106689,
+   "end": 1795791704.322011,
    "lock_wait": 0.0
   },
   {
@@ -1595,8 +1625,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791356.332528,
-   "end": 1795791377.812216,
+   "start": 1795791694.186569,
+   "end": 1795791715.6848571,
    "lock_wait": 0.0
   },
   {
@@ -1607,8 +1637,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791377.812354,
-   "end": 1795791378.531787,
+   "start": 1795791715.684999,
+   "end": 1795791716.405351,
    "lock_wait": 0.0
   },
   {
@@ -1619,8 +1649,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791355.632988,
-   "end": 1795791391.2541492,
+   "start": 1795791693.4744372,
+   "end": 1795791729.117897,
    "lock_wait": 0.0
   },
   {
@@ -1631,8 +1661,20 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791391.254279,
-   "end": 1795791391.87324,
+   "start": 1795791729.118089,
+   "end": 1795791729.741838,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent3",
+   "i": 1,
+   "kind": "hog",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791693.583906,
+   "end": 1795791738.4495811,
    "lock_wait": 0.0
   },
   {
@@ -1643,9 +1685,21 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791356.237615,
-   "end": 1795791392.857207,
-   "lock_wait": 9.21
+   "start": 1795791694.0782988,
+   "end": 1795791739.699849,
+   "lock_wait": 9.03
+  },
+  {
+   "agent": "agent3",
+   "i": 2,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791738.4497468,
+   "end": 1795791739.772141,
+   "lock_wait": 0.0
   },
   {
    "agent": "agent5",
@@ -1655,8 +1709,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791392.857455,
-   "end": 1795791393.7770061,
+   "start": 1795791739.699969,
+   "end": 1795791740.620935,
    "lock_wait": 0.0
   },
   {
@@ -1667,9 +1721,9 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791364.7841358,
-   "end": 1795791393.998008,
-   "lock_wait": 28.07
+   "start": 1795791702.507322,
+   "end": 1795791740.7649531,
+   "lock_wait": 37.19
   },
   {
    "agent": "agent2",
@@ -1679,56 +1733,32 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791393.9981608,
-   "end": 1795791394.7177029,
+   "start": 1795791740.765119,
+   "end": 1795791741.487228,
    "lock_wait": 0.0
   },
   {
-   "agent": "agent4",
+   "agent": "agent1",
    "i": 3,
-   "kind": "hog",
+   "kind": "blender",
    "rc": 0,
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791366.6669319,
-   "end": 1795791408.351603,
-   "lock_wait": 0.0
+   "start": 1795791716.405589,
+   "end": 1795791741.875617,
+   "lock_wait": 24.36
   },
   {
-   "agent": "agent4",
+   "agent": "agent1",
    "i": 4,
    "kind": "light",
    "rc": 0,
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791408.351777,
-   "end": 1795791409.2698271,
-   "lock_wait": 0.0
-  },
-  {
-   "agent": "agent3",
-   "i": 1,
-   "kind": "hog",
-   "rc": 0,
-   "where": "local",
-   "ok": true,
-   "signal": null,
-   "start": 1795791355.7305112,
-   "end": 1795791417.720775,
-   "lock_wait": 0.0
-  },
-  {
-   "agent": "agent3",
-   "i": 2,
-   "kind": "light",
-   "rc": 0,
-   "where": "local",
-   "ok": true,
-   "signal": null,
-   "start": 1795791417.7209039,
-   "end": 1795791419.0391748,
+   "start": 1795791741.875828,
+   "end": 1795791742.697611,
    "lock_wait": 0.0
   },
   {
@@ -1739,56 +1769,32 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791394.7179022,
-   "end": 1795791426.355871,
+   "start": 1795791741.487493,
+   "end": 1795791750.923949,
    "lock_wait": 0.0
   },
   {
-   "agent": "agent1",
+   "agent": "agent4",
    "i": 3,
-   "kind": "blender",
+   "kind": "hog",
    "rc": 0,
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791378.531986,
-   "end": 1795791427.440783,
-   "lock_wait": 15.47
+   "start": 1795791704.322241,
+   "end": 1795791765.280329,
+   "lock_wait": 0.0
   },
   {
-   "agent": "agent1",
+   "agent": "agent4",
    "i": 4,
    "kind": "light",
    "rc": 0,
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791427.441035,
-   "end": 1795791428.259883,
-   "lock_wait": 0.0
-  },
-  {
-   "agent": "agent0",
-   "i": 3,
-   "kind": "blender",
-   "rc": 0,
-   "where": "local",
-   "ok": true,
-   "signal": null,
-   "start": 1795791391.8735192,
-   "end": 1795791428.67603,
-   "lock_wait": 35.57
-  },
-  {
-   "agent": "agent0",
-   "i": 4,
-   "kind": "light",
-   "rc": 0,
-   "where": "local",
-   "ok": true,
-   "signal": null,
-   "start": 1795791428.676198,
-   "end": 1795791429.993122,
+   "start": 1795791765.280551,
+   "end": 1795791766.195949,
    "lock_wait": 0.0
   },
   {
@@ -1799,9 +1805,21 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791393.777267,
-   "end": 1795791441.572452,
+   "start": 1795791740.621173,
+   "end": 1795791778.364011,
    "lock_wait": 0.0
+  },
+  {
+   "agent": "agent0",
+   "i": 3,
+   "kind": "blender",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791729.7420921,
+   "end": 1795791779.5381691,
+   "lock_wait": 12.13
   },
   {
    "agent": "agent5",
@@ -1811,8 +1829,80 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791441.57264,
-   "end": 1795791443.5916102,
+   "start": 1795791778.364236,
+   "end": 1795791780.38865,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent3",
+   "i": 3,
+   "kind": "blender",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791739.772351,
+   "end": 1795791780.743123,
+   "lock_wait": 39.77
+  },
+  {
+   "agent": "agent0",
+   "i": 4,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791779.538341,
+   "end": 1795791780.862874,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent3",
+   "i": 4,
+   "kind": "light",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791780.743295,
+   "end": 1795791781.365612,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent1",
+   "i": 5,
+   "kind": "hog",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791742.697844,
+   "end": 1795791789.598602,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent0",
+   "i": 5,
+   "kind": "hog",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791780.863195,
+   "end": 1795791804.375819,
+   "lock_wait": 0.0
+  },
+  {
+   "agent": "agent3",
+   "i": 5,
+   "kind": "hog",
+   "rc": 0,
+   "where": "local",
+   "ok": true,
+   "signal": null,
+   "start": 1795791781.36584,
+   "end": 1795791817.024346,
    "lock_wait": 0.0
   },
   {
@@ -1823,68 +1913,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791409.27003,
-   "end": 1795791454.98235,
-   "lock_wait": 0.0
-  },
-  {
-   "agent": "agent3",
-   "i": 3,
-   "kind": "blender",
-   "rc": 0,
-   "where": "local",
-   "ok": true,
-   "signal": null,
-   "start": 1795791419.039393,
-   "end": 1795791456.23538,
-   "lock_wait": 9.64
-  },
-  {
-   "agent": "agent3",
-   "i": 4,
-   "kind": "light",
-   "rc": 0,
-   "where": "local",
-   "ok": true,
-   "signal": null,
-   "start": 1795791456.235542,
-   "end": 1795791456.85067,
-   "lock_wait": 0.0
-  },
-  {
-   "agent": "agent0",
-   "i": 5,
-   "kind": "hog",
-   "rc": 0,
-   "where": "local",
-   "ok": true,
-   "signal": null,
-   "start": 1795791429.9933372,
-   "end": 1795791469.6153789,
-   "lock_wait": 0.0
-  },
-  {
-   "agent": "agent1",
-   "i": 5,
-   "kind": "hog",
-   "rc": 0,
-   "where": "local",
-   "ok": true,
-   "signal": null,
-   "start": 1795791428.2601879,
-   "end": 1795791478.105696,
-   "lock_wait": 0.0
-  },
-  {
-   "agent": "agent3",
-   "i": 5,
-   "kind": "hog",
-   "rc": 0,
-   "where": "local",
-   "ok": true,
-   "signal": null,
-   "start": 1795791456.850891,
-   "end": 1795791490.4280288,
+   "start": 1795791766.1962261,
+   "end": 1795791831.293229,
    "lock_wait": 0.0
   },
   {
@@ -1895,8 +1925,8 @@
    "where": "local",
    "ok": true,
    "signal": null,
-   "start": 1795791443.5919192,
-   "end": 1795791499.517899,
+   "start": 1795791780.3889039,
+   "end": 1795791840.509465,
    "lock_wait": 0.0
   }
  ]
