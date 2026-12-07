@@ -116,6 +116,14 @@ DEFAULTS: dict = {
         # Also start later work while you are here when nothing else heavy is running.
         "run_when_idle": False,
     },
+    # The "Disk almost full" screen (src/agents_balancer/disk.py).
+    "disk": {
+        "warn_gb": 20,              # the screen shows when less than this is free
+        "stale_days": 14,           # a Rust target/ untouched this long is safe to clear
+        "simulator_days": 60,       # an iOS simulator not used this long is safe to clear
+        "refresh_minutes": 10,      # the size scan runs in the background at most this often
+        "project_roots": [],        # where projects live; default: ~/Projects, ~/Developer, ~/code ... that exist
+    },
     "offload": {
         "enabled": False,
         "host": "",                 # e.g. "user@pc.tailnet" — an ssh destination with key auth
