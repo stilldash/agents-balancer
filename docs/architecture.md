@@ -70,7 +70,18 @@ The watchdog renices live agent trees to their level and pauses lower levels fir
 
 ### Read model (`api.py`)
 `snapshot(cfg) -> dict` with keys `machine`, `queue`, `sessions`, `priorities`, `away`,
-`version` (plus `enforce`, `integrations`, `loadtest` for the panel). All values are JSON-serialisable. UI, MCP and `status --json` use it.
+`version` (plus `enforce`, `integrations`, `loadtest` for the panel, and `today` for the day view).
+
+### Day view (`today.py`)
+`summary(cfg, sessions) -> dict`, cached 45 s in the snapshot as `today`: the day's memory pressure and
+swap (`series`, one point per 5 min from `samples.log`), `away` intervals (`away-start` / `away-end` in
+`events.log`, written by `priorities` when presence changes), numbered `incidents` (slow patches: pressure
+critical or swap +2 GB in 10 min, with what ran and what the balancer did; away runs), `headline`,
+`status_line`, `footer` and `counts` from the grants, and `leftovers`: orphaned dev servers, browser
+automation servers and test runners an agent started (agent environment variable, or an ended session in
+the same folder) and no live session owns. `close_leftovers(cfg, ids, pids)` detects them again and
+terminates only those (SIGTERM, SIGKILL after 5 s); the dashboard action of the same name calls it.
+CLI: `agents-balancer today [--json]`. All values are JSON-serialisable. UI, MCP and `status --json` use it.
 
 ### UI (`ui/`)
 `agents-balancer app` opens the dashboard window (pywebview if installed, otherwise the browser),

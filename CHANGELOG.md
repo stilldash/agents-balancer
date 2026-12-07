@@ -11,6 +11,11 @@ All notable changes to this project are documented here. The format is based on
   packs the last 7 days (machine samples, queue and pause events, load-test results; home folder and
   user name replaced) and sends it to the developer address; "Send automatically" does it once a day.
   `agents-balancer share` does the same from the command line, `agents-balancer receive` collects shares.
+- Today view data: the snapshot's `today` holds the day's memory and swap timeline, the times you were away,
+  numbered slow patches with what was running and what the balancer did, a one-line headline, a footer
+  with task and wait counts, and leftovers worth closing (dev servers, browser automation servers and test
+  runners an ended agent session left behind) with a `close_leftovers` action. Away mode changes are now
+  logged. `agents-balancer today [--json]` prints the same.
 
 ### Changed
 

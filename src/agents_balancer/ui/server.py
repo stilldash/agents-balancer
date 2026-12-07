@@ -201,6 +201,8 @@ def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
             "loadtest_stop": lambda: _loadtest().stop_running(),
             "share_test": lambda: __import__("agents_balancer.share", fromlist=["x"]).share(cfg),
             "set_share": lambda: _set_share(a),
+            "close_leftovers": lambda: __import__("agents_balancer.today", fromlist=["x"]).close_leftovers(
+                cfg, a.get("ids"), a.get("pids")),
         }
         if name == "set_priority" and a.get("level") not in actions.LEVELS:
             return {"ok": False, "message": f"unknown level {a.get('level')!r}"}

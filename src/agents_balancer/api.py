@@ -95,7 +95,7 @@ def queue(cfg: dict) -> dict:
 
 # The slow parts of a snapshot (transcript scans, hook checks) change slowly; the menu-bar
 # icon polls every few seconds, so they are reused for a while instead of being rescanned each time.
-TTL = {"sessions": 15.0, "integrations": 30.0, "accent": 30.0}
+TTL = {"sessions": 15.0, "integrations": 30.0, "accent": 30.0, "today": 45.0}
 _slow: dict = {}
 _slow_lock = threading.Lock()
 
@@ -158,6 +158,11 @@ def snapshot(cfg: dict, sessions_since_s: float = 2 * 86400) -> dict:
     _enrich(out["queue"], out["sessions"])
     out["priorities"] = priorities.describe(cfg)
     out["away"] = _away(cfg)
+    try:  # the day view reparses the logs, so it is reused for a while
+        from . import today
+        out["today"] = _cached("today", lambda: today.summary(cfg, sessions=out["sessions"]))
+    except Exception:  # noqa: BLE001 - the day view must never break the snapshot
+        out["today"] = {}
     from . import prefs
     out["enforce"] = prefs.enforce(cfg)
     try:
