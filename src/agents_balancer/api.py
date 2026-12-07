@@ -77,6 +77,26 @@ def _enrich(q: dict, sessions: list[dict]) -> None:
         p["project"] = (s or {}).get("project") or ""
 
 
+def mark_working(q: dict, sessions: list[dict], now: float) -> list[dict]:
+    """Which live sessions are working right now. Claude reports its turns (prompt .. Stop) through
+    hooks; other agents count as working while they hold queued work, write to their transcript or
+    use the processor."""
+    turns = {str(k).split(":", 1)[-1]: v for k, v in (q.get("turns") or {}).items()}
+    holding = {str(it.get("session") or "").split(":", 1)[-1] for it in (q.get("running") or []) + (q.get("waiting") or [])}
+    holding |= {str(p.get("session") or "").split(":", 1)[-1] for p in (q.get("paused") or {}).values()}
+    out = []
+    for s in sessions:
+        s = dict(s)
+        sid = s.get("id")
+        since = turns.get(sid)
+        recent = (now - (s.get("last_active") or 0)) < 90
+        s["working"] = bool(s.get("live")) and (since is not None or sid in holding or bool(s.get("heavy"))
+                                               or recent or (s.get("cpu_pct") or 0) >= 15)
+        s["working_since"] = since
+        out.append(s)
+    return out
+
+
 def queue(cfg: dict) -> dict:
     q = Queue(cfg)
     st = q.read()
@@ -90,6 +110,7 @@ def queue(cfg: dict) -> dict:
                for k, w in sorted(st["waiters"].items(), key=lambda kv: kv[1]["enqueued"])]
     return {"capacity": q.capacity(), "usage": q.usage(st), "gate": q.gate_reason(metrics.snapshot()),
             "running": running, "waiting": waiting, "paused": st["paused"],
+            "turns": {k: v.get("since") for k, v in (st.get("turns") or {}).items()},
             "sessions_admitted": len(st["sessions"]), "max_sessions": cfg["general"]["max_active_sessions"]}
 
 
@@ -156,7 +177,10 @@ def snapshot(cfg: dict, sessions_since_s: float = 2 * 86400) -> dict:
     out["sessions"] = _cached("sessions", lambda: [s.to_dict() for s in
                                                    harnesses.sessions(cfg, since_s=sessions_since_s)])
     _enrich(out["queue"], out["sessions"])
+    out["sessions"] = mark_working(out["queue"], out["sessions"], out["time"])
     out["priorities"] = priorities.describe(cfg)
+    from . import config as cfgmod
+    out["limits"] = cfgmod.limits(cfg)
     out["away"] = _away(cfg)
     from . import prefs
     out["enforce"] = prefs.enforce(cfg)

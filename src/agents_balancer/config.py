@@ -9,6 +9,7 @@ State lives in $AGENTS_BALANCER_HOME (default ~/.local/state/agents-balancer).
 from __future__ import annotations
 
 import copy
+import json
 import os
 import tomllib
 from pathlib import Path
@@ -183,4 +184,34 @@ def load(path: Path | None = None) -> dict:
         cfg["capacity"]["mem_gb"] = round(physical_ram_gb() * 0.5, 1)
     if cfg["capacity"].get("rust") == "auto":
         cfg["capacity"]["rust"] = 1 if physical_ram_gb() <= 24 else 2
+    apply_limits(cfg)
+    return cfg
+
+
+DISK_WARN = ("20", "50", "10%")
+
+
+def limits(cfg: dict) -> dict:
+    """The limits the panel shows: hold heavy work above this much memory in use, sessions with
+    heavy work at once, and when to warn about the disk."""
+    ui = cfg.get("ui") or {}
+    return {"hold_mem_pct": 100 - int(cfg["gates"]["min_free_pct"]),
+            "max_sessions": int(cfg["general"]["max_active_sessions"]),
+            "max_sessions_default": int(DEFAULTS["general"]["max_active_sessions"]),
+            "disk_warn": str(ui.get("disk_warn", "20"))}
+
+
+def apply_limits(cfg: dict, lim: dict | None = None) -> dict:
+    """Put the limits chosen in the panel (prefs.json "limits") on top of the config."""
+    if lim is None:
+        try:
+            lim = json.loads((home() / "prefs.json").read_text(encoding="utf-8")).get("limits") or {}
+        except (OSError, ValueError, AttributeError):
+            lim = {}
+    if lim.get("hold_mem_pct") is not None:
+        cfg["gates"]["min_free_pct"] = max(5, min(50, 100 - int(lim["hold_mem_pct"])))
+    if lim.get("max_sessions") is not None:
+        cfg["general"]["max_active_sessions"] = max(0, int(lim["max_sessions"]))
+    if lim.get("disk_warn") in DISK_WARN:
+        cfg.setdefault("ui", {})["disk_warn"] = lim["disk_warn"]
     return cfg
