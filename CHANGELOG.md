@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
-- Disk almost full (backend for the new screen): what uses the disk (projects, system and apps, build
+- Disk screen in the panel (tap the Disk free tile, or Free up space in the alert): what uses the disk (projects, system and apps, build
   caches, other), when it fills up at the current rate, and what is safe to clear (Xcode DerivedData,
   Rust `target/` untouched for 14+ days, npm/uv/pip/Homebrew caches, unused iOS simulators). Anything a
   live session or a running build uses is kept and listed with the reason. Clearing only moves folders
@@ -17,7 +17,7 @@ All notable changes to this project are documented here. The format is based on
   packs the last 7 days (machine samples, queue and pause events, load-test results; home folder and
   user name replaced) and sends it to the developer address; "Send automatically" does it once a day.
   `agents-balancer share` does the same from the command line, `agents-balancer receive` collects shares.
-- Today view data: the snapshot's `today` holds the day's memory and swap timeline, the times you were away,
+- Dashboard "Today": a chart of memory pressure and swap with the times you were away, numbered slow patches with what ran and what the balancer did, "Worth closing" for processes left by ended sessions (Close all), and a day summary. The snapshot's `today` holds the day's memory and swap timeline, the times you were away,
   numbered slow patches with what was running and what the balancer did, a one-line headline, a footer
   with task and wait counts, and leftovers worth closing (dev servers, browser automation servers and test
   runners an ended agent session left behind) with a `close_leftovers` action. Away mode changes are now
