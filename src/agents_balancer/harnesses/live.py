@@ -166,8 +166,8 @@ def find(cfg: dict, procs: dict | None = None, cwd_fn: Callable[[int], str | Non
             lp.cpu_pct += float(getattr(q, "cpu", 0.0) or 0.0)
             lp.mem_mb += mb
             if c != pid and mb >= heavy_min:
-                lp.heavy.append(q.command[:120])
-                lp.heavy_procs.append({"pid": c, "command": q.command[:200], "mem_mb": round(mb, 1),
+                lp.heavy.append(q.command[:300])
+                lp.heavy_procs.append({"pid": c, "command": q.command[:300], "mem_mb": round(mb, 1),
                                        "cpu_pct": round(float(getattr(q, "cpu", 0.0) or 0.0), 1)})
         lp.cpu_pct = round(lp.cpu_pct, 1)
         lp.mem_mb = round(lp.mem_mb, 1)

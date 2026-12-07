@@ -161,11 +161,20 @@ function toast(t){ const el = $("toast"); el.textContent = t; el.classList.add("
 const TASKS = [[/\bcargo\b/,"Rust build"],[/\bxcodebuild\b/,"Xcode build"],[/\b(pytest|unittest)\b/,"Python tests"],[/\b(jest|vitest)\b/,"JS tests"],
   [/\b(npm|pnpm|yarn|bun)\b.*\bbuild\b/,"JS build"],[/\b(npm|pnpm|yarn|bun)\s+(ci|install|i|add)\b|\bpip\s+install\b/,"Installing packages"],
   [/Google Chrome|Chromium|chrome-headless|msedge|Microsoft Edge/,"Browser (Chrome)"],[/\bblender\b/i,"Blender render"],[/\bffmpeg\b/,"Video encode"],
-  [/\bwhisper\b/,"Speech transcription"],[/\bswift\b/,"Swift build"],[/\bgo (build|test)\b/,"Go build"],[/(^|[\/\\])(python[0-9.]*|node|bun|deno)(\.exe)?(\s|$)/i,""]];
-function taskName(cmd){
-  for (const [re, n] of TASKS) if (re.test(cmd || "")) return n || (cmd.match(/(?:^|[\/\\])(python|node|bun|deno)/i) || [,"Process"])[1].replace(/^./, c => c.toUpperCase());
-  const ws = (cmd || "").trim().split(/\s+/); return ws.length ? ws[0].split(/[\/\\]/).pop().slice(0, 40) : "Heavy task";
+  [/\bwhisper\b/,"Speech transcription"],[/\bswift\b/,"Swift build"],[/\bgo (build|test)\b/,"Go build"]];
+// What a command does, as typed, without the interpreter in front: "/…/Python /opt/bin/whisper a.wav" -> "whisper a.wav".
+const INTERP = /^(python[0-9.]*|pythonw|node|bun|deno|ruby|perl|uv|npx|bunx|env)(\.exe)?$/i;
+function what(cmd){
+  let ws = (cmd || "").trim().replace(/^(\s*(cd|export|source)\s+[^;&|]*(&&|;))+/, "").split(/\s*(\|\||&&|\||;|2>|>)/)[0].split(/\s+/).filter(Boolean);
+  const base = w => w.split(/[\/\\]/).pop();
+  while (ws.length > 1 && INTERP.test(base(ws[0]))) {
+    ws.shift();
+    if (/^(run|exec|x)$/.test(ws[0] || "")) ws.shift();
+    while (ws.length && ws[0].startsWith("-")) { const f = ws.shift(); if (f === "-m" && ws.length) break; if (f === "-c") return "inline script"; }
+  }
+  return ws.slice(0, 2).map(w => w.includes("/") || w.includes("\\") ? base(w) : w).join(" ").slice(0, 40);
 }
+function taskName(cmd){ for (const [re, n] of TASKS) if (re.test(cmd || "")) return n; return what(cmd) || "Heavy task"; }
 
 async function api(path, body){
   const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json","X-AB-Token":TOKEN}, body:JSON.stringify(body)}

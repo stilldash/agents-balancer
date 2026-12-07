@@ -283,10 +283,16 @@ function renderTiles(m){
 
 // Sessions without a project run in a temporary scratch folder; name them by their title instead.
 const place = (project, title) => /^scratch-\d{4}-/.test(project || "") ? (title || "No project") : (project || title || "");
+// Which session a row belongs to, then what it runs: "product research · whisper part1.wav · 3.8 GB".
+const cleanTitle = t => String(t || "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
+function sessionLine(title, project, rest){
+  const t = cleanTitle(title), head = /^scratch-\d{4}-/.test(project || "") ? "" : t;
+  return [head ? "Session: " + head : "", ...rest].filter(Boolean).join(" · ");
+}
 function nowItems(s){
   const q = s.queue || {}, items = [];
   const seen = new Set();
-  for (const r of q.running || []) { seen.add(r.session); items.push({kind:"run", h:r.harness, project:place(r.project, r.task), name:r.name || r.label, sub:`Running · ${dur(r.age_s)}`, session:r.session, sort:0}); }
+  for (const r of q.running || []) { seen.add(r.session); items.push({kind:"run", h:r.harness, project:place(r.project, r.task), name:r.name || r.label, sub:sessionLine(r.task, r.project, ["running " + dur(r.age_s)]), session:r.session, sort:0}); }
   let n = 0;
   (q.waiting || []).forEach((w, i) => {
     seen.add(w.session);
@@ -302,12 +308,25 @@ function nowItems(s){
     if (!x.live || !(x.heavy||[]).length) continue;
     const key = ({"claude-code":"cc"}[x.harness] || x.harness) + ":" + x.id;
     if (seen.has(key)) continue;
-    items.push({kind:"run", h:x.harness, project:place(x.project, x.title), name:taskName(x.heavy[0]), sub:`Running · ${gb(x.mem_mb)}`, session:key, sort:0});
+    const cmd = ((x.heavy_procs || [])[0] || {}).command || x.heavy[0];
+    items.push({kind:"run", h:x.harness, project:place(x.project, x.title), name:taskName(cmd), sub:sessionLine(x.title, x.project, [what(cmd), gb(x.mem_mb)]), session:key, sort:0});
   }
   return items;
 }
 const TASKS = [[/\bcargo\b/,"Rust build"],[/\bxcodebuild\b/,"Xcode build"],[/\b(pytest|unittest)\b/,"Python tests"],[/\b(jest|vitest)\b/,"JS tests"],[/\b(npm|pnpm|yarn|bun)\b.*\bbuild\b/,"JS build"],[/Google Chrome|Chromium|chrome-headless|msedge|Microsoft Edge/,"Browser (Chrome)"],[/\bblender\b/,"Blender render"],[/\bffmpeg\b/,"Video encode"],[/\bwhisper\b/,"Speech transcription"],[/\b(npm|pnpm|yarn|bun)\s+(ci|install|i|add)\b|\bpip\s+install\b/,"Installing packages"],[/\bswift\b/,"Swift build"],[/\bgo (build|test)\b/,"Go build"]];
-function taskName(cmd){ for (const [re, n] of TASKS) if (re.test(cmd || "")) return n; const ws = (cmd || "").trim().replace(/^(\s*(cd|export|source)\s+[^;&|]*(&&|;))+/, "").split(/\s*(\|\||&&|\||;|2>|>)/)[0].split(/\s+/).filter(Boolean); if (ws.length) ws[0] = ws[0].split("/").pop(); return ws.slice(0, 2).join(" ").slice(0, 40) || "Heavy task"; }
+// What a command does, as typed, without the interpreter in front: "/…/Python /opt/bin/whisper a.wav" -> "whisper a.wav".
+const INTERP = /^(python[0-9.]*|pythonw|node|bun|deno|ruby|perl|uv|npx|bunx|env)(\.exe)?$/i;
+function what(cmd){
+  let ws = (cmd || "").trim().replace(/^(\s*(cd|export|source)\s+[^;&|]*(&&|;))+/, "").split(/\s*(\|\||&&|\||;|2>|>)/)[0].split(/\s+/).filter(Boolean);
+  const base = w => w.split(/[\/\\]/).pop();
+  while (ws.length > 1 && INTERP.test(base(ws[0]))) {
+    ws.shift();
+    if (/^(run|exec|x)$/.test(ws[0] || "")) ws.shift();
+    while (ws.length && ws[0].startsWith("-")) { const f = ws.shift(); if (f === "-m" && ws.length) break; if (f === "-c") return "inline script"; }
+  }
+  return ws.slice(0, 2).map(w => w.includes("/") || w.includes("\\") ? base(w) : w).join(" ").slice(0, 40);
+}
+function taskName(cmd){ for (const [re, n] of TASKS) if (re.test(cmd || "")) return n; return what(cmd) || "Heavy task"; }
 
 function renderNow(s){
   const items = nowItems(s);

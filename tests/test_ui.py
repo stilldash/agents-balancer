@@ -164,7 +164,10 @@ class ModelTests(unittest.TestCase):
                  "heavy: /opt/bin/whatever --flag": "whatever --flag",
                  "js: npm ci 2>&1 | tail -5": "Installing packages",
                  "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Helpers/Go": "Browser (Chrome)", "build: cd /x && make -j8": "Native build",
-                 "heavy: cd /x && ./gen.sh a b": "gen.sh a", "": "Heavy task", None: "Heavy task"}
+                 "heavy: cd /x && ./gen.sh a b": "gen.sh a",
+                 "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /opt/homebrew/bin/whisper part1.wav": "Speech transcription",
+                 "python3 -u scripts/scrape.py --all": "scrape.py --all", "python -m pkg.worker x": "pkg.worker x",
+                 "uv run train.py": "train.py", r"C:\Python312\python.exe C:\work\job.py": "job.py", "": "Heavy task", None: "Heavy task"}
         for label, want in cases.items():
             self.assertEqual(model.task_name(label), want, label)
 
