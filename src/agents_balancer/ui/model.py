@@ -4,6 +4,8 @@ Every function takes the dict produced by api.snapshot() and tolerates missing o
 """
 from __future__ import annotations
 
+import re
+
 OK, WARN, CRITICAL = "ok", "warn", "critical"
 
 COLORS = {OK: (52, 168, 83), WARN: (242, 153, 0), CRITICAL: (217, 48, 37)}
@@ -179,18 +181,32 @@ _TASKS: list[tuple[str, str]] = [
 ]
 
 
+_INTERP = re.compile(r"^(?:python[0-9.]*|pythonw|node|bun|deno|ruby|perl|uv|npx|bunx|env)(?:\.exe)?$", re.I)
+
+
+def what(command: str | None) -> str:
+    """What a command runs, without the interpreter in front: "/…/Python /opt/bin/whisper a.wav" -> "whisper a.wav"."""
+    cmd = re.sub(r"^(?:\s*(?:cd|export|source)\s+[^;&|]*(?:&&|;))+", "", (command or "").strip())
+    ws = [w for w in re.split(r"\s+", re.split(r"\s*(?:\|\||&&|\||;|2>|>)", cmd)[0]) if w]
+    base = lambda w: re.split(r"[/\\]", w)[-1]
+    while len(ws) > 1 and _INTERP.match(base(ws[0])):
+        ws.pop(0)
+        if ws and ws[0] in ("run", "exec", "x"):
+            ws.pop(0)
+        while ws and ws[0].startswith("-"):
+            f = ws.pop(0)
+            if f == "-m" and ws:
+                break
+            if f == "-c":
+                return "inline script"
+    return " ".join(base(w) if ("/" in w or "\\" in w) else w for w in ws[:2])[:40]
+
+
 def task_name(label: str | None) -> str:
-    """"build: cargo build --release" -> "Rust build"; unknown commands keep their first word."""
-    import re
+    """"build: cargo build --release" -> "Rust build"; unknown commands are named by what they run ("whisper a.wav")."""
     text = (label or "").strip()
     for pat, name in _TASKS:
         if re.search(pat, text):
             return name
     cmd = text.split(":", 1)[1].strip() if re.match(r"^[\w-]+:\s", text) else text
-    # Unknown command: show its first two words as typed ("npm ci"), not a capitalised first word ("Npm").
-    cmd = re.sub(r"^(?:\s*(?:cd|export|source)\s+[^;&|]*(?:&&|;))+", "", cmd)
-    words = [w for w in re.split(r"\s+", re.split(r"\s*(?:\|\||&&|\||;|2>|>)", cmd)[0]) if w]
-    if words:
-        words[0] = words[0].rsplit("/", 1)[-1]
-    short = " ".join(words[:2])
-    return short[:40] if short else "Heavy task"
+    return what(cmd) or "Heavy task"

@@ -20,7 +20,7 @@ All notable changes to this project are documented here. The format is based on
   sessions are listed below; machine tiles and slot use sit on the left.
 
 ### Fixed
-
+- A heavy process started through an interpreter is named by its script ("whisper part1.wav", "Speech transcription"), not by a cut-off interpreter path ("Py"); panel rows say which session they belong to.
 - Dragging projects to reorder them works in the app (Tauri's file-drop handler no longer eats it).
 - A session holds its place under the session ceiling only while it has work and 5 minutes after,
   not for as long as the agent runs. Notes written with heredocs are not classified as builds.
