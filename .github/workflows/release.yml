@@ -91,7 +91,7 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            args: --bundles dmg
+            args: --bundles app,dmg
           - os: windows-latest
             args: --bundles nsis
           - os: ubuntu-22.04
@@ -145,13 +145,31 @@ jobs:
         working-directory: app
         run: npm ci
 
+      # Signed update bundles and latest.json (read by the app's updater) need the signing key; without
+      # the secret the release still builds, only without updates.
+      - name: Updater artifacts
+        id: upd
+        shell: bash
+        env:
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          if [ "$HAS_KEY" = "true" ]; then
+            echo "config={\"version\":\"$VERSION\",\"bundle\":{\"createUpdaterArtifacts\":true}}" >> "$GITHUB_OUTPUT"
+          else
+            echo "config={\"version\":\"$VERSION\"}" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         with:
           projectPath: app
           releaseId: ${{ needs.prepare.outputs.release_id }}
-          args: ${{ matrix.args }} --config '{"version":"${{ needs.prepare.outputs.version }}"}'
+          includeUpdaterJson: true
+          args: ${{ matrix.args }} --config '${{ steps.upd.outputs.config }}'
 
   publish:
     needs: [prepare, build]

@@ -20,6 +20,7 @@ use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_positioner::{Position, WindowExt};
+use tauri_plugin_updater::UpdaterExt;
 
 const TRAY_ID: &str = "main";
 // Menu-bar icons, drawn by app/scripts/tray-icons.py: an eye that watches the machine. calm (looks
@@ -45,6 +46,9 @@ mod tray_png {
 const REOPEN_GUARD: Duration = Duration::from_millis(250);
 const PANEL_W: f64 = 380.0;
 const PANEL_H: f64 = 640.0;
+#[cfg(target_os = "macos")]
+const PANEL_RADIUS: f64 = 16.0;
+const UPDATE_EVERY: Duration = Duration::from_secs(6 * 3600);
 
 #[derive(Deserialize, Clone, Default)]
 struct Urls {
@@ -63,6 +67,10 @@ struct Backend {
 
 #[derive(Default)]
 struct LastBlurHide(Mutex<Option<Instant>>);
+
+/// A newer version that is downloaded and installed, waiting for a restart.
+#[derive(Default)]
+struct UpdateReady(Mutex<Option<String>>);
 
 /// The tray menu's "Open at login" item, kept in step when the Settings window changes it.
 #[derive(Default)]
@@ -209,6 +217,7 @@ fn app_link(app: &AppHandle, url: &tauri::Url) -> bool {
             }
         }
         "quit" => app.exit(0),
+        "restart" => restart(&app),
         _ => {}
     }
     false
@@ -234,10 +243,22 @@ fn ensure_panel(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         // Tauri's file-drop handler swallows HTML drag and drop; the page reorders projects by dragging.
         .disable_drag_drop_handler()
         .visible(false);
-    // macOS: a transparent window, so the page can round its own corners like a system popover.
+    // macOS: a transparent window behind the system popover material, rounded by AppKit itself, so the
+    // corners and the shadow follow one shape like the system's own menu-bar panels.
     #[cfg(target_os = "macos")]
     let builder = builder.transparent(true).shadow(true);
-    builder.build().ok()
+    let w = builder.build().ok()?;
+    #[cfg(target_os = "macos")]
+    {
+        use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
+        let _ = apply_vibrancy(
+            &w,
+            NSVisualEffectMaterial::Popover,
+            Some(NSVisualEffectState::Active),
+            Some(PANEL_RADIUS),
+        );
+    }
+    Some(w)
 }
 
 /// Settings in their own standard window, as macOS apps do (the panel's gear and the tray menu).
@@ -298,7 +319,9 @@ fn gear_menu(app: &AppHandle, paused: bool) {
         )?;
         let sep = PredefinedMenuItem::separator(app)?;
         let sep2 = PredefinedMenuItem::separator(app)?;
-        Menu::with_items(app, &[&settings, &sep, &pause, &sep2, &quit])
+        let menu = Menu::with_items(app, &[&settings, &sep, &pause, &sep2, &quit])?;
+        add_restart(app, &menu)?;
+        Ok(menu)
     };
     if let Ok(menu) = build() {
         let _ = panel.popup_menu(&menu);
@@ -331,7 +354,67 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
             set_login(app, !on);
         }
         "quit" => app.exit(0),
+        "restart" => restart(app),
         _ => {}
+    }
+}
+
+/// "Restart to Update to X" on top of a menu, once an update is installed.
+fn add_restart(app: &AppHandle, menu: &Menu<tauri::Wry>) -> tauri::Result<()> {
+    if let Some(v) = app.state::<UpdateReady>().0.lock().unwrap().clone() {
+        let item = MenuItem::with_id(
+            app,
+            "restart",
+            format!("Restart to Update to {v}"),
+            true,
+            None::<&str>,
+        )?;
+        menu.insert(&item, 0)?;
+        menu.insert(&PredefinedMenuItem::separator(app)?, 1)?;
+    }
+    Ok(())
+}
+
+fn restart(app: &AppHandle) {
+    stop_backend(app);
+    app.restart();
+}
+
+/// Checks GitHub for a newer release a minute after start and every 6 hours; downloads and installs
+/// it in the background (the updater verifies the signature), then offers a restart in the menus and
+/// the panel. Nothing to click until then.
+fn spawn_updater(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let mut wait = Duration::from_secs(60);
+        loop {
+            let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(wait)).await;
+            wait = UPDATE_EVERY;
+            if app.state::<UpdateReady>().0.lock().unwrap().is_some() {
+                continue;
+            }
+            let Ok(updater) = app.updater() else { continue };
+            let Ok(Some(update)) = updater.check().await else {
+                continue;
+            };
+            let version = update.version.clone();
+            if update.download_and_install(|_, _| {}, || {}).await.is_err() {
+                continue;
+            }
+            *app.state::<UpdateReady>().0.lock().unwrap() = Some(version);
+            if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY_ID), tray_menu(&app)) {
+                let _ = tray.set_menu(Some(menu));
+            }
+            tell_panel_about_update(&app);
+        }
+    });
+}
+
+fn tell_panel_about_update(app: &AppHandle) {
+    let Some(v) = app.state::<UpdateReady>().0.lock().unwrap().clone() else {
+        return;
+    };
+    if let Some(p) = app.get_webview_window("panel") {
+        let _ = p.eval(format!("window.abUpdate && window.abUpdate({v:?})"));
     }
 }
 
@@ -350,6 +433,7 @@ fn show_panel(app: &AppHandle) {
     }
     let _ = panel.show();
     let _ = panel.set_focus();
+    tell_panel_about_update(app);
 }
 
 fn toggle_panel(app: &AppHandle) {
@@ -407,7 +491,7 @@ fn set_icon(tray: &TrayIcon, state: &str, dark: bool) {
     }
 }
 
-fn init_tray(app: &AppHandle) -> tauri::Result<()> {
+fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let open = MenuItem::with_id(app, "open", "Open panel", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
     let login_on = app.autolaunch().is_enabled().unwrap_or(false);
@@ -416,7 +500,13 @@ fn init_tray(app: &AppHandle) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", "Quit Agents Balancer", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&open, &settings, &sep, &login, &sep, &quit])?;
-    *app.state::<LoginItem>().0.lock().unwrap() = Some(login.clone());
+    add_restart(app, &menu)?;
+    *app.state::<LoginItem>().0.lock().unwrap() = Some(login);
+    Ok(menu)
+}
+
+fn init_tray(app: &AppHandle) -> tauri::Result<()> {
+    let menu = tray_menu(app)?;
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip("Agents Balancer")
         .menu(&menu)
@@ -523,9 +613,11 @@ pub fn run() {
         .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Backend::default())
         .manage(LastBlurHide::default())
         .manage(LoginItem::default())
+        .manage(UpdateReady::default())
         // Both menus, the tray's and the panel's gear, arrive here.
         .on_menu_event(on_menu)
         .on_window_event(|window, event| {
@@ -561,6 +653,7 @@ pub fn run() {
                 }
             });
             spawn_tray_poller(app.handle().clone());
+            spawn_updater(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

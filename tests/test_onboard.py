@@ -83,5 +83,19 @@ class NotesTests(Home):
         notes.mark_app(False)
 
 
+class RecentTests(unittest.TestCase):
+    def test_keeps_one_point_per_10_s_for_30_min(self):
+        from agents_balancer import api
+        api._recent.clear()
+        t = 1000.0
+        for i in range(400):
+            api._remember({"free_pct": 40, "swap_gb": 1.5, "cpu_pct": 12}, t + i * 5)
+        r = api.recent()
+        self.assertEqual(r[-1], {"t": t + 399 * 5 - 5, "mem": 60.0, "swap": 1.5, "cpu": 12})
+        self.assertLessEqual(r[-1]["t"] - r[0]["t"], api.RECENT_S)
+        self.assertTrue(all(b["t"] - a["t"] >= api.RECENT_STEP_S for a, b in zip(r, r[1:])))
+        api._recent.clear()
+
+
 if __name__ == "__main__":
     unittest.main()
