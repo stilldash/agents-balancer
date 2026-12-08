@@ -29,6 +29,11 @@ All notable changes to this project are documented here. The format is based on
   in the tray menu and a Restart now link in the panel. Releases publish `latest.json` once the
   `TAURI_SIGNING_PRIVATE_KEY` secret is set.
 
+### Fixed
+- Updates for macOS: the three release builds each rewrote `latest.json` at the same time, so a
+  release could list only one platform (0.2.28 listed only Linux). It is now written once, after all
+  builds, from the signed bundles.
+
 ### Changed
 - README and site rebuilt for release: a demo (four agents start heavy work at once, without and with
   the balancer) as a GIF in the README and a video on the site, real panel screenshots from demo data,
