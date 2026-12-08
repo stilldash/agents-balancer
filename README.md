@@ -34,8 +34,8 @@ commands run, the rest wait for a free slot, and light commands never wait. If m
 out, it pauses the youngest heavy process and resumes it when things calm down.
 
 In the [benchmark](#benchmark), with default settings, the balancer finished 18 of 18 heavy tasks
-in every run, swap grew by 1.5 GB at most and at least 29% of memory stayed free. Without it the
-safety monitor had to stop both runs within 10 seconds, at 0 and 1 of 18.
+in every run, swap grew by 1.3 GB at most and at least 26% of memory stayed free. Without it, under
+the same conditions, the safety monitor had to stop all three runs within 8 seconds, at 0 of 18.
 
 > **Status: early preview.** Every commit to `main` ships a new build, and the app updates itself.
 > Try it and tell us what breaks: [open an issue](https://github.com/stilldash/agents-balancer/issues/new).
@@ -247,25 +247,31 @@ A 16 GB / 10-core MacBook (macOS 27), with the usual apps open (browser, Claude,
 
 | run | mode | load | start free / load avg | unrecognized | makespan, s | heavy ok | killed | swap growth, GB | min free | warn / critical, s | max thermal | watchdog pause/resume/kill | remote | safety stop |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 2026-12-08 16:50 | agents-balancer | 6x3 (1.5 GB) | 66% / 2.6 | 3 | 395 | 18/18 | 0 | +1.2 | 29% | 12 / 0 | fair | 2/2/0 | 0 |  |
-| 2026-12-08 16:58 | agents-balancer | 6x3 (1.5 GB) | 65% / 1.9 | 3 | 396 | 18/18 | 0 | +1.4 | 29% | 12 / 0 | fair | 2/2/0 | 0 |  |
-| 2026-12-08 17:10 | agents-balancer | 6x3 (1.5 GB) | 62% / 2.2 | 3 | 688 | 18/18 | 0 | +1.5 | 29% | 12 / 0 | fair | 2/2/0 | 0 |  |
-| 2026-12-08 17:11 | baseline | 6x3 (1.34 GB) | 42% / 1.9 | – | 3 | 0/18 | 18 | +2.0 | 4% | 0 / 1 | fair | 0/0/0 | 0 | available memory 4% |
-| 2026-12-08 17:13 | baseline | 6x3 (1.5 GB) | 61% / 2.5 | – | 9 | 1/18 | 17 | +4.9 | 10% | 4 / 3 | fair | 0/0/0 | 0 | swap grew 4.9 GB |
+| 2026-12-08 19:49 | baseline | 6x3 (1.5 GB) | 48% / 5.6 | – | 6 | 0/18 | 18 | +4.0 | 15% | 1 / 2 | fair | 0/0/0 | 0 | swap grew 4.0 GB |
+| 2026-12-08 19:57 | agents-balancer | 6x3 (1.5 GB) | 52% / 6.2 | 3 | 464 | 18/18 | 0 | -0.0 | 26% | 67 / 0 | fair | 0/0/0 | 0 |  |
+| 2026-12-08 19:57 | baseline | 6x3 (1.47 GB) | 46% / 8.7 | – | 8 | 0/18 | 18 | +4.2 | 16% | 1 / 4 | fair | 0/0/0 | 0 | swap grew 4.2 GB |
+| 2026-12-08 20:05 | agents-balancer | 6x3 (1.5 GB) | 56% / 12.0 | 3 | 524 | 18/18 | 0 | +0.2 | 26% | 409 / 2 | fair | 0/0/0 | 0 |  |
+| 2026-12-08 20:06 | baseline | 6x3 (1.5 GB) | 49% / 7.7 | – | 6 | 0/18 | 18 | +3.1 | 1% | 0 / 2 | fair | 0/0/0 | 0 | available memory 1% |
+| 2026-12-08 20:13 | agents-balancer | 6x3 (1.44 GB) | 45% / 8.0 | 3 | 454 | 18/18 | 0 | +1.3 | 28% | 322 / 0 | fair | 2/2/0 | 0 |  |
 
 What it shows:
-- **baseline** (every agent starts its work right away): both runs were stopped by the safety monitor
-  within 10 seconds, one at 4% available memory, the other after swap grew by 4.9 GB. 0 and 1 of 18
+- The two modes ran in pairs, one right after the other, so each pair started from about the same state
+  (45 to 56% memory free, load average 5 to 12 from other work on the machine).
+- **baseline** (every agent starts its work right away): all three runs were stopped by the safety
+  monitor within 8 seconds, two after swap grew by about 4 GB and one at 1% available memory. 0 of 18
   tasks finished.
-- **agents-balancer**: 18 of 18 in all three runs, swap grew by 1.2 to 1.5 GB, memory never below 29%
-  available. The watchdog paused two processes per run and resumed
-  them once memory recovered. It is slow: 6.5 to 11.5 minutes for work that would take under a minute
-  if it fit in memory. The default rules reserve 3 GB for a generator script and 6 GB for Blender, more
-  than these tasks use, so most of the time is spent waiting in the queue.
+- **agents-balancer**: 18 of 18 in all three runs, swap grew by 1.3 GB at most, memory never below 26%
+  available. It is slow: 7.5 to 9 minutes. 14 of 18 tasks are done within 2.5 to 3.5 minutes; the rest
+  is two agents waiting for a seat. At most 4 agent sessions hold heavy work at once
+  (`max_active_sessions`), and a session keeps its seat for 5 minutes after its last heavy command
+  (`session_idle_seconds`) so a build-and-test loop is not cut off. With 6 agents, two of them wait
+  for that.
 - These runs include the rest of the machine: other apps and agents were running, and their load counts.
   Only heavy commands the rules recognize wait in the queue; light commands, IDEs and browsers do not.
 
-Earlier series are kept in `bench/results/archive-v*`. They wrapped each command with hand-picked
+Earlier series are kept in `bench/results/archive-v*`. `archive-v4` ran before a bench bug was fixed:
+a fake agent took its one-Blender file lock before asking the hook, so while it waited for a seat it
+kept every other agent's Blender waiting too (runs took up to 11.5 minutes). `archive-v1` to `v3` wrapped each command with hand-picked
 demands that matched the real usage instead of going through the hook, so they were faster (about 55 s
 for the same 18 tasks) but did not show what the default settings do.
 

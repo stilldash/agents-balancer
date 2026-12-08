@@ -45,7 +45,8 @@ All notable changes to this project are documented here. The format is based on
   for the balancer's own processes.
 - The benchmark now drives every command through the real Claude Code hook with the default rules and
   capacity (it used to wrap commands with hand-picked demands), includes heavy commands the rules don't
-  recognize, and records how loaded the machine was at the start.
+  recognize, and records how loaded the machine was at the start. A fake agent no longer holds its
+  one-Blender lock while its hook waits for a slot, which had stalled every other agent's Blender.
 - Updates for macOS: the three release builds each rewrote `latest.json` at the same time, so a
   release could list only one platform (0.2.28 listed only Linux). It is now written once, after all
   builds, from the signed bundles.
