@@ -20,3 +20,6 @@ site/.wrangler/
 # The global "Icon?" ignore (macOS Icon\r files) matches "icons/" on case-insensitive filesystems.
 !icons/
 !icon/
+
+# demo renderer (playwright is installed outside the repo)
+assets/demo/node_modules/

@@ -1,4 +1,11 @@
 // agents-balancer landing: OS-aware download button + latest GitHub release.
+
+// The demo plays on its own; with reduced motion it stays on its poster frame.
+(function () {
+  if (!window.matchMedia || !matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var vids = document.querySelectorAll(".demo video");
+  for (var i = 0; i < vids.length; i++) { vids[i].removeAttribute("autoplay"); vids[i].pause(); vids[i].controls = true; }
+})();
 (function () {
   "use strict";
 

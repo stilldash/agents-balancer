@@ -30,6 +30,11 @@ All notable changes to this project are documented here. The format is based on
   `TAURI_SIGNING_PRIVATE_KEY` secret is set.
 
 ### Changed
+- README and site rebuilt for release: a demo (four agents start heavy work at once, without and with
+  the balancer) as a GIF in the README and a video on the site, real panel screenshots from demo data,
+  benchmark numbers up front, and the site in neutral grays like the app. The demo is
+  `assets/demo/demo.html`; `node assets/demo/render.mjs` renders it. Demo data now includes the last
+  30 minutes and a day for Today.
 - Panel header: a Pause button pauses all heavy work in one click (it turns into Resume while anything
   is paused), and the gear opens Settings directly. No more gear menu: ⌘Q quits, and Quit stays in the
   menu-bar icon's menu. Sessions now come right after the tiles, with Today at the bottom.

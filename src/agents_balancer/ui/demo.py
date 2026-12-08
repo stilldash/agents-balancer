@@ -1,6 +1,7 @@
 """Synthetic snapshot for `dashboard --demo`, screenshots and tests (no real machine data)."""
 from __future__ import annotations
 
+import math
 import time
 
 
@@ -63,11 +64,45 @@ def snapshot() -> dict:
                  "run_when_idle": False, "locked": False, "idle_s": 4, "since": None,
                  "last_start": t - 10 * 3600, "last_end": t - 3600},
         "integrations": {"claude": True, "pi": True, "service": False},
-        "enforce": False,
+        "enforce": True,
+        "recent": _recent(t),
+        "today": _today(t),
         "loadtest": {"status": "finished", "mode": "balanced", "agents": 4, "tasks": 3, "gb": 2.1, "done": 12,
                      "total": 12, "wall_s": 214, "min_free_pct": 18.0, "swap_growth_gb": 0.0, "max_wait_s": 41,
                      "why": None},
     }
+
+
+def _recent(t: float) -> list[dict]:
+    """The last 30 minutes for the tile charts: a calm, slightly busy afternoon."""
+    out = []
+    for i in range(180):
+        x = i / 179
+        out.append({"t": t - 1800 + i * 10,
+                    "mem": round(52 + 7 * x + 3 * math.sin(i / 9) + 1.5 * math.sin(i / 2.3), 1),
+                    "swap": round(1.25 + 0.05 * math.sin(i / 20), 2),
+                    "cpu": round(max(4, 30 + 18 * math.sin(i / 11) + 9 * math.sin(i / 3.1)))})
+    return out
+
+
+def _today(t: float) -> dict:
+    """A day with one slow patch in the morning, before the balancer was turned on."""
+    frm = t - 9 * 3600
+    series = []
+    for i in range(0, 9 * 12 + 1):
+        x = frm + i * 300
+        h = i / 12
+        bump = math.exp(-((h - 2.2) ** 2) / 0.15)
+        p = min(0.97, 0.5 + 0.08 * math.sin(h * 1.7) + 0.4 * bump)
+        series.append({"t": x, "pressure": round(p, 3), "swap_gb": round(1.2 + 2.6 * bump, 2),
+                       "level": "critical" if p > 0.9 else "normal"})
+    return {"generated": t, "from": frm, "to": t, "bucket_s": 300, "series": series,
+            "away": [{"start": t - 3.5 * 3600, "end": t - 2.7 * 3600, "ongoing": False}],
+            "incidents": [{"n": 1, "kind": "slow", "start": frm + 2.2 * 3600, "t": "11:12",
+                           "title": "Three builds and a render started together.",
+                           "did": "The balancer paused the render until memory was back."}],
+            "headline": "One slow patch today, at 11:12. Calm since.",
+            "leftovers": {"items": [], "total_mb": 0, "total_gb": 0.0}}
 
 
 def dispatch(name: str, args: dict) -> dict:
