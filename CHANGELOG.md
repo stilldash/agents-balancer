@@ -23,7 +23,19 @@ All notable changes to this project are documented here. The format is based on
   runners an ended agent session left behind) with a `close_leftovers` action. Away mode changes are now
   logged. `agents-balancer today [--json]` prints the same.
 
+### Added
+- Updates install themselves: a minute after start and every 6 hours the app checks the latest GitHub
+  release, downloads and verifies the signed update in the background, then offers "Restart to Update"
+  in the gear and tray menus and a Restart now link in the panel. Releases publish `latest.json` once the
+  `TAURI_SIGNING_PRIVATE_KEY` secret is set.
+
 ### Changed
+- Charts in the panel: Memory, Processor and Swap tiles show the last 30 minutes (a smooth line with a
+  soft gradient for memory and swap, bars for the processor), Disk free has a usage bar, and Today draws
+  memory in use and swap as smooth lines with the times you were away along the bottom.
+- No Dock icon again: the app is a menu-bar-only app from launch (LSUIElement) and stays one after opening
+  Settings, the gear menu or a notification.
+- The panel is drawn on the system popover material, rounded by macOS, so its corners and shadow match.
 - One panel and a Settings window, as menu-bar apps do on the Mac. The separate dashboard window is gone
   from the app: Today (a small memory and swap chart, tap for the numbered slow patches), Left behind
   (processes from ended sessions, Close all) and closing quiet idle sessions moved into the panel. The

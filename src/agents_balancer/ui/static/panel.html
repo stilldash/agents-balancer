@@ -10,12 +10,12 @@
   --bg:#F1F1F2; --card:#FFFFFF; --fg:#1D1D1F; --muted:#5E5E63; --faint:#6E6E73; --line:#DCDCE0; --sep:#E8E8EB; --hover:#E8E8EB;
   --accent:#007AFF; --accent-fg:#FFFFFF; --fill:#8E8E93; --ok:#2B7A4B; --warn:#A84B0A; --bad:#B83226; --bad-soft:#FBE4E1; --warn-soft:#FBEBDD;
   --logo-tile:#2C2C2A; --logo-bg:#FFFFFF; --logo-fg:#1D1D1F; --logo-disc:#D4A05A; --logo-ink:#F1EFE8;
-  --bC:#F6E6D6; --fC:#8A4B2A; --bP:#DDEFE8; --fP:#0F5A45; --bX:#ECEAF7; --fX:#3C3489; --bG:#E4EEFA; --fG:#0C447C; --bN:#E8E8EB; --fN:#48484C;
+  --mem:#B8862E; --swp:#2F74E0; --cpu:#2F74E0; --bC:#F6E6D6; --fC:#8A4B2A; --bP:#DDEFE8; --fP:#0F5A45; --bX:#ECEAF7; --fX:#3C3489; --bG:#E4EEFA; --fG:#0C447C; --bN:#E8E8EB; --fN:#48484C;
 }
 @media (prefers-color-scheme: dark){
   :root{--bg:#1C1C1E; --card:#2A2A2D; --fg:#F2F2F4; --muted:#C7C7CC; --faint:#9C9CA3; --line:#3A3A3E; --sep:#333336; --hover:#333336;
     --accent:#0A84FF; --accent-fg:#FFFFFF; --fill:#AEAEB2; --ok:#6CC08F; --warn:#F28C3C; --bad:#FF6B5E; --bad-soft:#3D2220; --warn-soft:#3A2A1C;
-    --logo-disc:#D9A862; --logo-bg:#3A3A3C; --logo-fg:#F2F2F7; --bC:#4A3418; --fC:#F3C9A6; --bP:#1F3A31; --fP:#9FE1CB; --bX:#2E2B4A; --fX:#C9C4F2; --bG:#1E2E44; --fG:#A9CBF0; --bN:#3A3A3E; --fN:#C7C7CC}
+    --logo-disc:#D9A862; --mem:#D9B46A; --swp:#4A90F2; --cpu:#4A90F2; --logo-bg:#3A3A3C; --logo-fg:#F2F2F7; --bC:#4A3418; --fC:#F3C9A6; --bP:#1F3A31; --fP:#9FE1CB; --bX:#2E2B4A; --fX:#C9C4F2; --bG:#1E2E44; --fG:#A9CBF0; --bN:#3A3A3E; --fN:#C7C7CC}
 }
 @media (prefers-contrast: more){ :root{--muted:#3A3A3E; --faint:#48484C; --line:#8E8E93} }
 @media (prefers-contrast: more) and (prefers-color-scheme: dark){ :root{--muted:#E5E5EA; --faint:#C7C7CC; --line:#8E8E93} }
@@ -23,7 +23,8 @@
 html,body{margin:0;background:var(--bg);color:var(--fg)}
 /* In the macOS app the window is transparent: the page is a rounded card and scrolls inside it. */
 html.round{background:transparent;height:100%;overflow:hidden}
-html.round body{height:100vh;overflow-y:auto;border-radius:16px;clip-path:inset(0 round 16px);box-shadow:inset 0 0 0 .5px var(--line)}
+/* AppKit draws the rounded popover material behind the page (window-vibrancy); the page stays clear. */
+html.round body{height:100vh;overflow-y:auto;background:transparent;border-radius:16px;clip-path:inset(0 round 16px)}
 body{font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;
   -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;padding-bottom:10px}
 button,select{font:inherit;color:inherit}
@@ -52,6 +53,11 @@ header .st.bad{color:var(--bad)}
 .meter i:first-child{border-radius:2px 0 0 2px}.meter i:last-child{border-radius:0 2px 2px 0}
 .meter i.on{background:var(--fill)}
 .tile.warn .meter i.on{background:var(--warn)} .tile.bad .meter i.on{background:var(--bad)}
+.spark{display:block;width:100%;height:26px;margin:4px 0 1px;overflow:visible}
+.tile .top b{font-weight:600;color:var(--fg)}
+.prog{height:6px;border-radius:3px;background:var(--sep);margin:9px 0 4px;overflow:hidden}
+.prog i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,color-mix(in srgb,var(--swp) 70%,transparent),var(--swp))}
+.tile.bad .prog i{background:var(--bad)}
 .bar{height:4px;border-radius:2px;background:var(--sep);margin-top:3px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--fill);border-radius:2px}
 .tile.bad .bar i{background:var(--bad)}
@@ -109,7 +115,9 @@ header .st.bad{color:var(--bad)}
 .today{cursor:pointer;padding:10px 12px}
 .today .hl{font-size:12.5px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
 .today .hl span{font-weight:400;color:var(--faint);font-size:11px;white-space:nowrap}
-.today svg{display:block;width:100%;height:44px;margin-top:6px}
+.today svg{display:block;width:100%;height:56px;margin-top:8px;overflow:visible}
+.today .lg{display:flex;gap:12px;font-size:11px;color:var(--faint);margin-top:6px}
+.today .lg i{display:inline-block;width:10px;height:2px;border-radius:1px;vertical-align:middle;margin-right:5px}
 .today ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:12px}
 .today li{display:grid;grid-template-columns:16px 38px minmax(0,1fr);gap:6px;align-items:baseline}
 .today li .n{width:16px;height:16px;border-radius:8px;background:var(--fg);color:var(--card);font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center;align-self:start}
@@ -183,10 +191,10 @@ html.win body{padding:6px 0 0} html.win #settings>header{display:none}
 </div>
 
 <div class="tiles">
-  <div class="tile" id="tMem"><div class="top"><span>Memory pressure</span></div><div class="v" id="memV">–</div><div class="meter" id="memMeter"><i></i><i></i><i></i></div><div class="d" id="memGb"></div></div>
-  <div class="tile" id="tCpu"><div class="top"><span>Processor</span></div><div class="v" id="cpuV">–</div><div class="bar"><i id="cpuBar" style="width:0"></i></div><div class="d" id="cores"></div></div>
-  <div class="tile" id="tSwap"><div class="top"><span>Swap</span><span id="swapTrend"></span></div><div class="v" id="swapV">–</div><div class="d" id="swapD">Memory parked on disk</div></div>
-  <div class="tile" id="tDisk"><div class="top"><span>Disk free</span><span id="diskTotal"></span></div><div class="v" id="diskV">–</div><div class="d" id="diskD"></div></div>
+  <div class="tile" id="tMem"><div class="top"><span>Memory</span><span id="memV">–</span></div><div class="v" id="memPct">–</div><svg class="spark" id="memSpark" aria-hidden="true"></svg><div class="d" id="memGb"></div></div>
+  <div class="tile" id="tCpu"><div class="top"><span>Processor</span><span id="cores"></span></div><div class="v" id="cpuV">–</div><svg class="spark" id="cpuSpark" aria-hidden="true"></svg><div class="d" id="cpuD">Last 30 min</div></div>
+  <div class="tile" id="tSwap"><div class="top"><span>Swap</span><span id="swapTrend"></span></div><div class="v" id="swapV">–</div><svg class="spark" id="swapSpark" aria-hidden="true"></svg><div class="d" id="swapD">Memory parked on disk</div></div>
+  <div class="tile" id="tDisk"><div class="top"><span>Disk free</span><span id="diskTotal"></span></div><div class="v" id="diskV">–</div><div class="prog"><i id="diskBar" style="width:0"></i></div><div class="d" id="diskD"></div></div>
 </div>
 
 <div class="alert" id="alert" hidden></div>
@@ -194,7 +202,8 @@ html.win body{padding:6px 0 0} html.win #settings>header{display:none}
 <div class="guard" id="guard" hidden></div>
 <div class="card today" id="today" hidden role="button" tabindex="0" aria-expanded="false">
   <div class="hl"><div id="tdHead"></div><span id="tdMore">Details</span></div>
-  <svg id="tdChart" aria-label="Memory pressure and swap today"></svg>
+  <svg id="tdChart" aria-label="Memory in use and swap today"></svg>
+  <div class="lg"><span><i style="background:var(--mem)"></i>Memory in use</span><span><i style="background:var(--swp)"></i>Swap</span><span><i style="background:var(--faint);height:3px"></i>Away</span></div>
   <ol id="tdInc" hidden></ol>
 </div>
 <div class="sec"><h2>Now</h2><span id="nowCount"></span></div>
@@ -314,17 +323,76 @@ async function act(action, args, quiet){
 // The desktop app intercepts abapp:// links (no IPC needed); in a browser, the backend does the work.
 function shell(cmd, fallback){ if (IN_APP) location.href = "abapp://" + cmd; else if (fallback) fallback(); }
 
+// ---------------- charts ----------------
+// A smooth line through the points that never overshoots them (monotone cubic, Fritsch–Carlson).
+function smoothPath(pts){
+  if (pts.length < 2) return "";
+  const n = pts.length, d = [], m = [];
+  for (let i = 0; i < n - 1; i++) d.push((pts[i+1][1] - pts[i][1]) / ((pts[i+1][0] - pts[i][0]) || 1));
+  m.push(d[0]);
+  for (let i = 1; i < n - 1; i++) m.push(d[i-1] * d[i] <= 0 ? 0 : (d[i-1] + d[i]) / 2);
+  m.push(d[n-2]);
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = m[i+1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i+1] / d[i], h = a*a + b*b;
+    if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t*a*d[i]; m[i+1] = t*b*d[i]; }
+  }
+  let p = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const dx = (pts[i+1][0] - pts[i][0]) / 3;
+    p += ` C${(pts[i][0]+dx).toFixed(1)},${(pts[i][1]+m[i]*dx).toFixed(1)} ${(pts[i+1][0]-dx).toFixed(1)},${(pts[i+1][1]-m[i+1]*dx).toFixed(1)} ${pts[i+1][0].toFixed(1)},${pts[i+1][1].toFixed(1)}`;
+  }
+  return p;
+}
+let gradN = 0;
+// A line with a soft gradient under it, like the system's own monitors. data: [[t, v], ...]
+function areaLine(pts, H, color, opts){
+  const o = opts || {}, id = "g" + (++gradN), line = smoothPath(pts);
+  if (!line) return "";
+  const x0 = pts[0][0].toFixed(1), x1 = pts[pts.length-1][0].toFixed(1);
+  return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity="${o.fill ?? .32}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>`
+    + (o.fill === 0 ? "" : `<path d="${line} L${x1},${H} L${x0},${H} Z" fill="url(#${id})"/>`)
+    + `<path d="${line}" fill="none" stroke="${color}" stroke-width="${o.width || 1.6}" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+function spark(svg, data, o){
+  const pts = data.filter(p => p[1] != null);
+  if (pts.length < 2) { svg.innerHTML = ""; return; }
+  const W = svg.clientWidth || 150, H = svg.clientHeight || 26;
+  const vs = pts.map(p => p[1]);
+  let lo = o.min ?? Math.min(...vs), hi = o.max ?? Math.max(...vs);
+  if (o.max == null) { const span = Math.max(hi - lo, 0.5); hi = hi + span * (o.pad || 0.1); lo = o.min ?? lo - span * 0.1; }
+  const t0 = pts[0][0], t1 = Math.max(pts[pts.length-1][0], t0 + 1);
+  const xy = pts.map(([t, v]) => [(t - t0) / (t1 - t0) * W, 2 + (1 - (v - lo) / ((hi - lo) || 1)) * (H - 4)]);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = areaLine(xy, H, o.color, {});
+}
+// CPU: thin rounded bars, the latest on the right.
+function bars(svg, data, color){
+  const W = svg.clientWidth || 150, H = svg.clientHeight || 26, n = 24;
+  const vs = data.map(p => p[1]).filter(v => v != null);
+  const per = Math.max(1, Math.ceil(vs.length / n)), b = [];
+  for (let i = 0; i < vs.length; i += per) b.push(Math.max(...vs.slice(i, i + per)));
+  const w = W / n;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = b.slice(-n).map((v, i, a) => { const h = Math.max(2, v / 100 * H); const x = W - (a.length - i) * w;
+    return `<rect x="${(x + 1).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${Math.max(1, w - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${color}" opacity="${(.45 + .55 * (i + 1) / a.length).toFixed(2)}"/>`; }).join("");
+}
+
 // ---------------- main view ----------------
 const PRESSURE = {normal:["Normal",1,""], warn:["Elevated",2,"warn"], critical:["High",3,"bad"]};
 function renderTiles(m, s){
   const [pv, segs, pcls] = PRESSURE[m.pressure] || ["–",0,""];
   $("tMem").className = "tile " + pcls;
-  $("memV").textContent = pv;
-  $("memGb").textContent = m.mem_used_gb != null ? `${Math.round(m.mem_used_gb)} of ${Math.round(m.mem_total_gb)} GB in use` : (m.free_pct != null ? m.free_pct + "% free" : "");
-  [...$("memMeter").children].forEach((el, i) => el.classList.toggle("on", i < segs));
+  $("memV").textContent = pv === "–" ? "" : pv;
+  $("memV").style.color = pcls ? `var(--${pcls})` : "";
+  $("memPct").textContent = m.free_pct != null ? Math.round(100 - m.free_pct) + "%" : "–";
+  $("memGb").textContent = m.mem_used_gb != null ? `${m.mem_used_gb} of ${Math.round(m.mem_total_gb)} GB in use` : "";
   $("cpuV").textContent = m.cpu_pct != null ? m.cpu_pct + "%" : "–";
   $("cores").textContent = m.cores ? m.cores + " cores" : "";
-  $("cpuBar").style.width = (m.cpu_pct || 0) + "%";
+  const rc = s.recent || [];
+  spark($("memSpark"), rc.map(p => [p.t, p.mem]), {color: pcls ? `var(--${pcls})` : "var(--mem)", min: 0, max: 100});
+  bars($("cpuSpark"), rc.map(p => [p.t, p.cpu]), "var(--cpu)");
+  spark($("swapSpark"), rc.map(p => [p.t, p.swap]), {color: "var(--swp)", min: 0, pad: 0.25});
   const growing = (m.swap_delta_gb || 0) >= 1;
   $("tSwap").className = "tile" + (growing ? " bad" : "");
   $("swapV").textContent = m.swap_gb != null ? m.swap_gb.toFixed(1) + " GB" : "–";
@@ -335,7 +403,8 @@ function renderTiles(m, s){
   $("tDisk").className = "tile" + (low ? " bad" : "");
   $("diskV").textContent = m.disk_free_gb != null && m.disk_free_gb < 1e6 ? Math.round(m.disk_free_gb) + " GB" : "–";
   $("diskTotal").textContent = m.disk_total_gb ? "of " + m.disk_total_gb + " GB" : "";
-  $("diskD").textContent = low ? "Almost full" : "";
+  $("diskD").textContent = low ? "Almost full" : (m.disk_total_gb && m.disk_free_gb != null ? Math.round(m.disk_total_gb - m.disk_free_gb) + " GB used" : "");
+  $("diskBar").style.width = m.disk_total_gb && m.disk_free_gb != null ? Math.min(100, (1 - m.disk_free_gb / m.disk_total_gb) * 100).toFixed(1) + "%" : "0";
   const al = [];
   if (growing && m.swap_delta_gb >= 2) al.push(`<b>Swap grew ${m.swap_delta_gb.toFixed(1)} GB in 10 minutes.</b> The Mac is short of memory; new heavy work waits until it settles.`);
   else if (m.pressure === "critical") al.push(`<b>Memory is tight.</b> New heavy work waits until it settles.`);
@@ -492,6 +561,7 @@ function render(s){
   if (!Object.entries(ig).some(([k, v]) => v && k !== "service") && $("onb").hidden) g.push(`No agent is connected, so their builds skip the queue. <button class="link" data-go="settings">Connect</button>`);
   else if (!ig.claude && ig.pi) g.push(`Claude Code is not connected. <button class="link" data-go="settings">Connect</button>`);
   if (s.enforce === false) g.push(`Watch only: nothing is paused when memory runs out. <button class="link" data-go="settings">Change</button>`);
+  if (updateReady) g.unshift(`Version ${esc(updateReady)} is installed. <button class="link" id="restartNow">Restart now</button>`);
   $("guard").hidden = !g.length; $("guard").innerHTML = g.join("<br>");
   renderToday(s);
   renderSettings(s);
@@ -509,27 +579,32 @@ function renderToday(s){
   const inc = d.incidents || [];
   $("tdMore").textContent = inc.length ? (tdOpen ? "Hide" : "Details") : "";
   $("today").setAttribute("aria-expanded", String(tdOpen));
-  const svg = $("tdChart"), W = svg.clientWidth || 330, H = 44, pad = 3;
+  const svg = $("tdChart"), W = svg.clientWidth || 330, H = 56, top = 6;
   const t0 = d.from || (sr[0] || {}).t || 0, t1 = Math.max(d.to || 0, t0 + 3600), X = t => (t - t0) / (t1 - t0) * W;
-  const maxSwap = Math.max(1, ...sr.map(p => p.swap_gb || 0)) * 1.15;
-  let h = (d.away || []).map(a => `<rect x="${X(a.start).toFixed(1)}" y="0" width="${Math.max(2, X(a.end) - X(a.start)).toFixed(1)}" height="${H}" fill="var(--sep)"/>`).join("");
+  const maxSwap = Math.max(1, ...sr.map(p => p.swap_gb || 0)) * 1.2;
+  const lvlColor = {critical: "var(--bad)", warn: "var(--warn)"}[(sr[sr.length-1] || {}).level] || "var(--mem)";
+  // away: a quiet band along the bottom, not a block over the chart
+  let h = (d.away || []).map(a => `<rect x="${X(a.start).toFixed(1)}" y="${H - 3}" width="${Math.max(2, X(a.end) - X(a.start)).toFixed(1)}" height="3" rx="1.5" fill="var(--faint)" opacity=".45"/>`).join("");
   const segs = []; let cur = [];
   sr.forEach((p, i) => { if (i && p.t - sr[i-1].t > (d.bucket_s || 300) * 2.5) { segs.push(cur); cur = []; } cur.push(p); });
   if (cur.length) segs.push(cur);
+  const Y = v => top + (1 - v) * (H - top - 6);
   for (const g of segs) {
-    const pts = g.map(p => [X(p.t), H - pad - (p.pressure || 0) * (H - 2 * pad)]);
-    h += `<path d="M${pts[0][0].toFixed(1)},${H} ${pts.map(q => "L" + q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" ")} L${pts[pts.length-1][0].toFixed(1)},${H} Z" fill="var(--fill)" opacity=".35"/>`;
-    h += `<path d="${g.map((p, i) => (i ? "L" : "M") + X(p.t).toFixed(1) + "," + (H - pad - (p.swap_gb || 0) / maxSwap * (H - 2 * pad)).toFixed(1)).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="1.5"/>`;
+    const mem = g.filter(p => p.pressure != null).map(p => [X(p.t), Y(p.pressure)]);
+    const sw = g.filter(p => p.swap_gb != null).map(p => [X(p.t), Y((p.swap_gb || 0) / maxSwap)]);
+    if (mem.length > 1) h += areaLine(mem, H - 5, lvlColor, {});
+    if (sw.length > 1) h += areaLine(sw, H - 5, "var(--swp)", {fill: 0, width: 1.2});
   }
-  // numbered marks; ones closer than a mark's width share the first one's spot
+  // numbered slow patches: a dot on the memory line; marks closer than a dot share the first one's spot
   let lastX = -99;
   for (const i of inc) {
     const x = X(i.start || t0);
     if (x - lastX < 12) continue;
     lastX = x;
-    h += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="0" y2="${H}" stroke="var(--fg)" stroke-dasharray="2 3" opacity=".5"/>`;
+    const near = sr.reduce((a, p) => Math.abs(p.t - (i.start || t0)) < Math.abs(a.t - (i.start || t0)) ? p : a, sr[0] || {t: 0, pressure: 0.5});
+    h += `<circle cx="${x.toFixed(1)}" cy="${Y(near.pressure ?? 0.5).toFixed(1)}" r="3.5" fill="var(--card)" stroke="var(--fg)" stroke-width="1.5"/>`;
   }
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.innerHTML = h;
   $("tdInc").hidden = !tdOpen || !inc.length;
   $("tdInc").innerHTML = inc.map(i => `<li><span class="n">${i.n}</span><span class="tm">${esc(i.t)}</span><div><div>${esc(i.title)}</div><div class="did">${esc(i.did || "")}</div></div></li>`).join("");
@@ -623,6 +698,7 @@ document.addEventListener("click", (e) => {
   if (c) act("close_idle_sessions", {ids: (c.dataset.ids || "").split(",").filter(Boolean)});
   const w = e.target.closest("#wcClose");
   if (w) act("close_leftovers", {pids: (w.dataset.pids || "").split(",").filter(Boolean).map(Number)});
+  if (e.target.closest("#restartNow")) shell("restart");
   if (e.target.closest("#today")) { tdOpen = !tdOpen; if (snap) renderToday(snap); }
 });
 document.addEventListener("click", (e) => {
@@ -641,6 +717,9 @@ document.addEventListener("keydown", (e) => {
 // The gear: a native menu in the app (Settings…, pause, Quit); the settings view in a browser.
 $("toSettings").onclick = () => shell("gear?paused=" + (pausedAny ? 1 : 0), () => view("settings"));
 window.abAct = (a) => act(a, {});
+// The app installed a newer version in the background: one line, one click to restart into it.
+let updateReady = "";
+window.abUpdate = (v) => { updateReady = v; if (snap) render(snap); };
 $("onbStart").onclick = async () => { const r = await act("onboard", {}); if (r && r.ok) shell("onboard"); };
 $("onbMore").onclick = () => { localStorageSet("onboardLater", "1"); shell("settings", () => view("settings")); if (snap) render(snap); };
 $("login").onclick = () => { const on = $("login").getAttribute("aria-checked") !== "true"; $("login").setAttribute("aria-checked", String(on)); shell("login?on=" + (on ? 1 : 0)); };

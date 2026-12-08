@@ -10,15 +10,22 @@
     "withGlobalTauri": true,
     "macOSPrivateApi": true,
     "windows": [],
-    "security": { "csp": null }
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": true,
     "targets": "all",
     "category": "DeveloperTool",
     "shortDescription": "A local resource balancer for AI coding agents",
-    "macOS": { "signingIdentity": "-", "minimumSystemVersion": "12.0" },
-    "resources": { "resources/agents-balancer/": "backend/" },
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "12.0"
+    },
+    "resources": {
+      "resources/agents-balancer/": "backend/"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -26,5 +33,13 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc1QjdDNzBGRDRCNkRCQUMKUldTczI3YlVEOGUzZGVlbGRCVEU3alZ5c0pWRStrZFc3M2daZ2dacks2K1hwbEVOQ3RKdnEvZ3EK",
+      "endpoints": [
+        "https://github.com/stilldash/agents-balancer/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

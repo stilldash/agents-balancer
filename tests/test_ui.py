@@ -104,7 +104,7 @@ class ServerTests(unittest.TestCase):
     def test_panel_served(self):
         code, _, body = _req(f"{self.base}/panel?token={self.tok}")
         self.assertEqual(code, 200)
-        for needle in (b"Memory pressure", b"Disk free", b"abapp://", b'id="settings"'):
+        for needle in (b"Memory in use", b"Disk free", b"abapp://", b'id="settings"'):
             self.assertIn(needle, body)
         self.assertNotIn(b"Night mode", body)
         self.assertNotIn(b"/*LOGOS*/", body)  # agent logos are inlined

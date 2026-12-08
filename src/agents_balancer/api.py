@@ -46,6 +46,27 @@ def _host() -> dict:
     return out
 
 
+RECENT_S, RECENT_STEP_S = 30 * 60, 10.0
+_recent: deque = deque()
+_recent_lock = threading.Lock()
+
+
+def _remember(m: dict, now: float) -> None:
+    """Keep the last 30 minutes of memory, swap and CPU (one point per 10 s) for the panel's sparklines."""
+    used = None if m.get("free_pct") is None else round(100 - float(m["free_pct"]), 1)
+    with _recent_lock:
+        if _recent and now - _recent[-1]["t"] < RECENT_STEP_S:
+            return
+        _recent.append({"t": round(now, 1), "mem": used, "swap": m.get("swap_gb"), "cpu": m.get("cpu_pct")})
+        while _recent and now - _recent[0]["t"] > RECENT_S:
+            _recent.popleft()
+
+
+def recent() -> list[dict]:
+    with _recent_lock:
+        return list(_recent)
+
+
 def machine() -> dict:
     s = metrics.snapshot()
     out = {"pressure": metrics.PRESSURE_NAMES.get(s.pressure, "unknown"), "free_pct": s.free_pct,
@@ -53,6 +74,7 @@ def machine() -> dict:
            "disk_free_gb": round(s.disk_free_gb, 1)}
     out["swap_delta_gb"] = _swap_trend(s.t, s.swap_gb)
     out.update(_host())
+    _remember(out, s.t)
     return out
 
 
@@ -182,6 +204,7 @@ def snapshot(cfg: dict, sessions_since_s: float = 2 * 86400) -> dict:
     from . import config as cfgmod
     out["limits"] = cfgmod.limits(cfg)
     out["away"] = _away(cfg)
+    out["recent"] = recent()
     try:  # the day view reparses the logs, so it is reused for a while
         from . import today
         out["today"] = _cached("today", lambda: today.summary(cfg, sessions=out["sessions"]))
