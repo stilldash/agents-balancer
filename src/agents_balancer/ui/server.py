@@ -158,6 +158,14 @@ def disconnect_agent(cfg: dict, component: str) -> dict:
     return {"ok": True, "message": "; ".join(m for m in msgs if m) or f"{component} disconnected"}
 
 
+def _take_notes(server) -> list[dict]:
+    """Notifications for the desktop app to show; only the real backend has them (not demo, not tests)."""
+    if not getattr(server, "app_notes", False):
+        return []
+    from .. import notes
+    return notes.take()
+
+
 def open_in_browser(url: str) -> dict:
     import webbrowser
     ok = webbrowser.open(url)
@@ -255,6 +263,7 @@ def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
             "disk_clean": lambda: _disk().clean(cfg, [str(x) for x in (a.get("ids") or [])]),
             "disk_scan": lambda: _disk().rescan(cfg),
             "disk_cleanup_agent": lambda: _disk().cleanup_agent(cfg),
+            "onboard": lambda: __import__("agents_balancer.onboard", fromlist=["x"]).start(cfg),
             "close_leftovers": lambda: __import__("agents_balancer.today", fromlist=["x"]).close_leftovers(
                 cfg, a.get("ids"), a.get("pids")),
         }
@@ -339,7 +348,7 @@ class Handler(BaseHTTPRequestHandler):
                 snap = (self.server.tray_provider or self.server.provider)()
                 return self._json(200, {"state": model.icon_state(snap), "icon": model.tray_state(snap),
                                         "title": model.title_text(snap),
-                                        "tooltip": model.status_line(snap)})
+                                        "tooltip": model.status_line(snap), "notes": _take_notes(self.server)})
             except Exception as e:  # noqa: BLE001
                 return self._json(500, {"ok": False, "message": f"tray failed: {type(e).__name__}: {e}"})
         if path == "/api/snapshot":

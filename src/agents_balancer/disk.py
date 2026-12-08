@@ -738,9 +738,12 @@ def cleanup_agent(cfg: dict | None = None) -> dict:
     cmd = agent_command()
     try:
         if sys.platform == "darwin":
-            esc = cmd.replace("\\", "\\\\").replace('"', '\\"')
-            subprocess.run(["osascript", "-e", f'tell application "Terminal"\nactivate\ndo script "{esc}"\nend tell'],
-                           check=True, capture_output=True, timeout=20)
+            # A .command file opened with `open` runs in Terminal without asking to control Terminal.
+            script = cfgmod.home() / "cleanup-agent.command"
+            script.parent.mkdir(parents=True, exist_ok=True)
+            script.write_text("#!/bin/zsh -l\n" + cmd + "\n", encoding="utf-8")
+            script.chmod(0o700)
+            subprocess.run(["open", str(script)], check=True, capture_output=True, timeout=20)
         elif os.name == "nt":
             subprocess.Popen(["cmd", "/c", "start", "", "cmd", "/k", "claude", AGENT_PROMPT],
                              cwd=str(_home()))

@@ -1,8 +1,8 @@
-//! Agents Balancer desktop app: a tray icon, a popover panel and a dashboard window.
+//! Agents Balancer desktop app: a tray icon, a popover panel and a Settings window.
 //!
 //! The app itself holds no logic. It starts the bundled agents-balancer CLI as
 //! `agents-balancer app-server`, which prints one JSON line with the local URLs
-//! (127.0.0.1, random port, per-run token) and serves the panel, the dashboard and
+//! (127.0.0.1, random port, per-run token) and serves the panel, the settings page and
 //! the watchdog loop. The backend exits when its stdin closes, so it never
 //! outlives the app.
 
@@ -14,10 +14,11 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use tauri::image::Image;
-use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_positioner::{Position, WindowExt};
 
 const TRAY_ID: &str = "main";
@@ -63,6 +64,16 @@ struct Backend {
 #[derive(Default)]
 struct LastBlurHide(Mutex<Option<Instant>>);
 
+/// The tray menu's "Open at login" item, kept in step when the Settings window changes it.
+#[derive(Default)]
+struct LoginItem(Mutex<Option<CheckMenuItem<tauri::Wry>>>);
+
+#[derive(Deserialize)]
+struct Note {
+    title: String,
+    text: String,
+}
+
 #[derive(Deserialize)]
 struct TrayInfo {
     /// Legacy ok / warn / critical, used only when `icon` is missing (older backend).
@@ -71,6 +82,8 @@ struct TrayInfo {
     #[serde(default)]
     icon: Option<String>,
     tooltip: String,
+    #[serde(default)]
+    notes: Vec<Note>,
 }
 
 impl TrayInfo {
@@ -168,9 +181,27 @@ fn app_link(app: &AppHandle, url: &tauri::Url) -> bool {
         return true;
     }
     let app = app.clone();
+    let on = url.query_pairs().any(|(k, v)| k == "on" && v == "1");
     match url.host_str().unwrap_or_default() {
-        "dashboard" => {
-            std::thread::spawn(move || open_dashboard_window(&app));
+        "settings" => {
+            let h = app.clone();
+            let _ = app.run_on_main_thread(move || open_settings_window(&h));
+        }
+        "gear" => {
+            let paused = url.query_pairs().any(|(k, v)| k == "paused" && v == "1");
+            let h = app.clone();
+            let _ = app.run_on_main_thread(move || gear_menu(&h, paused));
+        }
+        "login" => set_login(&app, on),
+        // First run: open at login, and one notification now so macOS asks about them once, here.
+        "onboard" => {
+            set_login(&app, true);
+            let _ = app
+                .notification()
+                .builder()
+                .title("Agents Balancer is on")
+                .body("It tells you here when saved work is done or the Mac runs short of memory.")
+                .show();
         }
         "hide" => {
             if let Some(p) = app.get_webview_window("panel") {
@@ -209,26 +240,99 @@ fn ensure_panel(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     builder.build().ok()
 }
 
-fn open_dashboard_window(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
+/// Settings in their own standard window, as macOS apps do (the panel's gear and the tray menu).
+fn open_settings_window(app: &AppHandle) {
+    if let Some(p) = app.get_webview_window("panel") {
+        let _ = p.hide();
+    }
+    if let Some(w) = app.get_webview_window("settings") {
         let _ = w.show();
+        let _ = w.unminimize();
         let _ = w.set_focus();
         return;
     }
     let Some(urls) = app.state::<Backend>().urls.lock().unwrap().clone() else {
         return;
     };
-    let Ok(parsed) = format!("{}&shell=1", urls.url).parse() else {
+    let Ok(parsed) = format!("{}&shell=1&view=settings", urls.panel).parse() else {
         return;
     };
     let handle = app.clone();
-    let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(parsed))
+    if let Ok(w) = WebviewWindowBuilder::new(app, "settings", WebviewUrl::External(parsed))
         .on_navigation(move |u| app_link(&handle, u))
-        .title("Agents Balancer")
-        .inner_size(1180.0, 800.0)
-        .min_inner_size(420.0, 560.0)
+        .title("Agents Balancer Settings")
+        .inner_size(480.0, 680.0)
+        .min_inner_size(420.0, 420.0)
+        .minimizable(false)
         .disable_drag_drop_handler()
-        .build();
+        .build()
+    {
+        let _ = w.set_focus();
+    }
+}
+
+/// The panel's gear: Settings, pause or resume, and Quit, in one native menu.
+fn gear_menu(app: &AppHandle, paused: bool) {
+    let Some(panel) = app.get_webview_window("panel") else {
+        return;
+    };
+    let build = || -> tauri::Result<Menu<tauri::Wry>> {
+        let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
+        let pause = MenuItem::with_id(
+            app,
+            if paused { "resume_all" } else { "pause_all" },
+            if paused {
+                "Resume everything paused"
+            } else {
+                "Pause all heavy work"
+            },
+            true,
+            None::<&str>,
+        )?;
+        let quit = MenuItem::with_id(
+            app,
+            "quit",
+            "Quit Agents Balancer",
+            true,
+            Some("CmdOrCtrl+Q"),
+        )?;
+        let sep = PredefinedMenuItem::separator(app)?;
+        let sep2 = PredefinedMenuItem::separator(app)?;
+        Menu::with_items(app, &[&settings, &sep, &pause, &sep2, &quit])
+    };
+    if let Ok(menu) = build() {
+        let _ = panel.popup_menu(&menu);
+    }
+}
+
+fn set_login(app: &AppHandle, on: bool) {
+    let al = app.autolaunch();
+    let _ = if on { al.enable() } else { al.disable() };
+    if let Some(item) = app.state::<LoginItem>().0.lock().unwrap().as_ref() {
+        let _ = item.set_checked(al.is_enabled().unwrap_or(on));
+    }
+}
+
+/// Menu items from the tray menu and the gear menu.
+fn on_menu(app: &AppHandle, event: MenuEvent) {
+    match event.id.as_ref() {
+        "open" => show_panel(app),
+        "settings" => open_settings_window(app),
+        "pause_all" | "resume_all" => {
+            if let Some(p) = app.get_webview_window("panel") {
+                let _ = p.eval(format!(
+                    "window.abAct && window.abAct({:?})",
+                    event.id.as_ref()
+                ));
+            }
+        }
+        "login" => {
+            let on = app.autolaunch().is_enabled().unwrap_or(false);
+            set_login(app, !on);
+        }
+        "quit" => app.exit(0),
+        _ => {}
+    }
 }
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -305,30 +409,18 @@ fn set_icon(tray: &TrayIcon, state: &str, dark: bool) {
 
 fn init_tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open panel", true, None::<&str>)?;
-    let dash = MenuItem::with_id(app, "dashboard", "Open dashboard", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
     let login_on = app.autolaunch().is_enabled().unwrap_or(false);
     let login =
         CheckMenuItem::with_id(app, "login", "Open at login", true, login_on, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Agents Balancer", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &dash, &sep, &login, &sep, &quit])?;
-    let login_item = login.clone();
+    let menu = Menu::with_items(app, &[&open, &settings, &sep, &login, &sep, &quit])?;
+    *app.state::<LoginItem>().0.lock().unwrap() = Some(login.clone());
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip("Agents Balancer")
         .menu(&menu)
         .show_menu_on_left_click(false)
-        .on_menu_event(move |app, event| match event.id.as_ref() {
-            "open" => show_panel(app),
-            "dashboard" => open_dashboard_window(app),
-            "login" => {
-                let al = app.autolaunch();
-                let on = al.is_enabled().unwrap_or(false);
-                let _ = if on { al.disable() } else { al.enable() };
-                let _ = login_item.set_checked(al.is_enabled().unwrap_or(!on));
-            }
-            "quit" => app.exit(0),
-            _ => {}
-        })
         .on_tray_icon_event(|tray: &TrayIcon, event| {
             tauri_plugin_positioner::on_tray_event(tray.app_handle(), &event);
             if let TrayIconEvent::Click {
@@ -369,6 +461,14 @@ fn spawn_tray_poller(app: AppHandle) {
             };
             match info {
                 Some(i) => {
+                    for n in &i.notes {
+                        let _ = app
+                            .notification()
+                            .builder()
+                            .title(&n.title)
+                            .body(&n.text)
+                            .show();
+                    }
                     let state = i.icon_state().to_string();
                     let dark = state == "alert" && menu_bar_dark();
                     let now = Some((state, dark));
@@ -394,8 +494,8 @@ fn spawn_tray_poller(app: AppHandle) {
 
 // ------------------------------------------------------------------ commands
 #[tauri::command]
-fn open_dashboard(app: AppHandle) {
-    open_dashboard_window(&app);
+fn open_settings(app: AppHandle) {
+    open_settings_window(&app);
 }
 
 #[tauri::command]
@@ -422,8 +522,12 @@ pub fn run() {
         ))
         .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(Backend::default())
         .manage(LastBlurHide::default())
+        .manage(LoginItem::default())
+        // Both menus, the tray's and the panel's gear, arrive here.
+        .on_menu_event(on_menu)
         .on_window_event(|window, event| {
             if window.label() == "panel" {
                 if let tauri::WindowEvent::Focused(false) = event {
@@ -460,7 +564,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            open_dashboard,
+            open_settings,
             quit_app,
             hide_panel
         ])
@@ -468,7 +572,7 @@ pub fn run() {
         .expect("error while building Agents Balancer");
     app.run(|app, event| match event {
         RunEvent::ExitRequested { api, code, .. } => {
-            // Closing the dashboard window must not quit a tray app.
+            // Closing the Settings window must not quit a tray app.
             if code.is_none() {
                 api.prevent_exit();
             }

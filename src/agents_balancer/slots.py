@@ -15,8 +15,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import subprocess
-import sys
 import time
 import uuid
 from contextlib import contextmanager
@@ -32,14 +30,9 @@ REMOTE_CLASSES = {"offload"}
 
 
 def notify(title: str, text: str) -> None:
-    """Best-effort desktop notification (macOS only for now). Never blocks or raises."""
-    if sys.platform != "darwin" or os.environ.get("AGENTS_BALANCER_NO_NOTIFY"):
-        return
-    script = f"display notification {json.dumps(text)} with title {json.dumps(title)}"
-    try:
-        subprocess.Popen(["osascript", "-e", script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except OSError:
-        pass
+    """Best-effort desktop notification; through the desktop app when it runs. Never blocks or raises."""
+    from .notes import notify as _notify
+    _notify(title, text)
 
 
 class Queue:
