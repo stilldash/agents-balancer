@@ -51,8 +51,8 @@ Download it from [balancer.stilldash.com](https://balancer.stilldash.com) or the
 
 Open it and click the icon in your menu bar (tray), then **Start**: it connects the agents it finds,
 turns on pausing when memory runs out and opens the app at login. The panel shows memory, the
-heavy-work queue, every agent session on the machine and how the day went. The gear opens Settings
-and Quit. In **Settings → Agents**, click an
+heavy-work queue, every agent session on the machine and how the day went. The pause button next to
+the gear pauses all heavy work at once; the gear opens Settings; ⌘Q quits. In **Settings → Agents**, click an
 agent (Claude Code, Codex, Gemini, Cursor, OpenCode, pi) to add its hooks; click it again to remove them. The app runs the watchdog while
 it is open. Everything the app does is
 the CLI below, bundled inside it.

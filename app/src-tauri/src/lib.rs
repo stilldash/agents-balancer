@@ -195,11 +195,6 @@ fn app_link(app: &AppHandle, url: &tauri::Url) -> bool {
             let h = app.clone();
             let _ = app.run_on_main_thread(move || open_settings_window(&h));
         }
-        "gear" => {
-            let paused = url.query_pairs().any(|(k, v)| k == "paused" && v == "1");
-            let h = app.clone();
-            let _ = app.run_on_main_thread(move || gear_menu(&h, paused));
-        }
         "login" => set_login(&app, on),
         // First run: open at login, and one notification now so macOS asks about them once, here.
         "onboard" => {
@@ -316,43 +311,6 @@ impl Drop for DockGuard {
     }
 }
 
-/// The panel's gear: Settings, pause or resume, and Quit, in one native menu.
-fn gear_menu(app: &AppHandle, paused: bool) {
-    let Some(panel) = app.get_webview_window("panel") else {
-        return;
-    };
-    let build = || -> tauri::Result<Menu<tauri::Wry>> {
-        let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
-        let pause = MenuItem::with_id(
-            app,
-            if paused { "resume_all" } else { "pause_all" },
-            if paused {
-                "Resume everything paused"
-            } else {
-                "Pause all heavy work"
-            },
-            true,
-            None::<&str>,
-        )?;
-        let quit = MenuItem::with_id(
-            app,
-            "quit",
-            "Quit Agents Balancer",
-            true,
-            Some("CmdOrCtrl+Q"),
-        )?;
-        let sep = PredefinedMenuItem::separator(app)?;
-        let sep2 = PredefinedMenuItem::separator(app)?;
-        let menu = Menu::with_items(app, &[&settings, &sep, &pause, &sep2, &quit])?;
-        add_restart(app, &menu)?;
-        Ok(menu)
-    };
-    if let Ok(menu) = build() {
-        let _ = panel.popup_menu(&menu);
-    }
-    stay_out_of_dock(app);
-}
-
 fn set_login(app: &AppHandle, on: bool) {
     let al = app.autolaunch();
     let _ = if on { al.enable() } else { al.disable() };
@@ -361,19 +319,11 @@ fn set_login(app: &AppHandle, on: bool) {
     }
 }
 
-/// Menu items from the tray menu and the gear menu.
+/// Menu items from the tray menu.
 fn on_menu(app: &AppHandle, event: MenuEvent) {
     match event.id.as_ref() {
         "open" => show_panel(app),
         "settings" => open_settings_window(app),
-        "pause_all" | "resume_all" => {
-            if let Some(p) = app.get_webview_window("panel") {
-                let _ = p.eval(format!(
-                    "window.abAct && window.abAct({:?})",
-                    event.id.as_ref()
-                ));
-            }
-        }
         "login" => {
             let on = app.autolaunch().is_enabled().unwrap_or(false);
             set_login(app, !on);
@@ -646,7 +596,7 @@ pub fn run() {
         .manage(LastBlurHide::default())
         .manage(LoginItem::default())
         .manage(UpdateReady::default())
-        // Both menus, the tray's and the panel's gear, arrive here.
+        // The tray menu's items arrive here.
         .on_menu_event(on_menu)
         .on_window_event(|window, event| {
             if window.label() == "panel" {
