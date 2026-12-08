@@ -168,7 +168,8 @@ jobs:
         with:
           projectPath: app
           releaseId: ${{ needs.prepare.outputs.release_id }}
-          includeUpdaterJson: true
+          # latest.json is written once in publish: parallel jobs would overwrite each other's platforms.
+          includeUpdaterJson: false
           args: ${{ matrix.args }} --config '${{ steps.upd.outputs.config }}'
 
   publish:
@@ -178,6 +179,19 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Write latest.json for the updater
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: python3 .github/scripts/updater_json.py "$REPO" "$RELEASE_ID" "$TAG" "$VERSION"
+
       - name: Publish release as latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
