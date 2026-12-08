@@ -74,12 +74,15 @@ for i, t in enumerate(tasks):
     cmd = shlex.join(argv)
     rule = slots.classify(CFG, "Bash", cmd)
     t0 = time.time()
+    # Ask the hook first, then take the one-Blender lock: a real agent holds nothing while its hook waits,
+    # so an agent queued for a slot must not keep every other agent's Blender waiting.
+    denied = mode == "agents-balancer" and hook("PreToolUse", i, cmd) is not None
+    t1 = time.time()
     lock = None
     if t["kind"] == "blender":
         lock = open(lock_path, "a+")
         fcntl.flock(lock, fcntl.LOCK_EX)
-    t_lock = time.time() - t0
-    denied = mode == "agents-balancer" and hook("PreToolUse", i, cmd) is not None
+    t_lock = time.time() - t1
     p = subprocess.run(full if not denied else [py, "-c", "raise SystemExit(75)"], capture_output=True, text=True)
     if mode == "agents-balancer":
         hook("PostToolUse", i, cmd)
