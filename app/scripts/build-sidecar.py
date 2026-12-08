@@ -55,7 +55,7 @@ def main() -> int:
     out = subprocess.run([str(exe), "--version"], capture_output=True, text=True)
     print(f"built {exe}: {out.stdout.strip() or out.stderr.strip()}")
     # Every subcommand the app and the hooks rely on must be in the bundle.
-    for sub in ("app-server", "loadtest", "install", "hook", "dashboard"):
+    for sub in ("app-server", "loadtest", "install", "hook", "today"):
         r = subprocess.run([str(exe), sub, "--help"], capture_output=True, text=True)
         if r.returncode != 0:
             print(f"bundled CLI is missing `{sub}`:\n{r.stderr}", file=sys.stderr)

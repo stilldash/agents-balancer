@@ -5,6 +5,6 @@
   "description": "pi / Orca extension for agents-balancer: heavy tool calls wait for a machine-wide slot.",
   "license": "MIT",
   "keywords": ["pi-package", "pi", "pi-coding-agent", "orca", "resources", "queue"],
-  "files": ["integrations/pi", "bin", "src", "README.md", "LICENSE"],
-  "pi": { "extensions": ["./integrations/pi/agents-balancer.ts"] }
+  "files": ["bin", "src", "README.md", "LICENSE"],
+  "pi": { "extensions": ["./src/agents_balancer/assets/pi/agents-balancer.ts"] }
 }

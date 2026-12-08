@@ -447,7 +447,7 @@ class ServiceTests(unittest.TestCase):
         self.assertTrue(integrations_claude.is_ours(s["hooks"]["PreToolUse"][0]["hooks"][0]["command"]))
         ext = self.home / "pi-ext" / "agents-balancer.ts"
         self.assertTrue(ext.exists())
-        self.assertEqual(ext.read_bytes(), (ROOT / "integrations" / "pi" / "agents-balancer.ts").read_bytes())
+        self.assertEqual(ext.read_bytes(), (ROOT / "src" / "agents_balancer" / "assets" / "pi" / "agents-balancer.ts").read_bytes())
         # uninstall: only the claude/pi parts exist; the service part is planned with a recorder
         with mock.patch.object(service, "_run", Recorder(rc=1)):
             rc, out = self.run_cli("uninstall")
@@ -471,18 +471,6 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.run_cli("install", "--only", "claude")[0], 0)
         self.assertNotIn("statusLine", json.loads(settings.read_text()))
         self.assertNotIn("statusLine", integrations_claude.merged({}, "install", "agents-balancer hook claude"))
-
-    def test_statusline_chain_gets_same_stdin(self):
-        from agents_balancer.harnesses import statusline
-        payload = json.dumps({"session_id": "s1", "rate_limits": {"five_hour": {"used_percentage": 42}}}).encode()
-        out = io.StringIO()
-        rc = statusline.run({}, stdin=io.BytesIO(payload), stdout=out,
-                            chain=f'"{sys.executable}" -c "import sys; print(len(sys.stdin.read()))"')
-        self.assertEqual((rc, out.getvalue().strip()), (0, str(len(payload))))
-        out = io.StringIO()  # no chain, broken input, failing command: never an error
-        self.assertEqual(statusline.run({}, stdin=io.BytesIO(b"\xff"), stdout=out), 0)
-        self.assertEqual(statusline.run({}, stdin=io.BytesIO(b""), stdout=out, chain="exit 3"), 0)
-        self.assertEqual(out.getvalue(), "")
 
     def test_install_uninstall_other_agents_keeps_user_hooks(self):
         env = {"CODEX_HOOKS": self.home / "codex" / "hooks.json", "GEMINI_SETTINGS": self.home / "gemini" / "settings.json",
@@ -523,7 +511,7 @@ class ServiceTests(unittest.TestCase):
     def test_service_print_runs_nothing(self):
         rec = Recorder()
         with mock.patch.object(service, "_run", rec):
-            rc, out = self.run_cli("service", "install", "--with-tray", "--print")
+            rc, out = self.run_cli("service", "install", "--print")
         self.assertEqual(rc, 0)
         self.assertEqual(rec.calls, [])
         self.assertIn("would:", out)

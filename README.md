@@ -113,12 +113,11 @@ Python 3.11+.
 
 ```bash
 uv tool install git+https://github.com/stilldash/agents-balancer   # or: pipx install …
-agents-balancer install            # hooks for Claude Code and pi/Orca + watchdog service (dry-run)
-agents-balancer tray               # menu-bar icon (needs the [tray] extra: uv tool install 'agents-balancer[tray] @ git+…')
+agents-balancer install            # hooks for every agent found + watchdog service (dry-run)
 ```
 
 `agents-balancer install --print` shows what would change. `agents-balancer uninstall` reverses
-everything (removed files go to the Trash). Watch `agents-balancer status` and the tray
+everything (removed files go to the Trash). Watch `agents-balancer status`
 for a day or two in dry-run, then `agents-balancer install --enforce`.
 
 ### Try it: load test
@@ -190,7 +189,7 @@ idle_min = 15
 | thermal | NSProcessInfo.thermalState | /sys/class/thermal | — |
 | pause / resume | SIGSTOP / SIGCONT | SIGSTOP / SIGCONT | NtSuspendProcess (psutil) |
 | service | launchd | systemd --user | Task Scheduler |
-| tray | menu bar | AppIndicator / X11 | notification area |
+| desktop app | menu bar | AppIndicator | notification area |
 
 Fan RPM is not read anywhere (it needs root). Design notes: [docs/decisions.md](docs/decisions.md),
 module map: [docs/architecture.md](docs/architecture.md).

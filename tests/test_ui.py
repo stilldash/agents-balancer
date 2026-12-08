@@ -92,13 +92,13 @@ class ServerTests(unittest.TestCase):
         code, _, _ = _req(f"{self.base}/api/action?token={self.tok}", data=b"not json", method="POST")
         self.assertEqual(code, 400)
 
-    def test_index_served(self):
+    def test_root_serves_the_panel(self):
         code, hdr, body = _req(f"{self.base}/?token={self.tok}")
         self.assertEqual(code, 200)
         self.assertIn("text/html", hdr["Content-Type"])
         self.assertIn(b"/api/snapshot", body)
+        self.assertIn(b'id="settings"', body)
         self.assertIn("frame-ancestors 'none'", hdr["Content-Security-Policy"])
-        self.assertNotIn(b"http://", body.replace(b"http://127.0.0.1", b"").replace(b"http://www.w3.org/", b""))  # no CDN
 
 
     def test_panel_served(self):
@@ -111,17 +111,6 @@ class ServerTests(unittest.TestCase):
         for logo in (b'"claude":', b'"codex":', b'"gemini":', b'"cursor":', b'"opencode":', b'"kimi":', b'"zai":'):
             self.assertIn(logo, body)
         self.assertNotIn(b"<title>", body.split(b"const LOGOS", 1)[1][:60000])
-
-    def test_open_dashboard_uses_own_url(self):
-        from unittest import mock
-        with mock.patch("webbrowser.open", return_value=True) as op:
-            code, _, body = _req(f"{self.base}/api/action", json.dumps({"action": "open_dashboard"}).encode(),
-                                 {"X-AB-Token": self.tok, "Content-Type": "application/json"}, "POST")
-        self.assertEqual(code, 200)
-        self.assertTrue(json.loads(body)["ok"])
-        op.assert_called_once_with(self.srv.url)
-        self.assertEqual(self.actions, [])  # never reaches the dispatcher
-
 
 class DispatcherTests(unittest.TestCase):
     def test_disconnect_agent_rejects_unknown(self):
@@ -204,22 +193,6 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(model.status_line({}), "no data yet")
         self.assertEqual(model.status_line({"machine": {}, "queue": {}}), "mem ? · 0 running · 0 waiting")
 
-    def test_top_sessions_sorted_by_load(self):
-        lines = model.top_session_lines(self.snap)
-        self.assertEqual(len(lines), 3)
-        self.assertTrue(lines[0].startswith("Claude · web-shop"))
-        self.assertIn("3.8 GB", lines[0])
-        self.assertTrue(lines[1].startswith("Codex · data-pipeline"))
-        self.assertEqual(model.top_session_lines({"sessions": [{"live": False}]}), [])
-
-    def test_gauge_and_title(self):
-        g = model.gauge_levels(self.snap)
-        self.assertEqual(len(g), 2)
-        self.assertAlmostEqual(g[0], 0.59)
-        self.assertEqual(g[1], 1.0)  # someone is waiting
-        self.assertEqual(model.gauge_levels(None), [0.0, 0.0])
-        self.assertEqual(model.title_text(self.snap), "")
-
     def test_tray_state(self):
         self.assertEqual(model.tray_state(None), model.CALM)
         s = {"machine": {"pressure": "normal"}, "queue": {"running": [{"id": "r"}]}, "away": {"active": False}}
@@ -235,35 +208,6 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(model.tray_state({"machine": {"pressure": "critical"}}), model.ALERT)
         self.assertEqual(model.tray_state({"queue": {"paused": {"1": {}}}}), model.ALERT)
         self.assertEqual(model.tray_state(self.snap), model.WAITING)
-
-    def test_fmt(self):
-        self.assertEqual(model.fmt_duration(45), "45s")
-        self.assertEqual(model.fmt_duration(2 * 3600 + 13 * 60), "2h 13m")
-        self.assertEqual(model.fmt_duration(3 * 86400), "3d")
-        self.assertEqual(model.fmt_mem(512), "512 MB")
-
-
-class TrayIconTests(unittest.TestCase):
-    def test_render_icon_if_pillow(self):
-        try:
-            import PIL  # noqa: F401
-        except ImportError:
-            self.skipTest("Pillow not installed")
-        from agents_balancer.ui import tray
-        img = tray.render_icon(demo.snapshot(), size=32)
-        self.assertEqual(img.size, (32, 32))
-        self.assertEqual(tray.render_icon(None).size, (64, 64))
-
-    def test_tray_without_pystray_exits_2(self):
-        try:
-            import pystray  # noqa: F401
-            import PIL  # noqa: F401
-            self.skipTest("tray extras installed")
-        except ImportError:
-            pass
-        from agents_balancer.ui import tray
-        self.assertEqual(tray.run({}), 2)
-
 
 class WorkingTests(unittest.TestCase):
     def test_mark_working(self):

@@ -291,8 +291,7 @@ def register(sub) -> None:
     p.add_argument("level", nargs="?", choices=ACCEPTED)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=_cmd_priority)
-    for name in ("away", "night"):  # `night` is the old name
-        n = sub.add_parser(name, **({"help": "away mode: status, or force on/off/auto"} if name == "away" else {}))
-        n.add_argument("op", nargs="?", default="status", choices=["status", "on", "off", "auto"])
-        n.add_argument("--json", action="store_true")
-        n.set_defaults(func=_cmd_away)
+    n = sub.add_parser("away", help="away mode: status, or force on/off/auto")
+    n.add_argument("op", nargs="?", default="status", choices=["status", "on", "off", "auto"])
+    n.add_argument("--json", action="store_true")
+    n.set_defaults(func=_cmd_away)

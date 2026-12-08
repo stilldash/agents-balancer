@@ -345,12 +345,6 @@ class CliTests(FakeHome):
         self.assertIn("Demo: hello endpoint", self.run_cli("sessions", "--since", "1d"))
         self.assertIsInstance(json.loads(self.run_cli("harnesses", "--json"))["harnesses"], list)
 
-    def test_statusline_passes_stdin_through(self):
-        chain = f'"{sys.executable}" -c "import sys, json; print(\'mine\', json.load(sys.stdin)[\'session_id\'])"'
-        r = subprocess.run([*CLI, "statusline", "--chain", chain], input=json.dumps({"session_id": "abc"}),
-                           capture_output=True, text=True, encoding="utf-8", env=self.env, timeout=20)
-        self.assertEqual((r.returncode, r.stdout.strip(), r.stderr), (0, "mine abc", ""))
-        self.assertFalse((self.state / "limits").exists())  # nothing is stored any more
 
 
 if __name__ == "__main__":

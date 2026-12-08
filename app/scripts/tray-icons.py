@@ -8,7 +8,7 @@ The mark is an eye: the balancer watches the machine. Its states:
 
     calm     the eye looks straight ahead
     waiting  the pupil looks aside, at the queue (work is waiting)
-    away     the eye is half closed (away / night work is running)
+    away     the eye is half closed (work saved for later is running while you are away)
     alert    the pupil turns red, the only colour (memory, swap or disk at risk)
 
 Geometry is in a 36x36 unit box, i.e. @2x pixels of an 18x18 pt status item. The .png files are

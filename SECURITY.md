@@ -17,7 +17,7 @@ acknowledgement within a few days, and we'll keep you updated until a fix ships.
 agents-balancer runs locally and sends no data over the network (the optional offload
 feature uses your own ssh). Relevant reports include, for example:
 
-- another local process or a web page driving the dashboard API (it binds 127.0.0.1 only,
+- another local process or a web page driving the panel's local API (it binds 127.0.0.1 only,
   needs a per-run token and a loopback Host header);
 - ways to make the watchdog pause or kill processes outside agent process trees;
 - unsafe handling of `~/.claude/settings.json`, the pi extension, the state files or the

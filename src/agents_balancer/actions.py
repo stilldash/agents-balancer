@@ -1,4 +1,4 @@
-"""User actions shared by the CLI, the dashboard/tray and the MCP server.
+"""User actions shared by the CLI, the panel and the MCP server.
 
 Every function returns a JSON-serialisable dict {"ok": bool, "message": str, ...}.
 """

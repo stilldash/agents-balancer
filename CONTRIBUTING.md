@@ -11,10 +11,14 @@ Thanks for wanting to help. Bug reports, new harness adapters and fixes are all 
 ## Layout
 
 - `src/agents_balancer/` — the Python package: queue, watchdog, harness adapters, CLI, MCP
-  server, dashboard and panel (`ui/static/`). Only runtime dependency: `psutil`.
+  server and the panel's local backend (`ui/`, page in `ui/static/panel.html`). Only runtime
+  dependency: `psutil`. The pi and OpenCode plugins live in `src/agents_balancer/assets/`.
 - `app/` — the desktop app: a small Tauri (Rust) shell with the tray icon and windows. It runs
   the bundled CLI (`app/scripts/build-sidecar.py`, PyInstaller) as `agents-balancer app-server`.
-- `integrations/` — Claude Code plugin hooks and the pi extension.
+- `.claude-plugin/`, `hooks/`, `commands/`, `bin/` — the Claude Code plugin; `package.json` — the
+  pi package. Both are installed straight from the repository, so they stay at its root.
+- `assets/` — icons and the demo (`assets/demo/demo.html`, `node assets/demo/render.mjs`).
+- `bench/` — the benchmark behind the numbers in the README.
 - `site/` — the website (balancer.stilldash.com), plain static files on Cloudflare.
 - `docs/architecture.md` — module map and contracts.
 
@@ -23,8 +27,7 @@ Thanks for wanting to help. Bug reports, new harness adapters and fixes are all 
 ```sh
 python -m pip install -e .
 python -m unittest discover -s tests           # all platforms
-agents-balancer dashboard --demo                # UI with synthetic data
-agents-balancer app-server --demo --forever     # backend the desktop app talks to
+agents-balancer app-server --demo --forever     # the panel with synthetic data: open the "panel" URL it prints
 ```
 
 Desktop app (needs Rust, Node 22 and the [Tauri prerequisites](https://tauri.app/start/prerequisites/)):

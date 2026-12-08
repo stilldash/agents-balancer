@@ -1,19 +1,20 @@
 # Architecture
 
 agents-balancer is one Python package (`src/agents_balancer`, Python 3.11+, runtime dependency
-`psutil`; optional extras `tray` = pystray + Pillow, `app` = pywebview). Everything runs locally;
-there is no server process except the optional dashboard/tray and the watchdog service.
+`psutil`) plus a desktop app (`app/`, Tauri) that runs it. Everything runs locally; the only
+long-running processes are the app's backend and the watchdog.
 
 ```
  hooks / plugins ──> slots.Queue (state.json + file lock) <── watchdog (service, every 10 s)
-   Claude Code            priorities, away mode,               metrics (mac/linux/windows),
-   pi / Orca              gates, session ceiling               procctl pause/resume/kill
+   Claude Code, Codex,    priorities, away mode,               metrics (mac/linux/windows),
+   Gemini, Cursor,        gates, session ceiling               procctl pause/resume/kill
+   OpenCode, pi / Orca
    MCP clients
    any CLI (run)
                      harnesses/  — finds agent tools installed on this machine, their sessions on
                                    disk, live agent processes and their load
                      api.py      — one read model for UI, MCP and CLI (`snapshot()`)
-                     ui/         — dashboard (local HTTP, 127.0.0.1) + tray/menu-bar icon + app window
+                     ui/         — the panel's backend (local HTTP, 127.0.0.1) for the desktop app
 ```
 
 ## Module ownership and contracts
@@ -29,9 +30,10 @@ there is no server process except the optional dashboard/tray and the watchdog s
 - `locking.py`: `locked(path)` context manager — `fcntl.flock` on POSIX, `msvcrt.locking` on Windows.
 - `procctl.py`: `suspend(pids)`, `resume(pids)`, `terminate(pids, grace)`, `set_priority(pid, level)`
   where level is `"high" | "normal" | "low" | "background"` (nice / Windows priority classes).
-- `service.py`: `agents-balancer service install|uninstall|status [--enforce] [--with-tray]` — launchd
+- `service.py`: `agents-balancer service install|uninstall|status [--enforce]` — launchd
   (macOS), systemd --user (Linux), Task Scheduler (Windows); registers `install`/`uninstall`
-  commands that wire hooks (Claude Code settings, pi extension) cross-platform.
+  commands that wire hooks for every agent (Claude Code, Codex, Gemini, Cursor, OpenCode, pi)
+  cross-platform. The pi and OpenCode plugins ship in `assets/`.
 
 ### Harnesses (`harnesses/`)
 A harness is an agent tool (Claude Code, Codex CLI, pi, Orca, OpenCode, Gemini CLI, Cursor agent,
@@ -80,22 +82,27 @@ critical or swap +2 GB in 10 min, with what ran and what the balancer did; away 
 `status_line`, `footer` and `counts` from the grants, and `leftovers`: orphaned dev servers, browser
 automation servers and test runners an agent started (agent environment variable, or an ended session in
 the same folder) and no live session owns. `close_leftovers(cfg, ids, pids)` detects them again and
-terminates only those (SIGTERM, SIGKILL after 5 s); the dashboard action of the same name calls it.
+terminates only those (SIGTERM, SIGKILL after 5 s); the panel action of the same name calls it.
 CLI: `agents-balancer today [--json]`. All values are JSON-serialisable. UI, MCP and `status --json` use it.
 
-### UI (`ui/`)
-`agents-balancer app` opens the dashboard window (pywebview if installed, otherwise the browser),
-`agents-balancer tray` runs only the menu-bar/tray icon (pystray), `agents-balancer dashboard`
-serves the dashboard on 127.0.0.1 (random port by default; never 8765). Actions go through
-POST endpoints that call the same functions as the CLI.
+### UI backend (`ui/`)
+`ui/server.py` serves the panel (`ui/static/panel.html`), `/api/snapshot`, `/api/tray` (icon state,
+tooltip, pending notifications) and POST `/api/action` on 127.0.0.1 (random port, never 8765, a
+per-run token, loopback Host only). Actions call the same functions as the CLI. `ui/appserver.py`
+is `agents-balancer app-server`, the process the desktop app starts; `--demo` serves synthetic data
+for screenshots and UI work (`ui/demo.py`).
 
 ### Desktop app (`app/`)
 A Tauri 2 shell (Rust, `app/src-tauri/src/lib.rs`) with no logic of its own: a tray icon, a
-frameless popover panel and the dashboard window. On start it runs the bundled CLI (PyInstaller
+frameless popover panel and a Settings window (the same page with `?view=settings`). On start it runs the bundled CLI (PyInstaller
 one-folder build in `Resources/backend/`, made by `app/scripts/build-sidecar.py`) as
 `agents-balancer app-server`, reads one JSON line `{url, panel, port, token}` from its stdout, loads
 `panel` (`ui/static/panel.html`) in the popover and polls `/api/tray` for the icon state. The backend
 also runs the watchdog loop (unless the watchdog service is installed) and exits when its stdin
-closes. Panel actions (`connect`, `disconnect`, `loadtest_start`, …) are the same POST
-`/api/action` dispatcher the dashboard uses; when frozen, the hooks it installs point at the bundled
+closes. Panel actions (`onboard`, `connect`, `pause_all`, `disk_clean`, …) go through the same POST
+`/api/action` dispatcher the CLI's functions sit behind; when frozen, the hooks it installs point at the bundled
 CLI (`service.frozen()`, `service.self_argv()`).
+
+The app also checks GitHub releases for updates (`tauri-plugin-updater`, `latest.json` written once
+per release by `.github/scripts/updater_json.py`), shows the backend's notifications natively and
+stays out of the Dock (`LSUIElement`).
