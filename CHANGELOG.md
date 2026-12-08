@@ -29,6 +29,15 @@ All notable changes to this project are documented here. The format is based on
   in the tray menu and a Restart now link in the panel. Releases publish `latest.json` once the
   `TAURI_SIGNING_PRIVATE_KEY` secret is set.
 
+### Removed
+- Leftovers from before the desktop app: the `dashboard`, `app` and `tray` commands with the old
+  dashboard page, the pystray tray and the pywebview window (the `tray` and `app` extras are gone),
+  `--with-tray`, the `night` command (use `away`), the `statusline` pass-through, `install.sh` /
+  `uninstall.sh` (use `agents-balancer install`), the `integrations/` copies of the pi and OpenCode
+  plugins (the pi package now points at `src/agents_balancer/assets/pi/`), and the first benchmark
+  series. An old tray autostart entry is still removed by `uninstall`; `night` priorities in config
+  are still read as `later`.
+
 ### Fixed
 - Updates for macOS: the three release builds each rewrote `latest.json` at the same time, so a
   release could list only one platform (0.2.28 listed only Linux). It is now written once, after all

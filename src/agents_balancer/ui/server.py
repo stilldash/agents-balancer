@@ -1,15 +1,13 @@
-"""Local dashboard server: stdlib ThreadingHTTPServer bound to 127.0.0.1.
+"""Local backend for the desktop app's panel: stdlib ThreadingHTTPServer bound to 127.0.0.1.
 
 Every request must carry the per-run token (``?token=…`` or the ``X-AB-Token`` header) and a
 loopback Host header, so other local web pages (CSRF, DNS rebinding) cannot read or drive it.
 
 Routes:
-  GET  /               single-page dashboard (ui/static/index.html)
-  GET  /panel          compact menu-bar panel (ui/static/panel.html), used by the desktop app
-  GET  /api/tray       {state, icon, title, tooltip} for the tray icon
+  GET  /panel          the menu-bar panel (ui/static/panel.html), used by the desktop app; / serves it too
+  GET  /api/tray       {state, icon, tooltip, notes} for the menu-bar icon
   GET  /api/snapshot   the read model (api.snapshot), cached for ~2 s
   POST /api/action     {"action": name, "args": {...}} -> actions.<name>(cfg, **args);
-                       "open_dashboard" opens this server's dashboard in the default browser
 """
 from __future__ import annotations
 
@@ -43,7 +41,7 @@ def logos_json() -> bytes:
     return json.dumps(out).replace("</", "<\\/").encode()
 
 
-PAGES = {"/": "index.html", "/index.html": "index.html", "/panel": "panel.html"}
+PAGES = {"/": "panel.html", "/panel": "panel.html"}
 
 Provider = Callable[[], dict]
 Dispatcher = Callable[[str, dict], dict]
@@ -125,7 +123,7 @@ def connect(components: str = "claude,pi") -> dict:
     msgs, ok = [], True
     for c in comps:
         if c == "service":
-            lines, r = _captured(lambda log: service.service_install(False, False, False, log=log))
+            lines, r = _captured(lambda log: service.service_install(False, False, log=log))
             ok = ok and r == 0
         else:
             lines, r = _captured(lambda log, c=c: service.install_component(c, log=log))
@@ -164,12 +162,6 @@ def _take_notes(server) -> list[dict]:
         return []
     from .. import notes
     return notes.take()
-
-
-def open_in_browser(url: str) -> dict:
-    import webbrowser
-    ok = webbrowser.open(url)
-    return {"ok": bool(ok), "message": "opened the dashboard" if ok else "could not open a browser"}
 
 
 def _set_share(a: dict) -> dict:
@@ -347,7 +339,6 @@ class Handler(BaseHTTPRequestHandler):
                 from . import model
                 snap = (self.server.tray_provider or self.server.provider)()
                 return self._json(200, {"state": model.icon_state(snap), "icon": model.tray_state(snap),
-                                        "title": model.title_text(snap),
                                         "tooltip": model.status_line(snap), "notes": _take_notes(self.server)})
             except Exception as e:  # noqa: BLE001
                 return self._json(500, {"ok": False, "message": f"tray failed: {type(e).__name__}: {e}"})
@@ -379,10 +370,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as e:
             return self._json(400, {"ok": False, "message": f"bad request: {e}"})
         name = str(req.get("action", ""))
-        if name == "open_dashboard":  # needs the server's own URL, so it is handled here
-            res = safe_dispatch(lambda n, a: open_in_browser(self.server.url), name, {})
-        else:
-            res = safe_dispatch(self.server.dispatch, name, req.get("args") or {})
+        res = safe_dispatch(self.server.dispatch, name, req.get("args") or {})
         for p in (self.server.provider, self.server.tray_provider):
             if hasattr(p, "invalidate"):
                 p.invalidate()

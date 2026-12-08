@@ -7,7 +7,8 @@ from pathlib import Path
 
 from helpers import ROOT
 
-MERGE = str(ROOT / "integrations" / "claude" / "settings_merge.py")
+# integrations_claude.main is the `install|uninstall SETTINGS_JSON COMMAND` entry point.
+MERGE = ["-c", "import sys; from agents_balancer.integrations_claude import main; sys.exit(main(sys.argv[1:]))"]
 
 
 class SettingsMergeTests(unittest.TestCase):
@@ -19,7 +20,7 @@ class SettingsMergeTests(unittest.TestCase):
                               "SessionStart": [{"hooks": [{"type": "command", "command": "other"}]}]}}
         p.write_text(json.dumps(original))
         for _ in range(2):  # idempotent
-            subprocess.run([sys.executable, MERGE, "install", str(p), "/x/agents-balancer hook claude"], check=True,
+            subprocess.run([sys.executable, *MERGE, "install", str(p), "/x/agents-balancer hook claude"], check=True,
                            capture_output=True)
         s = json.loads(p.read_text())
         self.assertEqual(s["permissions"], original["permissions"])
@@ -30,7 +31,7 @@ class SettingsMergeTests(unittest.TestCase):
         for ev in ("PostToolUse", "PostToolUseFailure", "SessionEnd", "Stop", "UserPromptSubmit"):
             self.assertIn(ev, s["hooks"])
         self.assertTrue((d / "settings.json.bak-agents-balancer").exists())
-        subprocess.run([sys.executable, MERGE, "uninstall", str(p)], check=True, capture_output=True)
+        subprocess.run([sys.executable, *MERGE, "uninstall", str(p)], check=True, capture_output=True)
         self.assertEqual(json.loads(p.read_text()), original)
 
 

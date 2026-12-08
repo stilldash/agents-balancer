@@ -132,13 +132,13 @@ class HookTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class PiExtensionTests(unittest.TestCase):
-    """Loads integrations/pi/agents-balancer.ts in node (type stripping) with a fake pi API."""
+    """Loads src/agents_balancer/assets/pi/agents-balancer.ts in node (type stripping) with a fake pi API."""
 
     def test_extension_blocks_and_releases(self):
         home = tempfile.mkdtemp(prefix="ns-pi-")
         harness = Path(home) / "harness.mjs"
         harness.write_text(f"""
-import ext from {json.dumps((ROOT / 'integrations' / 'pi' / 'agents-balancer.ts').as_uri())};
+import ext from {json.dumps((ROOT / 'src' / 'agents_balancer' / 'assets' / 'pi' / 'agents-balancer.ts').as_uri())};
 const h = {{}};
 ext({{ on: (n, f) => {{ h[n] = f; }} }});
 const status = [];

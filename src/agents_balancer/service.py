@@ -1,12 +1,12 @@
 """Autostart and integration installer, cross-platform.
 
-    agents-balancer service install|uninstall|status [--enforce] [--with-tray] [--print]
-        watchdog (and optionally the tray icon) at login:
+    agents-balancer service install|uninstall|status [--enforce] [--print]
+        the watchdog at login:
         macOS launchd user agent (~/Library/LaunchAgents/<label>.plist),
         Linux systemd --user unit (~/.config/systemd/user/<label>.service),
         Windows Task Scheduler logon task running `pythonw -m agents_balancer watchdog`
         (falls back to a hidden-window script in the Startup folder when the task can't be created).
-    agents-balancer install [--only claude,pi,service] [--enforce] [--with-tray] [--print]
+    agents-balancer install [--only claude,pi,service] [--enforce] [--print]
     agents-balancer uninstall [--print]
         Claude Code hooks, pi extension and the service. Removed files go to the OS trash
         (Windows: renamed to *.bak).
@@ -31,7 +31,6 @@ from . import integrations_agents, integrations_claude
 
 DEFAULT_LABEL = "dev.agents-balancer.watchdog"
 PKG_DIR = Path(__file__).resolve().parent
-REPO = PKG_DIR.parents[1]  # checkout root when running from src/
 
 
 def current_os() -> str:
@@ -142,7 +141,7 @@ def _service_env(extra: dict[str, str]) -> dict[str, str]:
     return env
 
 
-PLIST_FALLBACK = """<?xml version="1.0" encoding="UTF-8"?>
+PLIST_TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -170,15 +169,10 @@ PLIST_FALLBACK = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
-def _plist_template() -> str:
-    p = REPO / "integrations" / "launchd" / "watchdog.plist.in"
-    return p.read_text(encoding="utf-8") if p.exists() else PLIST_FALLBACK
-
-
 def render_launchd(lbl: str, prefix: list[str], sub_args: list[str], env: dict[str, str], log: Path) -> str:
-    """Fill integrations/launchd/watchdog.plist.in. `prefix` is the program (one or more argv items),
-    `sub_args` the subcommand and its options (["watchdog", "--dry-run"], ["tray"])."""
-    s = _plist_template()
+    """Fill PLIST_TEMPLATE. `prefix` is the program (one or more argv items),
+    `sub_args` the subcommand and its options (["watchdog", "--dry-run"])."""
+    s = PLIST_TEMPLATE
     strings = lambda items, ind: ("\n" + ind).join(f"<string>{escape(x)}</string>" for x in items)  # noqa: E731
     s = s.replace("<string>@BIN@</string>", strings(prefix, "    "))
     s = s.replace("<string>watchdog</string>", strings(sub_args[:1], "    "))
@@ -420,10 +414,8 @@ def _resume_leftovers(cfg: dict, log=print) -> None:
 
 # ---------------------------------------------------------------- pi extension
 def extension_source(kind: str = "pi") -> Path | None:
-    for p in (REPO / "integrations" / kind / "agents-balancer.ts", PKG_DIR / "assets" / kind / "agents-balancer.ts"):
-        if p.exists():
-            return p
-    return None
+    p = PKG_DIR / "assets" / kind / "agents-balancer.ts"
+    return p if p.exists() else None
 
 
 def pi_extension_source() -> Path | None:
@@ -591,17 +583,15 @@ def _components(only: str | None) -> list[str]:
     return out
 
 
-def service_install(enforce: bool, with_tray: bool, dry_run: bool, log=print, run=None) -> int:
+def service_install(enforce: bool, dry_run: bool, log=print, run=None) -> int:
     run = run or _run
     ok = install_unit(plan("watchdog", enforce), dry_run, run=run, log=log)
-    if with_tray:
-        ok = install_unit(plan("tray"), dry_run, run=run, log=log) and ok
     return 0 if ok else 1
 
 
 def service_uninstall(cfg: dict, dry_run: bool, log=print, run=None) -> int:
     run = run or _run
-    for kind in ("tray", "watchdog"):
+    for kind in ("tray", "watchdog"):  # "tray": the old Python tray icon, removed if an old install left it
         u = plan(kind)
         if kind == "tray" and not unit_status(u, run=run)["installed"]:
             continue
@@ -613,13 +603,11 @@ def service_uninstall(cfg: dict, dry_run: bool, log=print, run=None) -> int:
 
 def cmd_service(args, cfg) -> int:
     if args.action == "install":
-        return service_install(args.enforce, args.with_tray, args.dry_run)
+        return service_install(args.enforce, args.dry_run)
     if args.action == "uninstall":
         return service_uninstall(cfg, args.dry_run)
-    for kind in ("watchdog", "tray"):
+    for kind in ("watchdog",):
         st = unit_status(plan(kind))
-        if kind == "tray" and not st["installed"]:
-            continue
         state = ("running" if st["loaded"] else "installed, not running") if st["installed"] else "not installed"
         print(f"{kind}: {st['manager']}: {state}" + (f" ({st['file']})" if st["installed"] and st["file"] else ""))
     return 0
@@ -633,7 +621,7 @@ def cmd_install(args, cfg) -> int:
         if c != "service" and not install_component(c, args.dry_run):
             rc = 1
     if "service" in comps:
-        rc = service_install(args.enforce, args.with_tray, args.dry_run) or rc
+        rc = service_install(args.enforce, args.dry_run) or rc
     print("done. Check with: agents-balancer status" if not args.dry_run else "nothing changed (--print)")
     return rc
 
@@ -648,17 +636,15 @@ def cmd_uninstall(args, cfg) -> int:
 
 
 def register(sub) -> None:
-    s = sub.add_parser("service", help="start the watchdog (and tray) at login: launchd / systemd --user / Task Scheduler")
+    s = sub.add_parser("service", help="start the watchdog at login: launchd / systemd --user / Task Scheduler")
     s.add_argument("action", choices=["install", "uninstall", "status"])
     s.add_argument("--enforce", action="store_true", help="watchdog really pauses/kills (default: dry-run)")
-    s.add_argument("--with-tray", "--tray", dest="with_tray", action="store_true", help="also start `agents-balancer tray`")
     s.add_argument("--print", dest="dry_run", action="store_true", help="show what would change, change nothing")
     s.set_defaults(func=cmd_service)
 
     i = sub.add_parser("install", help="wire agent hooks (Claude Code, Codex, Gemini, Cursor, pi, OpenCode) and the service")
     i.add_argument("--only", help=f"comma list of {','.join(COMPONENTS)} (default: {','.join(DEFAULT_COMPONENTS)})")
     i.add_argument("--enforce", action="store_true")
-    i.add_argument("--with-tray", "--tray", dest="with_tray", action="store_true")
     i.add_argument("--print", dest="dry_run", action="store_true")
     i.set_defaults(func=cmd_install)
 

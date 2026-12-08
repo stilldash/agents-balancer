@@ -37,7 +37,7 @@ jobs:
           agents-balancer status
           agents-balancer status --json > /dev/null
           agents-balancer classify Bash "blender -b -P x.py"
-          agents-balancer night
+          agents-balancer away
 
   app:
     strategy:

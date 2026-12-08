@@ -1,4 +1,1 @@
-"""User interface: local dashboard (HTTP on 127.0.0.1), tray/menu-bar icon and app window.
-
-The dashboard is stdlib only. Optional extras: `tray` (pystray + Pillow) and `app` (pywebview).
-"""
+"""User interface backend: the local HTTP server (127.0.0.1) behind the desktop app's panel. Stdlib only."""

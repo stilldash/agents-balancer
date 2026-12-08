@@ -18,11 +18,6 @@ classifiers = [
   "Programming Language :: Python :: 3",
 ]
 
-[project.optional-dependencies]
-tray = ["pystray>=0.19", "Pillow>=10"]
-app = ["pywebview>=5"]
-all = ["pystray>=0.19", "Pillow>=10", "pywebview>=5"]
-
 [project.scripts]
 agents-balancer = "agents_balancer.cli:main"
 agb = "agents_balancer.cli:main"

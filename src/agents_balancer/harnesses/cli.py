@@ -1,7 +1,4 @@
-"""CLI commands: harnesses, sessions, statusline.
-
-Kept import-light: `statusline` runs on every Claude Code status refresh.
-"""
+"""CLI commands: harnesses, sessions."""
 from __future__ import annotations
 
 import json
@@ -104,14 +101,6 @@ def cmd_sessions(args, cfg) -> int:
     return 0
 
 
-def cmd_statusline(args, cfg) -> int:
-    from . import statusline
-    try:
-        return statusline.run(cfg, chain=getattr(args, "chain", None))
-    except Exception:
-        return 0
-
-
 def register(sub) -> None:
     h = sub.add_parser("harnesses", help="agent tools found on this machine")
     h.add_argument("--deep", action="store_true", help="also walk the disk for session stores in other places")
@@ -126,10 +115,6 @@ def register(sub) -> None:
     s.add_argument("--harness")
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_sessions)
-
-    st = sub.add_parser("statusline", help="compatibility: runs --chain with the same stdin (old Claude Code setups)")
-    st.add_argument("--chain", help="status line command to run (gets the same stdin)")
-    st.set_defaults(func=cmd_statusline)
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -1,4 +1,4 @@
-"""The dashboard's "Today" view: how the day went, in a few readable lines.
+"""The panel's "Today" view: how the day went, in a few readable lines.
 
 Everything is read from what the balancer already records in its home folder:
   samples.log  one machine sample per watchdog tick (pressure 1/2/4, free %, swap, disk)
