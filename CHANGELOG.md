@@ -33,6 +33,8 @@ All notable changes to this project are documented here. The format is based on
 - Charts in the panel: Memory, Processor and Swap tiles show the last 30 minutes (a smooth line with a
   soft gradient for memory and swap, bars for the processor), Disk free has a usage bar, and Today draws
   memory in use and swap as smooth lines with the times you were away along the bottom.
+- No Dock icon again: the app is a menu-bar-only app from launch (LSUIElement) and stays one after opening
+  Settings, the gear menu or a notification.
 - The panel is drawn on the system popover material, rounded by macOS, so its corners and shadow match.
 - One panel and a Settings window, as menu-bar apps do on the Mac. The separate dashboard window is gone
   from the app: Today (a small memory and swap chart, tap for the numbered slow patches), Left behind

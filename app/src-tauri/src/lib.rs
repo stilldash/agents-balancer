@@ -210,6 +210,7 @@ fn app_link(app: &AppHandle, url: &tauri::Url) -> bool {
                 .title("Agents Balancer is on")
                 .body("It tells you here when saved work is done or the Mac runs short of memory.")
                 .show();
+            stay_out_of_dock(&app);
         }
         "hide" => {
             if let Some(p) = app.get_webview_window("panel") {
@@ -262,7 +263,22 @@ fn ensure_panel(app: &AppHandle) -> Option<tauri::WebviewWindow> {
 }
 
 /// Settings in their own standard window, as macOS apps do (the panel's gear and the tray menu).
+/// A menu-bar app never shows in the Dock. Opening a window or posting a notification can turn the
+/// app back into a regular one on macOS, so this is asserted again after each of those.
+fn stay_out_of_dock(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    {
+        let h = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let _ = h.set_activation_policy(tauri::ActivationPolicy::Accessory);
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
 fn open_settings_window(app: &AppHandle) {
+    let _guard = DockGuard(app.clone());
     if let Some(p) = app.get_webview_window("panel") {
         let _ = p.hide();
     }
@@ -289,6 +305,14 @@ fn open_settings_window(app: &AppHandle) {
         .build()
     {
         let _ = w.set_focus();
+    }
+}
+
+/// Re-asserts the menu-bar-only policy when it goes out of scope.
+struct DockGuard(AppHandle);
+impl Drop for DockGuard {
+    fn drop(&mut self) {
+        stay_out_of_dock(&self.0);
     }
 }
 
@@ -326,6 +350,7 @@ fn gear_menu(app: &AppHandle, paused: bool) {
     if let Ok(menu) = build() {
         let _ = panel.popup_menu(&menu);
     }
+    stay_out_of_dock(app);
 }
 
 fn set_login(app: &AppHandle, on: bool) {
@@ -558,6 +583,9 @@ fn spawn_tray_poller(app: AppHandle) {
                             .title(&n.title)
                             .body(&n.text)
                             .show();
+                    }
+                    if !i.notes.is_empty() {
+                        stay_out_of_dock(&app);
                     }
                     let state = i.icon_state().to_string();
                     let dark = state == "alert" && menu_bar_dark();
