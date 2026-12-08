@@ -1,14 +1,81 @@
-<p align="center"><img src="assets/icon/agents-balancer-1024.png" width="112" alt=""></p>
+<p align="center"><img src="assets/icon/agents-balancer-1024.png" width="112" alt="Agents Balancer icon"></p>
 
 <h1 align="center">Agents Balancer</h1>
 
-<p align="center"><a href="https://balancer.stilldash.com">balancer.stilldash.com</a> · <a href="https://github.com/stilldash/agents-balancer/releases/latest">Download</a> · <a href="#install">Install</a></p>
+<p align="center">
+  <b>Run many AI coding agents on one machine without freezing it.</b><br>
+  Their heavy commands take turns instead of starting all at once.<br>
+  macOS · Windows · Linux
+</p>
 
-**A local resource balancer for AI coding agents.** Run as many Claude Code, Codex, pi, Orca,
-OpenCode or Gemini sessions as you like on one machine. Their heavy commands (Blender, builds, test
-suites, data generation, training) wait for a machine-wide slot instead of starting all at once.
-A watchdog keeps the machine out of swap, thermal throttling and full disks. A menu-bar icon shows
-memory, the queue, every agent session on the machine and how much of each subscription is left.
+<p align="center">
+  <a href="https://balancer.stilldash.com"><b>Download</b></a> ·
+  <a href="https://github.com/stilldash/agents-balancer/releases/latest">Latest release</a> ·
+  <a href="https://github.com/stilldash/agents-balancer/issues/new">Give feedback</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/stilldash/agents-balancer/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/stilldash/agents-balancer?label=release&color=6e6e73"></a>
+  <a href="https://github.com/stilldash/agents-balancer/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/stilldash/agents-balancer/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/stilldash/agents-balancer?color=6e6e73"></a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/demo-dark.gif">
+    <img src="docs/img/demo-light.gif" width="760" alt="Four agents start a build, a test suite, a render and another build at the same moment. Without a balancer memory climbs to 97% and the Mac swaps 4 GB. With Agents Balancer two run and two wait for a slot; memory stays near 70%, all four finish and there is no swap.">
+  </picture>
+</p>
+
+Agents don't know about each other. Five Claude Code, Codex or Gemini sessions that each decide to
+build, render or run the full test suite at the same moment push a 16 GB laptop into swap, and
+sometimes freeze it. Agents Balancer gives that heavy work a machine-wide queue: a couple of
+commands run, the rest wait for a free slot, and light commands never wait. If memory still runs
+out, it pauses the youngest heavy process and resumes it when things calm down.
+
+In the [benchmark](#benchmark) the same work finished 18 of 18 tasks with no swap growth; without
+the balancer one run was stopped by its safety monitor at 5 of 18, the other pushed swap up by 3.4 GB.
+
+> **Status: early preview.** Every commit to `main` ships a new build, and the app updates itself.
+> Try it and tell us what breaks: [open an issue](https://github.com/stilldash/agents-balancer/issues/new).
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/img/panel-dark.png">
+        <img src="docs/img/panel-light.png" width="340" alt="The panel: memory, processor, swap and disk with the last 30 minutes, heavy work running and waiting per project, work saved for when you're away, and how the day went.">
+      </picture>
+      <br><sub>Click the icon in the menu bar.</sub>
+    </td>
+    <td valign="top">
+
+**In the panel**
+
+- Memory, processor, swap and disk, with the last 30 minutes.
+- Every agent session on the machine, grouped by project, with what it is running or waiting for.
+  **Pause**, **Later** and **Run now** per session; one button pauses all heavy work.
+- **While you're away:** work marked Later starts when the screen locks or you step away.
+- **Today:** memory and swap over the day, each slow patch with what was running, and processes
+  left behind by ended sessions, ready to close.
+- **Disk:** what fills it and what's safe to clear (build caches, old Rust targets, unused simulators).
+  Clearing moves them to the Trash.
+- Settings in their own window. No account, no cloud, no telemetry.
+
+    </td>
+  </tr>
+</table>
+
+## What it does
+
+| | |
+|---|---|
+| **Queue for heavy work** | Rules map tool calls to demands (`blender -b …` → `{blender: 1, mem_gb: 6, cpu_heavy: 1}`). A call waits until its demand fits the capacity *and* the machine is healthy. FIFO with backfill, a soft ceiling on sessions doing heavy work at once, leases that always come back (call ends, agent dies, background process exits, TTL). |
+| **Priorities and "while you're away"** | `high > normal > low > later`, per session, project, harness or command; drag projects in the panel to order them. `later` work waits until you step away: the screen locks or you are idle for 15 min (macOS). One notification when it is done. Under memory pressure the watchdog pauses lower priorities first. |
+| **Watchdog** | Every 10 s: available memory, pressure, swap and its growth, disk, thermal state. Ladder: pause the youngest heavy process under an agent → resume when calm → kill only if memory/disk is still critical. Never touches the agents themselves, local LLM servers or anything outside agent process trees. The app turns it on at Start; the CLI starts in dry-run. |
+| **Sessions across harnesses** | Finds Claude Code, Codex, pi, Orca, OpenCode, Gemini CLI and Cursor sessions on disk, maps live processes to them and shows which ones load the machine (CPU, memory, heavy children). `--deep` scans your home directory for session stores in non-default places. |
+| **Menu-bar app** | One panel and a Settings window. Updates itself from GitHub releases (signed). Everything it does is the CLI below, bundled inside. |
+| **Offload (optional)** | Run declared heavy jobs on another machine over ssh (Windows or POSIX), falling back to the local queue when it is unreachable or busy. |
 
 ```
 $ agents-balancer status
@@ -19,23 +86,6 @@ sessions holding work: 2/4  agent processes: 7
   RUN  pi-call_8f2a       11s  {'mem_gb': 3, 'cpu_heavy': 1}  python-gen: python3 tools/procgen_props.py
   WAIT cc-01Q7sd2Lk0aa3b  40s  {'blender': 1, 'mem_gb': 2}  blender-mcp: mcp__blender__execute_blender_code
 ```
-
-Why: agents do not know about each other. Five sessions that each decide to build, render or run
-the full test suite at the same moment push a 16 GB laptop into swap; everything gets slower than
-running one after another, and sometimes the machine freezes. With agents-balancer the same work
-finished 18/18 with no swap growth, where the uncoordinated run was stopped by its safety monitor
-or pushed swap up by 3–4 GB (see [Benchmark](#benchmark)).
-
-## What it does
-
-| | |
-|---|---|
-| **Queue for heavy work** | Rules map tool calls to demands (`blender -b …` → `{blender: 1, mem_gb: 6, cpu_heavy: 1}`). A call waits until its demand fits the capacity *and* the machine is healthy. FIFO with backfill, a soft ceiling on sessions doing heavy work at once, leases that always come back (call ends, agent dies, background process exits, TTL). |
-| **Priorities and "while you're away"** | `high > normal > low > later`, per session, project, harness or command; drag projects in the panel to order them. `later` work waits until you step away: the screen locks or you are idle for 15 min (macOS). One notification when it is done. Under memory pressure the watchdog pauses lower priorities first. |
-| **Watchdog** | Every 10 s: available memory, pressure, swap and its growth, disk, thermal state. Ladder: pause the youngest heavy process under an agent → resume when calm → kill only if memory/disk is still critical. Never touches the agents themselves, local LLM servers or anything outside agent process trees. **Dry-run by default.** |
-| **Sessions across harnesses** | Finds Claude Code, Codex, pi, Orca, OpenCode, Gemini CLI and Cursor sessions on disk, maps live processes to them and shows which ones load the machine (CPU, memory, heavy children). `--deep` scans your home directory for session stores in non-default places. |
-| **Menu bar + app** | `agents-balancer tray` runs only the menu-bar/tray icon; `agents-balancer app` opens the full window; both use the same local dashboard (127.0.0.1, random port, per-run token). |
-| **Offload (optional)** | Run declared heavy jobs on another machine over ssh (Windows or POSIX), falling back to the local queue when it is unreachable or busy. |
 
 ## Install
 

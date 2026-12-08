@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agents Balancer — run many AI coding agents without freezing your machine</title>
-  <meta name="description" content="Agents Balancer is a free, open-source tray app for people who run many AI coding agents on one machine. Heavy commands wait for a slot instead of starting at once, and a watchdog keeps the machine out of swap. macOS, Windows and Linux. Nothing leaves your machine.">
+  <meta name="description" content="Agents Balancer is a free, open-source tray app for people who run many AI coding agents on one machine. Heavy commands wait for a slot instead of starting at once, and the machine stays out of swap. macOS, Windows and Linux. Nothing leaves your machine.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#F1EFE8" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1F1F1D" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#161618" media="(prefers-color-scheme: dark)">
   <link rel="canonical" href="https://balancer.stilldash.com/">
 
   <meta property="og:type" content="website">
@@ -35,7 +35,7 @@
 
   <main id="main">
     <header class="hero wrap">
-      <img class="hero-icon" src="img/icon-256.png" srcset="img/icon-256.png 1x, img/icon-512.png 2x" width="128" height="128" alt="">
+      <img class="hero-icon" src="img/icon-256.png" srcset="img/icon-256.png 1x, img/icon-512.png 2x" width="112" height="112" alt="">
       <h1>Agents Balancer</h1>
       <p class="lede">Run many AI coding agents on one machine. Their heavy commands wait for a free slot instead of starting all at once and freezing it.</p>
 
@@ -55,16 +55,13 @@
       </div>
     </header>
 
-    <section class="shot wrap" aria-label="Screenshot">
-      <figure class="stage">
-        <div class="menubar" aria-hidden="true">
-          <span class="mb-dot"></span><span class="mb-dot"></span><span class="mb-dot"></span>
-          <span class="mb-spacer"></span>
-          <svg class="mb-tray" viewBox="4 18 92 64" aria-hidden="true"><g fill="currentColor"><path d="M50 62 L62 76 L38 76 Z" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"/><g transform="rotate(-13 50 62)"><rect x="8" y="53" width="84" height="9" rx="4.5"/><circle cx="28" cy="37.5" r="15.5"/><circle cx="56.5" cy="44.5" r="8.5"/><circle cx="79.5" cy="44.5" r="8.5"/></g></g></svg>
-          <span class="mb-clock">9:41</span>
+    <section class="demo wrap" aria-label="Demo">
+      <figure>
+        <div class="frame">
+          <video class="v-light" src="img/demo-light.mp4" poster="img/demo-light.jpg" width="1920" height="1080" autoplay muted loop playsinline preload="metadata" aria-label="Four agents start heavy work at once. Without a balancer memory fills up and the Mac starts swapping. With Agents Balancer two commands run and two wait for a slot; memory stays near 70% and there is no swap."></video>
+          <video class="v-dark" src="img/demo-dark.mp4" poster="img/demo-dark.jpg" width="1920" height="1080" autoplay muted loop playsinline preload="metadata" aria-hidden="true"></video>
         </div>
-        <picture><source srcset="img/panel-dark.png" media="(prefers-color-scheme: dark)"><img class="shot-panel" src="img/panel.png" width="380" height="600" alt="The Agents Balancer panel: free memory, the queue of heavy work, and every agent session on the machine with its load."></picture>
-        <figcaption>Click the icon in your menu bar or tray. Memory, the queue and your agents, in one place.</figcaption>
+        <figcaption>The same four commands, without and with Agents Balancer.</figcaption>
       </figure>
     </section>
 
@@ -74,54 +71,59 @@
         <li>
           <span class="step-n" aria-hidden="true">1</span>
           <h3>Install the app</h3>
-          <p>It lives in your menu bar or tray. It finds the agent sessions already on your machine and shows what each one is doing.</p>
+          <p>It lives in your menu bar or tray and finds the agent sessions already running on your machine.</p>
         </li>
         <li>
           <span class="step-n" aria-hidden="true">2</span>
-          <h3>Connect your agents</h3>
-          <p>Click the icon in your menu bar, then <strong>Connect</strong>. Claude Code and pi/Orca get hooks; Codex, Cursor and Gemini use the MCP server. <strong>Disconnect</strong> undoes it.</p>
+          <h3>Press Start</h3>
+          <p>One button connects every agent it finds, turns on pausing when memory runs out and opens the app at login. Nothing asks again.</p>
         </li>
         <li>
           <span class="step-n" aria-hidden="true">3</span>
           <h3>Heavy work takes turns</h3>
-          <p>A build, a Blender render or a full test suite waits for a slot when the machine is busy, then runs. The agent waits a little; your laptop stays usable.</p>
+          <p>A build, a render or a full test suite waits for a slot when the machine is busy, then runs. Light commands never wait.</p>
         </li>
       </ol>
     </section>
 
-    <section class="features wrap" aria-labelledby="feat-title">
-      <h2 id="feat-title">What it does</h2>
-      <ul class="feat">
-        <li>
-          <h3>A queue for heavy work</h3>
-          <p>Builds, renders, test suites, data generation and training wait for a machine-wide slot. Light commands run as usual.</p>
-        </li>
-        <li>
-          <h3>A watchdog that pauses, not kills</h3>
-          <p>When memory runs low it pauses the youngest heavy process, resumes it when things calm down, and kills only if it is still critical. Starts in dry-run, so you can watch first.</p>
-        </li>
-        <li>
-          <h3>Every agent on the machine</h3>
-          <p>Each live session from every harness, with the CPU and memory it and its child processes use. You see which one is heavy.</p>
-        </li>
-        <li>
-          <h3>Priorities and night tasks</h3>
-          <p>High, normal, low and night. Night work waits for the night window.</p>
-        </li>
-        <li>
-          <h3>Local and open</h3>
-          <p>No account, no cloud, no telemetry; nothing leaves your machine. MIT licensed. An MCP server lets any harness take part.</p>
-        </li>
-      </ul>
+    <section class="wrap" aria-labelledby="feat-title">
+      <div class="split">
+        <figure class="shot">
+          <picture><source srcset="img/panel-dark.png" media="(prefers-color-scheme: dark)"><img src="img/panel-light.png" width="380" height="909" alt="The panel: memory, processor, swap and disk with the last 30 minutes, the heavy work running and waiting per project, work saved for when you're away, and how the day went."></picture>
+          <figcaption>Click the icon in the menu bar.</figcaption>
+        </figure>
+        <div>
+          <h2 id="feat-title">What it does</h2>
+          <ul class="feat">
+            <li><h3>A queue for heavy work</h3><p>Builds, renders, test suites, data generation and training wait for a machine-wide slot. Everything else runs as usual.</p></li>
+            <li><h3>Pauses before anything breaks</h3><p>When memory runs out, the youngest heavy process is paused and resumed when things calm down. Agents themselves are never touched.</p></li>
+            <li><h3>Every agent session in one place</h3><p>Claude Code, Codex, Gemini, Cursor, OpenCode and pi, with the memory and processor each one uses. Pause one, or all heavy work, in one click.</p></li>
+            <li><h3>Work for when you're away</h3><p>Mark a session <strong>Later</strong> and its heavy work starts when the screen locks or you step away. One notification when it's done.</p></li>
+            <li><h3>How the day went</h3><p>Memory and swap over the day, each slow patch with what was running, and processes that ended sessions left behind, ready to close.</p></li>
+            <li><h3>Disk space</h3><p>What fills the disk and what's safe to clear: build caches, old Rust targets, unused simulators. Clearing moves them to the Trash.</p></li>
+            <li><h3>Local, open, up to date</h3><p>No account, no cloud, no telemetry. MIT licensed. The app updates itself in the background.</p></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap" aria-labelledby="bench-title">
+      <h2 id="bench-title">Measured, not promised</h2>
+      <div class="facts">
+        <div class="fact"><b>18 of 18</b><span>heavy tasks finished with the balancer. Without it, one run ended at 5 of 18 when the safety stop fired.</span></div>
+        <div class="fact"><b>0 GB</b><span>swap growth with the balancer, against 3.4 to 4 GB without it.</span></div>
+        <div class="fact"><b>69% or more</b><span>memory stayed free at the worst moment, against 26 to 28% without it.</span></div>
+      </div>
+      <p class="facts-note">Six fake agents with three heavy tasks each on a 16 GB MacBook. <a href="https://github.com/stilldash/agents-balancer#benchmark">How it was measured</a></p>
     </section>
 
     <section class="works wrap" aria-labelledby="works-title">
       <h2 id="works-title">Works with</h2>
-      <p><strong>Claude Code</strong>, <strong>Codex CLI</strong>, <strong>pi</strong>, <strong>Orca</strong>, <strong>OpenCode</strong>, <strong>Gemini CLI</strong>, <strong>Cursor</strong> and any MCP client. Claude Code and pi are balanced through hooks; the others through the MCP server. All of them are shown in the panel either way.</p>
+      <p><strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Gemini CLI</strong>, <strong>Cursor</strong>, <strong>OpenCode</strong>, <strong>pi</strong>, <strong>Orca</strong> and any MCP client. Start connects the ones it finds; Settings turns each one on or off.</p>
     </section>
 
     <section class="install wrap" aria-labelledby="install-title">
-      <h2 id="install-title">First launch, honestly</h2>
+      <h2 id="install-title">First launch</h2>
       <dl class="notes">
         <div>
           <dt>macOS</dt>

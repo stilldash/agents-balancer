@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agents Balancer demo</title>
+<!--
+  The demo in the README and on the site: four agents start heavy work at the same moment,
+  first without the balancer, then with it. Everything is drawn from a single time value, so
+  ?t=3.2 shows the frame at 3.2 s (render.mjs steps through it); with no ?t it plays in a loop.
+  ?theme=dark|light forces a theme.
+-->
+<meta name="viewport" content="width=960">
+<style>
+:root{
+  --bg:#F2F2F4; --card:#FFFFFF; --fg:#1D1D1F; --muted:#5E5E63; --faint:#8A8A90; --line:#E2E2E6;
+  --track:#ECECEF; --mem:#B8862E; --swp:#2F74E0; --bad:#C0392B; --ok:#2B7A4B; --wait:#A84B0A;
+  --badge:#ECECEF; --badge-fg:#48484C; --shadow:0 1px 2px rgba(0,0,0,.05),0 10px 30px -12px rgba(0,0,0,.18);
+}
+:root.dark{
+  --bg:#161618; --card:#232326; --fg:#F2F2F4; --muted:#B4B4BA; --faint:#85858C; --line:#333337;
+  --track:#333337; --mem:#D9B46A; --swp:#4A90F2; --bad:#FF6B5E; --ok:#6CC08F; --wait:#F28C3C;
+  --badge:#333337; --badge-fg:#C7C7CC; --shadow:0 1px 2px rgba(0,0,0,.3),0 14px 36px -14px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg)}
+body{width:960px;height:540px;overflow:hidden;font:14px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;padding:34px 40px 0}
+.top{display:flex;align-items:center;justify-content:space-between;height:34px}
+.seg{display:flex;background:var(--track);border-radius:9px;padding:3px;gap:2px}
+.seg span{padding:5px 14px;border-radius:7px;font-size:13px;font-weight:500;color:var(--muted)}
+.seg span.on{background:var(--card);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:14px}
+.brand img{width:26px;height:26px}
+.grid{display:grid;grid-template-columns:1fr 330px;gap:18px;margin-top:22px}
+.card{background:var(--card);border-radius:14px;box-shadow:var(--shadow)}
+.agents{padding:6px 0}
+.row{display:grid;grid-template-columns:32px 1fr 150px;gap:12px;align-items:center;padding:13px 18px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.badge{width:32px;height:32px;border-radius:8px;background:var(--badge);color:var(--badge-fg);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px}
+.nm{font-weight:600;font-size:13.5px}
+.nm span{font-weight:400;color:var(--faint);margin-left:6px}
+.cmd{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden}
+.st{text-align:right;font-size:12.5px}
+.st .lab{color:var(--muted);white-space:nowrap}
+.st .lab.wait{color:var(--wait)} .st .lab.done{color:var(--ok)} .st .lab.slow{color:var(--bad)}
+.bar{height:5px;border-radius:3px;background:var(--track);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--fg);opacity:.75}
+.bar i.done{background:var(--ok);opacity:1}
+.mem{padding:18px 18px 14px}
+.mem .h{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+.mem .v{font-size:40px;font-weight:600;letter-spacing:-.02em;margin-top:2px;line-height:1.1}
+.mem .v.bad{color:var(--bad)}
+.mem svg{display:block;width:100%;height:130px;margin-top:10px;overflow:visible}
+.kv{display:flex;justify-content:space-between;margin-top:12px;font-size:13px;color:var(--muted)}
+.kv b{color:var(--fg);font-weight:600}
+.kv b.bad{color:var(--bad)}
+.pill{margin-top:14px;border-radius:9px;padding:9px 12px;font-size:13px;font-weight:500;background:var(--track);color:var(--fg)}
+.pill.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.pill.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.cap{position:absolute;left:0;right:0;bottom:30px;text-align:center;font-size:19px;font-weight:600;letter-spacing:-.01em}
+.cap small{display:block;font-size:14px;font-weight:400;color:var(--muted);margin-top:4px;letter-spacing:0}
+.fade{transition:none}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><img src="../icon/agents-balancer-1024.png" width="26" height="26" alt="">Agents Balancer</div>
+  <div class="seg"><span id="segOff">Without a balancer</span><span id="segOn">With Agents Balancer</span></div>
+</div>
+<div class="grid">
+  <div class="card agents" id="agents"></div>
+  <div class="card mem">
+    <div class="h"><span>Memory in use</span><span>16 GB Mac</span></div>
+    <div class="v" id="memV">48%</div>
+    <svg id="chart" viewBox="0 0 294 130" preserveAspectRatio="none"></svg>
+    <div class="kv"><span>Swap</span><b id="swapV">0.0 GB</b></div>
+    <div class="pill" id="pill"></div>
+  </div>
+</div>
+<div class="cap" id="cap"></div>
+<script>
+const Q = new URLSearchParams(location.search);
+const theme = Q.get("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+if (theme === "dark") document.documentElement.classList.add("dark");
+
+// Two acts of the same work: A without the balancer, B with it.
+const A = 7.5, B = 8.5, TOTAL = A + B;
+const AGENTS = [
+  {b:"C", name:"Claude Code", proj:"web-shop", cmd:"cargo build --release", took:"2 min 41 s"},
+  {b:"X", name:"Codex", proj:"api", cmd:"pytest -n 8", took:"1 min 58 s"},
+  {b:"π", name:"pi", proj:"game", cmd:"blender -b city.blend -a", took:"3 min 12 s"},
+  {b:"C", name:"Claude Code", proj:"site", cmd:"npm run build", took:"1 min 07 s"},
+];
+// With the balancer: two run, two wait for a slot and start when one frees up.
+const SLOTS = [[0.7, 3.6], [0.7, 4.5], [3.6, 6.7], [4.5, 7.4]];
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+// Small deterministic wobble so the lines look measured, not drawn.
+const wob = (x, k) => Math.sin(x * 7.3 + k) * 0.6 + Math.sin(x * 2.9 + k * 2) * 0.9;
+
+function memAt(act, u){
+  if (act === 0) return u < 0.7 ? 48 : clamp(48 + 50 * ease((u - 0.7) / 2.6) + (u > 3.3 ? wob(u, 1) * 0.8 : 0), 0, 98.5);
+  // Each running command adds its share, ramping in and out over a third of a second.
+  const load = SLOTS.reduce((acc, [s, e]) => acc + ease((u - s) / 0.35) * (1 - ease((u - e) / 0.35)), 0);
+  return 49 + 11 * load + wob(u, 2) * 0.7;
+}
+function swapAt(act, u){ return act === 0 ? 4.2 * ease((u - 2.6) / 4.4) : 0; }
+
+function series(act, upto){
+  const pts = [];
+  for (let u = 0; u <= upto + 1e-6; u += 0.05) pts.push([u, memAt(act, u)]);
+  return pts;
+}
+function path(pts, len){
+  const W = 294, H = 130, x = (u) => u / len * W, y = (v) => H - v / 100 * H;
+  return pts.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[1]).toFixed(1)).join(" ");
+}
+
+function frame(t){
+  t = ((t % TOTAL) + TOTAL) % TOTAL;
+  const act = t < A ? 0 : 1, u = act ? t - A : t, len = act ? B : A;
+  document.getElementById("segOff").className = act ? "" : "on";
+  document.getElementById("segOn").className = act ? "on" : "";
+
+  // Agents
+  let html = "";
+  AGENTS.forEach((a, i) => {
+    const typed = clamp((u - 0.1 - i * 0.08) / 0.5, 0, 1);
+    const cmd = a.cmd.slice(0, Math.round(a.cmd.length * typed));
+    let lab = "", cls = "", p = 0, done = false;
+    if (u < 0.7) { lab = "Starting"; }
+    else if (act === 0) {
+      // Everyone at once: fine for a second, then the memory runs out and progress crawls.
+      const r = [1.0, 0.9, 0.8, 1.1][i];
+      p = clamp(0.12 * r * Math.min(u - 0.7, 1.2) + 0.022 * r * Math.max(0, u - 1.9), 0, 0.42);
+      lab = u > 3.2 ? "Running · stalled" : "Running"; cls = u > 3.2 ? "slow" : "";
+    } else {
+      const [s, e] = SLOTS[i];
+      if (u < s) { lab = "Waiting for a slot"; cls = "wait"; }
+      else if (u < e) { p = (u - s) / (e - s); lab = "Running"; }
+      else { p = 1; done = true; lab = "Done · " + a.took; cls = "done"; }
+    }
+    html += `<div class="row"><div class="badge">${a.b}</div><div style="min-width:0"><div class="nm">${a.name}<span>${a.proj}</span></div><div class="cmd">$ ${cmd}</div></div>
+      <div class="st"><div class="lab ${cls}">${lab}</div><div class="bar"><i class="${done ? "done" : ""}" style="width:${(p * 100).toFixed(1)}%"></i></div></div></div>`;
+  });
+  document.getElementById("agents").innerHTML = html;
+
+  // Memory and swap
+  const m = memAt(act, u), sw = swapAt(act, u), bad = m > 90;
+  const memV = document.getElementById("memV");
+  memV.textContent = Math.round(m) + "%"; memV.className = "v" + (bad ? " bad" : "");
+  const swapV = document.getElementById("swapV");
+  swapV.textContent = sw.toFixed(1) + " GB"; swapV.className = sw > 0.3 ? "bad" : "";
+  const pts = series(act, u), col = bad ? "var(--bad)" : "var(--mem)";
+  const d = path(pts, len), last = pts[pts.length - 1];
+  const W = 294, H = 130, lx = last[0] / len * W, ly = H - last[1] / 100 * H;
+  document.getElementById("chart").innerHTML =
+    `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+     <line x1="0" x2="${W}" y1="${H * 0.1}" y2="${H * 0.1}" stroke="var(--line)" stroke-dasharray="3 4"/>
+     <path d="${d} L${lx.toFixed(1)} ${H} L0 ${H} Z" fill="url(#g)"/>
+     <path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+     <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5" fill="${col}"/>`;
+
+  const pill = document.getElementById("pill"), cap = document.getElementById("cap");
+  if (act === 0) {
+    if (u < 3.2) { pill.className = "pill"; pill.textContent = "4 heavy commands running"; cap.innerHTML = "Four agents start heavy work at the same moment<small>A build, a test suite, a render and another build</small>"; }
+    else { pill.className = "pill bad"; pill.textContent = "Out of memory · swapping"; cap.innerHTML = "The Mac runs out of memory<small>Everything crawls, including the agents and you</small>"; }
+  } else {
+    const run = SLOTS.filter(([s, e]) => u >= s && u < e).length, wait = SLOTS.filter(([s]) => u < s).length;
+    if (u >= 7.4) { pill.className = "pill ok"; pill.textContent = "All 4 done · no swap"; cap.innerHTML = "Same work, and the Mac stayed usable<small>Light commands never wait. Nothing to set up after Start.</small>"; }
+    else { pill.className = "pill ok"; pill.textContent = u < 0.7 ? "Memory OK" : `${run} running · ${wait} waiting · memory OK`; cap.innerHTML = "With Agents Balancer, heavy work takes turns<small>Two run, the rest wait for a free slot</small>"; }
+  }
+}
+
+window.frame = frame;
+window.TOTAL = TOTAL;
+if (Q.has("t")) frame(parseFloat(Q.get("t")));
+else { const t0 = performance.now(); const loop = (now) => { frame((now - t0) / 1000); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+</script>
+</body>
+</html>
