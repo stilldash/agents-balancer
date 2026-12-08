@@ -41,8 +41,9 @@ def workload(agents: int, tasks: int, hog_gb: float, seed: int) -> list[list[dic
     for a in range(agents):
         ts = [{"kind": "blender", "detail": rnd.choice([6, 7]), "seed": rnd.randint(1, 999)}]
         for _ in range(tasks - 1):
+            # about one hog in four is a heavy command the default rules do not recognize
             ts.append({"kind": "hog", "gb": round(hog_gb * rnd.uniform(0.75, 1.25), 2),
-                       "seconds": rnd.randint(8, 14)})
+                       "seconds": rnd.randint(8, 14), "known": rnd.random() >= 0.25})
         rnd.shuffle(ts)
         out = []
         for t in ts:  # agents think between tool calls
@@ -52,17 +53,19 @@ def workload(agents: int, tasks: int, hog_gb: float, seed: int) -> list[list[dic
 
 
 def bench_config(path: Path, start: metrics.Snapshot, avail_gb: float, offload_host: str | None) -> None:
-    # The product defaults (gate 20% available, pause at 10%), tightened only when the machine starts
-    # already loaded by other work, so the bench never pushes it below where it started minus ~12 points.
+    # The product defaults: default capacity and rules (the hook classifies every command), gates at 20%
+    # available and pause at 10%, tightened only when the machine starts already loaded by other work, so
+    # the bench never pushes it below where it started minus ~12 points. The fake agents stand in for
+    # agent processes, so the watchdog treats their children as agent work.
     gate_free = max(10, min(20, start.free_pct - 12))
     lines = [
         "[general]", "max_active_sessions = 4", "poll_seconds = 2",
-        "[capacity]", "blender = 1", f"mem_gb = {round(avail_gb * 0.5, 1)}", "cpu_heavy = 3",
         "[gates]", f"min_free_pct = {gate_free}", f"max_swap_gb = {round(start.swap_gb + 2.5, 1)}",
         "min_disk_free_gb = 5", "max_thermal_state = 1",
         "[watchdog]", f"pause_free_pct = {max(6, min(10, start.free_pct - 18))}", f"resume_free_pct = {gate_free}",
         f"pause_swap_gb = {round(start.swap_gb + 3.5, 1)}", "pause_swap_growth_gb_per_min = 1.5",
         "kill_after_seconds = 45", "heavy_min_rss_mb = 300", "resume_calm_ticks = 2",
+        "agent_process = ['bench/agent\\.py']",
     ]
     if offload_host:
         lines += ["[offload]", "enabled = true", f'host = "{offload_host}"', 'policy = "spill"',
@@ -72,6 +75,7 @@ def bench_config(path: Path, start: metrics.Snapshot, avail_gb: float, offload_h
 
 def run(args) -> dict:
     start = metrics.snapshot()
+    start_load = round(os.getloadavg()[0], 1)
     deadline = time.time() + args.wait_calm
     while start.pressure >= 4 or start.free_pct < 20:
         if time.time() > deadline:
@@ -152,6 +156,7 @@ def run(args) -> dict:
     res = {
         "mode": args.mode, "when": time.strftime("%Y-%m-%d %H:%M"), "agents": args.agents, "tasks": args.tasks,
         "seed": args.seed, "hog_gb": hog_gb, "start_free_pct": start.free_pct, "start_swap_gb": round(start.swap_gb, 2),
+        "start_load": start_load, "cores": os.cpu_count(),
         "makespan_s": round(makespan, 1), "aborted": aborted,
         "heavy_ok": sum(1 for r in heavy if r["ok"]), "heavy_total": total_heavy,
         "killed": sum(1 for r in heavy if r["signal"]) + (total_heavy - len(heavy) if aborted else 0),
@@ -160,6 +165,10 @@ def run(args) -> dict:
         "warn_s": dur(lambda s: s["pressure_level"] == 2), "critical_s": dur(lambda s: s["pressure_level"] >= 4),
         "max_thermal": metrics.THERMAL_NAMES.get(max((s["thermal_level"] for s in samples), default=-1)),
         "remote_tasks": sum(1 for r in heavy if r.get("where") == "remote"),
+        # heavy tasks the default rules did not recognize: in agents-balancer mode they ran unqueued
+        "unrecognized": (sum(1 for r in heavy if "rule" in r and not r["rule"])
+                         if args.mode == "agents-balancer" else None),
+        "denied": sum(1 for r in heavy if r.get("denied")),
         "watchdog": {k: sum(1 for e in events if e["event"] == f"watchdog-{k}") for k in ("pause", "resume", "kill")},
         "mean_queue_wait_s": round(sum(e.get("waited", 0) for e in events if e["event"] == "grant") /
                                    max(1, sum(1 for e in events if e["event"] == "grant")), 1),
@@ -176,12 +185,16 @@ def table() -> str:
     for f in sorted(RESULTS.glob("*.json")):
         r = json.loads(f.read_text())
         wd = r["watchdog"]
-        rows.append(f"| {r['when']} | {r['mode']} | {r['agents']}x{r['tasks']} ({r['hog_gb']} GB) | {r['makespan_s']:.0f} | "
+        un = r.get("unrecognized")
+        rows.append(f"| {r['when']} | {r['mode']} | {r['agents']}x{r['tasks']} ({r['hog_gb']} GB) | "
+                    f"{r['start_free_pct']}% / {r.get('start_load', '–')} | {'–' if un is None else un} | "
+                    f"{r['makespan_s']:.0f} | "
                     f"{r['heavy_ok']}/{r['heavy_total']} | {r['killed']} | {r['peak_swap_growth_gb']:+.1f} | "
                     f"{r['min_free_pct']}% | {r['warn_s']:.0f} / {r['critical_s']:.0f} | {r['max_thermal']} | "
                     f"{wd['pause']}/{wd['resume']}/{wd['kill']} | {r.get('remote_tasks', 0)} | {r['aborted'] or ''} |")
-    head = ("| run | mode | load | makespan, s | heavy ok | killed | swap growth, GB | min free | warn / critical, s | "
-            "max thermal | watchdog pause/resume/kill | remote | safety stop |\n|" + "---|" * 13)
+    head = ("| run | mode | load | start free / load avg | unrecognized | makespan, s | heavy ok | killed | "
+            "swap growth, GB | min free | warn / critical, s | max thermal | watchdog pause/resume/kill | remote | "
+            "safety stop |\n|" + "---|" * 15)
     return head + "\n" + "\n".join(rows)
 
 
@@ -192,7 +205,7 @@ if __name__ == "__main__":
     ap.add_argument("--tasks", type=int, default=3, help="heavy tasks per agent (one of them is a Blender run)")
     ap.add_argument("--hog-gb", type=float)
     ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("--max-seconds", type=float, default=420)
+    ap.add_argument("--max-seconds", type=float, default=900)
     ap.add_argument("--wait-calm", type=float, default=600, help="wait this long for a calm machine before starting")
     ap.add_argument("--table", action="store_true")
     a = ap.parse_args()

@@ -59,6 +59,31 @@ class SlotTests(unittest.TestCase):
         self.assertNotIn("a", self.q.read()["leases"])
         self.assertTrue(self.q.try_acquire("b", {"blender": 1}, self.me)["granted"])
 
+    def test_soft_release_ignores_processes_started_after_it(self):
+        # an agent that keeps running python (its next tool call, the hook waiting for the next slot)
+        # must not keep a finished python lease alive forever
+        self.q.try_acquire("a", {"blender": 1}, self.me, track=r"ns_tracked_marker")
+        self.q.release("a", soft=True)
+        self.assertNotIn("a", self.q.read()["leases"])
+        self.q.try_acquire("b", {"blender": 1}, self.me, track=r"ns_tracked_marker")
+        with self.q._locked() as st:
+            st["leases"]["b"]["soft_released"] = time.time() - 10  # the call returned 10 s ago
+        later = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "ns_tracked_marker"])
+        try:
+            time.sleep(0.3)
+            self.assertTrue(self.q.try_acquire("c", {"cpu_heavy": 1}, self.me)["granted"])  # runs the GC
+            self.assertNotIn("b", self.q.read()["leases"], "a process started after the call is not its work")
+        finally:
+            later.kill()
+            later.wait()
+
+    def test_soft_release_ignores_our_own_hook(self):
+        # the agent's next hook starts a second after the call returns, and it is python too
+        from agents_balancer.slots import _OWN_PROCESS
+        self.assertTrue(_OWN_PROCESS.search("/usr/bin/python3 -m agents_balancer hook claude"))
+        self.assertTrue(_OWN_PROCESS.search("/Users/me/.claude/plugins/ab/bin/agents-balancer hook claude"))
+        self.assertFalse(_OWN_PROCESS.search("python3 /Users/me/Projects/agents-balancer/bench/gen_hog.py 1 9"))
+
     def test_session_ceiling(self):
         q = make_queue(general={"max_active_sessions": 2}, capacity={"cpu_heavy": 10})
         self.assertTrue(q.try_acquire("a", {"cpu_heavy": 1}, self.me, session="s1")["granted"])

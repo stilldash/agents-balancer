@@ -110,11 +110,11 @@
     <section class="wrap" aria-labelledby="bench-title">
       <h2 id="bench-title">Measured, not promised</h2>
       <div class="facts">
-        <div class="fact"><b>18 of 18</b><span>heavy tasks finished with the balancer. Without it, one run ended at 5 of 18 when the safety stop fired.</span></div>
-        <div class="fact"><b>0 GB</b><span>swap growth with the balancer, against 3.4 to 4 GB without it.</span></div>
-        <div class="fact"><b>69% or more</b><span>memory stayed free at the worst moment, against 26 to 28% without it.</span></div>
+        <div class="fact"><b>18 of 18</b><span>heavy tasks finished with the balancer in every run. Without it, the safety stop ended both runs within 10 seconds.</span></div>
+        <div class="fact"><b>1.5 GB</b><span>swap growth at most with the balancer, against up to 4.9 GB in seconds without it.</span></div>
+        <div class="fact"><b>29% or more</b><span>memory stayed free at the worst moment, against 4 to 10% without it.</span></div>
       </div>
-      <p class="facts-note">Six fake agents with three heavy tasks each on a 16 GB MacBook. <a href="https://github.com/stilldash/agents-balancer#benchmark">How it was measured</a></p>
+      <p class="facts-note">Six fake agents with three heavy tasks each on a 16 GB MacBook, default settings, every command through the real agent hook. <a href="https://github.com/stilldash/agents-balancer#benchmark">How it was measured</a></p>
     </section>
 
     <section class="works wrap" aria-labelledby="works-title">
