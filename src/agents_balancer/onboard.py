@@ -1,0 +1,66 @@
+"""First run: one Start button sets up everything the balancer needs, so later nothing asks again.
+
+Start connects every agent found on this machine, turns on pausing when memory runs out and is
+remembered in prefs.json. The desktop app also turns on Open at login and asks for notifications.
+"""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+from . import prefs
+
+
+def present_agents() -> list[str]:
+    """Agents whose own config folder exists here, in the order the panel lists them."""
+    from . import integrations_agents, service
+    homes = {"claude": service.claude_settings_path().parent,
+             "pi": service.pi_ext_dir().parent.parent,
+             "opencode": service.opencode_plugin_dir().parent}
+    for a in integrations_agents.AGENTS:
+        homes[a] = integrations_agents.path_for(a).parent
+    return [a for a in service.AGENT_COMPONENTS if a in homes and homes[a].is_dir()]
+
+
+def login_item() -> bool | None:
+    """Whether the desktop app opens at login (the file the app's autostart writes); None if unknown."""
+    name = "Agents Balancer"
+    if sys.platform == "darwin":
+        return (Path.home() / "Library" / "LaunchAgents" / f"{name}.plist").exists()
+    if os.name == "nt":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as k:
+                winreg.QueryValueEx(k, name)
+                return True
+        except OSError:
+            return False
+    xdg = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return (xdg / "autostart" / f"{name}.desktop").exists()
+
+
+def status(integrations: dict | None = None) -> dict:
+    """{done, agents}: done once Start was pressed, or for setups that already had an agent connected."""
+    ig = integrations or {}
+    done = bool(prefs.load().get("onboarded")) or any(ig.get(a) for a in ("claude", "codex", "gemini", "cursor",
+                                                                             "pi", "opencode"))
+    try:
+        agents = present_agents()
+    except Exception:  # noqa: BLE001 - detection must never break the panel
+        agents = []
+    return {"done": done, "agents": agents, "login": login_item()}
+
+
+def start(cfg: dict) -> dict:
+    """Connect the agents found here and turn on pausing. Safe to press twice."""
+    from .ui.server import connect
+    agents = present_agents() or ["claude"]
+    r = connect(",".join(agents))
+    prefs.save(onboarded=True, enforce=True)
+    names = {"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini", "cursor": "Cursor", "pi": "pi",
+             "opencode": "OpenCode"}
+    if not r.get("ok"):
+        return {"ok": False, "message": r.get("message") or "could not connect the agents"}
+    return {"ok": True, "message": "Connected " + ", ".join(names.get(a, a) for a in agents)
+            + ". Heavy work now pauses when memory runs out."}

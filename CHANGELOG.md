@@ -24,6 +24,17 @@ All notable changes to this project are documented here. The format is based on
   logged. `agents-balancer today [--json]` prints the same.
 
 ### Changed
+- One panel and a Settings window, as menu-bar apps do on the Mac. The separate dashboard window is gone
+  from the app: Today (a small memory and swap chart, tap for the numbered slow patches), Left behind
+  (processes from ended sessions, Close all) and closing quiet idle sessions moved into the panel. The
+  gear opens a menu with Settings… (its own window), Pause all heavy work and Quit; the tray menu has
+  Open panel, Settings…, Open at login and Quit. Settings gains Open at login. The panel's corners are 16 pt.
+- First run is one Start button: it connects every agent found on the Mac, turns on pausing when memory
+  runs out, opens the app at login and asks about notifications once. After that nothing asks again.
+- Notifications come from Agents Balancer itself while the app runs (hooks hand them to the app), not
+  from Script Editor. The cleanup agent opens in Terminal without asking to control Terminal.
+- Closing quiet sessions and leftovers takes one click (chats stay saved; only processes of ended or idle
+  sessions are touched).
 - "Working" (panel and dashboard) lists every session that is working right now, not only ones running
   something heavy. Claude Code turns are tracked from the prompt to Stop; other agents count while they
   hold work, write to their transcript or use the processor.

@@ -71,6 +71,10 @@ def cmd_app_server(args, cfg) -> int:
     if args.token:
         s.token = args.token
     s.start()
+    if not args.demo:
+        from ..notes import mark_app
+        mark_app(True)
+        s.app_notes = True
     base = f"http://127.0.0.1:{s.port}"
     print(json.dumps({"url": s.url, "panel": f"{base}/panel?token={s.token}", "port": s.port, "token": s.token}),
           flush=True)
@@ -92,6 +96,9 @@ def cmd_app_server(args, cfg) -> int:
         if wt is not None:
             wt.join(timeout=5)
         s.stop()
+        if not args.demo:
+            from ..notes import mark_app
+            mark_app(False)
     return 0
 
 

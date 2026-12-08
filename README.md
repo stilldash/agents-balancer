@@ -49,10 +49,12 @@ Download it from [balancer.stilldash.com](https://balancer.stilldash.com) or the
 - **Windows:** installer (`.exe`). Unsigned for now: SmartScreen → **More info** → **Run anyway**.
 - **Linux:** AppImage or `.deb`.
 
-Open it and click the icon in your menu bar (tray). The panel shows memory, the heavy-work queue
-and every agent session on the machine. In **Settings → Agents**, click an
-agent (Claude Code, Codex, Gemini, Cursor, OpenCode, pi) to add its hooks; click it again to remove them. The app runs the watchdog in dry-run while
-it is open, and **Open at login** in the icon's menu keeps it running. Everything the app does is
+Open it and click the icon in your menu bar (tray), then **Start**: it connects the agents it finds,
+turns on pausing when memory runs out and opens the app at login. The panel shows memory, the
+heavy-work queue, every agent session on the machine and how the day went. The gear opens Settings
+and Quit. In **Settings → Agents**, click an
+agent (Claude Code, Codex, Gemini, Cursor, OpenCode, pi) to add its hooks; click it again to remove them. The app runs the watchdog while
+it is open. Everything the app does is
 the CLI below, bundled inside it.
 
 ### CLI

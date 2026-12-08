@@ -23,9 +23,9 @@
 html,body{margin:0;background:var(--bg);color:var(--fg)}
 /* In the macOS app the window is transparent: the page is a rounded card and scrolls inside it. */
 html.round{background:transparent;height:100%;overflow:hidden}
-html.round body{height:100vh;overflow-y:auto;border-radius:12px;clip-path:inset(0 round 12px);box-shadow:inset 0 0 0 .5px var(--line)}
+html.round body{height:100vh;overflow-y:auto;border-radius:16px;clip-path:inset(0 round 16px);box-shadow:inset 0 0 0 .5px var(--line)}
 body{font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;
-  -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;padding-bottom:56px}
+  -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;padding-bottom:10px}
 button,select{font:inherit;color:inherit}
 button{cursor:pointer}
 [hidden]{display:none!important}
@@ -105,6 +105,22 @@ header .st.bad{color:var(--bad)}
 .connect p{margin:0 0 10px;font-size:12.5px;line-height:1.45;color:var(--muted)}
 .connect b{display:block;margin-bottom:4px;font-size:13px;color:var(--fg)}
 
+/* today */
+.today{cursor:pointer;padding:10px 12px}
+.today .hl{font-size:12.5px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.today .hl span{font-weight:400;color:var(--faint);font-size:11px;white-space:nowrap}
+.today svg{display:block;width:100%;height:44px;margin-top:6px}
+.today ol{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:12px}
+.today li{display:grid;grid-template-columns:16px 38px minmax(0,1fr);gap:6px;align-items:baseline}
+.today li .n{width:16px;height:16px;border-radius:8px;background:var(--fg);color:var(--card);font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center;align-self:start}
+.today li .tm{color:var(--faint)} .today li .did{color:var(--faint);font-size:11px}
+.wcfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px 8px;font-size:11px;color:var(--faint)}
+/* first run */
+.onb ul{margin:0 0 12px;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.onb li{display:flex;gap:8px}.onb li::before{content:"✓";color:var(--ok);font-weight:600}
+/* settings window */
+html.win body{padding:6px 0 0} html.win #settings>header{display:none}
+
 /* settings */
 .pills{display:flex;flex-wrap:wrap;gap:6px}
 .pill{height:30px;padding:0 10px 0 4px;border-radius:15px;border:1px solid var(--line);background:var(--card);font-size:12px;font-weight:500;display:flex;align-items:center;gap:6px}
@@ -133,20 +149,20 @@ header .st.bad{color:var(--bad)}
 .dkact{display:flex;flex-direction:column;gap:6px;padding:12px}
 .dkact .btn{height:34px}
 
-footer{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;align-items:center;padding:10px 12px;background:var(--bg);border-top:1px solid var(--line)}
-footer .sp{flex:1}
 .btn{height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);font-size:12.5px;font-weight:500}
 .btn:hover{background:var(--hover)}
 .btn.plain{border-color:transparent;background:transparent}
 .btn.plain:hover{background:var(--hover)}
 .btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600}
 .btn:disabled{opacity:.5;cursor:default}
-.toast{position:fixed;left:12px;right:12px;bottom:62px;background:var(--fg);color:var(--bg);border-radius:8px;padding:8px 11px;font-size:12px;
+.toast{position:fixed;left:12px;right:12px;bottom:12px;background:var(--fg);color:var(--bg);border-radius:8px;padding:8px 11px;font-size:12px;
   opacity:0;transform:translateY(6px);transition:.2s;pointer-events:none}
 .toast.show{opacity:1;transform:none}
 @media (prefers-reduced-motion: reduce){.toast{transition:none}}
 </style>
-<script>if (new URLSearchParams(location.search).get("shell") === "1" && /Mac/.test(navigator.platform)) document.documentElement.classList.add("round");</script>
+<script>{const q = new URLSearchParams(location.search);
+  if (q.get("view") === "settings") document.documentElement.classList.add("win");
+  else if (q.get("shell") === "1" && /Mac/.test(navigator.platform)) document.documentElement.classList.add("round");}</script>
 </head>
 <body>
 
@@ -155,13 +171,15 @@ footer .sp{flex:1}
 <header>
   <svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="var(--logo-tile)"/><path d="M16 50 A38.5 38.5 0 0 1 84 50 A38.5 38.5 0 0 1 16 50 Z" fill="none" stroke="var(--logo-ink)" stroke-width="6.5" stroke-linejoin="round"/><circle cx="50" cy="50" r="11.5" fill="var(--logo-disc)"/></svg>
   <div class="t"><div class="name">Agents Balancer</div><div class="st" id="status">…</div></div>
+  <button class="icon" id="toSettings" aria-label="Settings and Quit" title="Settings, pause, Quit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 
-<div class="connect" id="connect" hidden>
-  <b>Connect your agents</b>
-  <p>Heavy commands from the agents you connect (builds, test suites, renders) wait for a free slot instead of all starting at once. Everything else runs as before.</p>
-  <button class="btn primary" id="connectBtn">Connect Claude Code and pi</button>
-  <button class="btn plain" id="connectMore">Choose…</button>
+<div class="connect onb" id="onb" hidden>
+  <b>Keep the Mac responsive while agents work</b>
+  <p>Heavy commands (builds, tests, renders) take turns instead of all starting at once. Start sets up everything in one go:</p>
+  <ul id="onbList"></ul>
+  <button class="btn primary" id="onbStart">Start</button>
+  <button class="btn plain" id="onbMore">Choose myself…</button>
 </div>
 
 <div class="tiles">
@@ -174,11 +192,17 @@ footer .sp{flex:1}
 <div class="alert" id="alert" hidden></div>
 
 <div class="guard" id="guard" hidden></div>
+<div class="card today" id="today" hidden role="button" tabindex="0" aria-expanded="false">
+  <div class="hl"><div id="tdHead"></div><span id="tdMore">Details</span></div>
+  <svg id="tdChart" aria-label="Memory pressure and swap today"></svg>
+  <ol id="tdInc" hidden></ol>
+</div>
 <div class="sec"><h2>Now</h2><span id="nowCount"></span></div>
 <div class="card" id="now"></div>
 <div class="card away" id="awayZone" hidden><div class="hdr">While you're away<span id="awayWhen"></span></div><div id="awayList"></div></div>
-<div class="idle" id="idle" hidden><span id="idleText"></span><button class="link" id="idleToggle">See which</button></div>
+<div class="idle" id="idle" hidden><span id="idleText"></span><button class="link" id="idleToggle">See which</button><button class="link" id="idleClose" hidden></button></div>
 <div class="card idlelist" id="idleList" hidden></div>
+<div id="wcWrap" hidden><div class="sec"><h2>Left behind</h2><span id="wcTotal"></span></div><div class="card" id="wc"></div></div>
 </div>
 
 <!-- ============ settings view ============ -->
@@ -207,6 +231,7 @@ footer .sp{flex:1}
 </div>
 <div class="sec"><h2>Background</h2></div>
 <div class="card">
+  <div class="srow" id="loginRow" hidden><div class="l"><b>Open at login</b><span>Keeps the balancer running after a restart</span></div><button class="sw" role="switch" id="login" aria-label="Open at login"></button></div>
   <div class="srow"><div class="l"><b>Pause heavy work when memory runs out</b><span id="enfSub">Off: the watchdog only records what it would do</span></div><button class="sw" role="switch" id="enforce" aria-label="Pause heavy work when memory runs out"></button></div>
   <div class="srow"><div class="l"><b>Watch even when the app is closed</b><span>A login service keeps the watchdog running</span></div><button class="btn" id="svcBtn">Turn on</button></div>
 </div>
@@ -242,13 +267,6 @@ footer .sp{flex:1}
 </div>
 </div>
 
-<footer>
-  <button class="icon" id="openDash" aria-label="Open dashboard" title="Open dashboard"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
-  <button class="icon" id="pauseAll" aria-label="Pause all heavy work" title="Pause all heavy work"><svg id="pauseIco" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg><svg id="playIco" hidden width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8z"/></svg></button>
-  <span class="sp"></span>
-  <button class="icon" id="toSettings" aria-label="Settings" title="Settings"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-  <button class="icon" id="mQuit" aria-label="Quit Agents Balancer" title="Quit Agents Balancer"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5v8"/><path d="M6.6 6.8a7.5 7.5 0 1 0 10.8 0"/></svg></button>
-</footer>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -326,7 +344,7 @@ function renderTiles(m, s){
   const quiet = (s.sessions || []).filter(x => x.live && !x.working && x.last_active && Date.now()/1000 - x.last_active >= 600);
   const qmb = quiet.reduce((a, x) => a + (x.mem_mb || 0), 0);
   const tightMem = (growing && m.swap_delta_gb >= 2) || m.pressure === "critical";
-  if (tightMem && quiet.length) al.push(`<button class="btn act" id="closeIdle" data-ids="${esc(quiet.map(x => x.id).join(","))}">${closeArmed ? `Close ${quiet.length} sessions? Chats stay saved. Click again` : `Close ${quiet.length} idle session${quiet.length === 1 ? "" : "s"} · ${gb(qmb)}`}</button>`);
+  if (tightMem && quiet.length) al.push(`<button class="btn act" id="closeIdle" data-ids="${esc(quiet.map(x => x.id).join(","))}">Close ${quiet.length} idle session${quiet.length === 1 ? "" : "s"} · ${gb(qmb)}</button>`);
   $("alert").hidden = !al.length; $("alert").innerHTML = al.join("<br>");
 }
 
@@ -437,6 +455,11 @@ function renderIdle(s){
   $("idle").hidden = !idle.length;
   $("idleText").textContent = `${idle.length} idle session${idle.length === 1 ? " holds" : "s hold"} ${gb(mb)}`;
   $("idleToggle").textContent = idleOpen ? "Hide" : "See which";
+  const quiet = idle.filter(x => x.last_active && Date.now()/1000 - x.last_active >= 600);
+  $("idleClose").hidden = !quiet.length;
+  $("idleClose").dataset.ids = quiet.map(x => x.id).join(",");
+  $("idleClose").textContent = `Close ${quiet.length === idle.length ? "all" : quiet.length + " quiet"}`;
+  $("idleClose").title = "Sessions quiet for 10+ minutes. Their chats stay saved and can be resumed.";
   $("idleList").hidden = !idleOpen || !idle.length;
   if (idleOpen) $("idleList").innerHTML = idle.sort((a,b) => (b.mem_mb||0) - (a.mem_mb||0)).map(x =>
     `<div class="row">${badge(x.harness)}<div style="min-width:0"><div class="nm"><span>${esc(x.title || x.project || x.id)}</span></div><div class="sub">${esc(place(x.project, ""))}${x.last_active ? " · quiet for " + dur(Date.now()/1000 - x.last_active) : ""}</div></div><span class="faint" style="font-size:12px">${gb(x.mem_mb)}</span></div>`).join("");
@@ -446,8 +469,6 @@ function render(s){
   const m = s.machine || {};
   applyAccent(s.accent);
   pausedAny = Object.keys((s.queue || {}).paused || {}).length > 0;
-  $("pauseIco").hidden = pausedAny; $("playIco").hidden = !pausedAny;
-  $("pauseAll").title = $("pauseAll").ariaLabel = pausedAny ? "Resume everything paused" : "Pause all heavy work";
   renderTiles(m, s);
   const c = renderNow(s);
   renderIdle(s);
@@ -457,15 +478,66 @@ function render(s){
   $("status").textContent = (tight ? "Memory is tight" + (parts.length ? " · " : "") : "") + (parts.join(" · ") || (tight ? "" : "All calm"));
   $("status").className = "st" + (tight ? " bad" : "");
   const ig = s.integrations || {};
-  $("connect").hidden = !!(ig.claude || ig.pi) || localStorageGet("connectDismissed");
+  const ob = s.onboard || {done: true};
+  $("onb").hidden = !!ob.done || !!localStorageGet("onboardLater");
+  if (!$("onb").hidden) {
+    const NAMES = {claude:"Claude Code",codex:"Codex",gemini:"Gemini",cursor:"Cursor",pi:"pi",opencode:"OpenCode"};
+    const found = (ob.agents || []).map(a => NAMES[a] || a);
+    $("onbList").innerHTML = [`Connect ${found.length ? found.join(", ") : "Claude Code"}${found.length ? " (found on this Mac)" : ""}`,
+      "Pause heavy work when memory runs out, resume it when it's back", IN_APP ? "Open at login, with notifications from Agents Balancer" : ""]
+      .filter(Boolean).map(t => `<li>${esc(t)}</li>`).join("");
+  }
   // Say plainly when the balancer cannot protect the Mac, so a calm screen is not mistaken for safety.
   const g = [];
-  if (!(ig.claude || ig.pi) && $("connect").hidden) g.push(`No agent is connected, so their builds skip the queue. <button class="link" data-go="settings">Connect</button>`);
+  if (!Object.entries(ig).some(([k, v]) => v && k !== "service") && $("onb").hidden) g.push(`No agent is connected, so their builds skip the queue. <button class="link" data-go="settings">Connect</button>`);
   else if (!ig.claude && ig.pi) g.push(`Claude Code is not connected. <button class="link" data-go="settings">Connect</button>`);
   if (s.enforce === false) g.push(`Watch only: nothing is paused when memory runs out. <button class="link" data-go="settings">Change</button>`);
   $("guard").hidden = !g.length; $("guard").innerHTML = g.join("<br>");
+  renderToday(s);
   renderSettings(s);
   renderDisk(s);
+}
+
+// ---------------- today ----------------
+let tdOpen = false;
+const hm = t => { const d = new Date(t * 1000); return d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); };
+function renderToday(s){
+  const d = s.today || {}, sr = d.series || [];
+  $("today").hidden = !d.headline;
+  if (!d.headline) return;
+  $("tdHead").textContent = d.headline;
+  const inc = d.incidents || [];
+  $("tdMore").textContent = inc.length ? (tdOpen ? "Hide" : "Details") : "";
+  $("today").setAttribute("aria-expanded", String(tdOpen));
+  const svg = $("tdChart"), W = svg.clientWidth || 330, H = 44, pad = 3;
+  const t0 = d.from || (sr[0] || {}).t || 0, t1 = Math.max(d.to || 0, t0 + 3600), X = t => (t - t0) / (t1 - t0) * W;
+  const maxSwap = Math.max(1, ...sr.map(p => p.swap_gb || 0)) * 1.15;
+  let h = (d.away || []).map(a => `<rect x="${X(a.start).toFixed(1)}" y="0" width="${Math.max(2, X(a.end) - X(a.start)).toFixed(1)}" height="${H}" fill="var(--sep)"/>`).join("");
+  const segs = []; let cur = [];
+  sr.forEach((p, i) => { if (i && p.t - sr[i-1].t > (d.bucket_s || 300) * 2.5) { segs.push(cur); cur = []; } cur.push(p); });
+  if (cur.length) segs.push(cur);
+  for (const g of segs) {
+    const pts = g.map(p => [X(p.t), H - pad - (p.pressure || 0) * (H - 2 * pad)]);
+    h += `<path d="M${pts[0][0].toFixed(1)},${H} ${pts.map(q => "L" + q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" ")} L${pts[pts.length-1][0].toFixed(1)},${H} Z" fill="var(--fill)" opacity=".35"/>`;
+    h += `<path d="${g.map((p, i) => (i ? "L" : "M") + X(p.t).toFixed(1) + "," + (H - pad - (p.swap_gb || 0) / maxSwap * (H - 2 * pad)).toFixed(1)).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="1.5"/>`;
+  }
+  // numbered marks; ones closer than a mark's width share the first one's spot
+  let lastX = -99;
+  for (const i of inc) {
+    const x = X(i.start || t0);
+    if (x - lastX < 12) continue;
+    lastX = x;
+    h += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="0" y2="${H}" stroke="var(--fg)" stroke-dasharray="2 3" opacity=".5"/>`;
+  }
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("preserveAspectRatio", "none");
+  svg.innerHTML = h;
+  $("tdInc").hidden = !tdOpen || !inc.length;
+  $("tdInc").innerHTML = inc.map(i => `<li><span class="n">${i.n}</span><span class="tm">${esc(i.t)}</span><div><div>${esc(i.title)}</div><div class="did">${esc(i.did || "")}</div></div></li>`).join("");
+  const lo = d.leftovers || {}, items = lo.items || [];
+  $("wcWrap").hidden = !items.length;
+  $("wcTotal").textContent = items.length ? gb(lo.total_mb) : "";
+  $("wc").innerHTML = items.map(x => `<div class="row">${badge(x.harness)}<div style="min-width:0"><div class="nm"><span>${esc(x.title)}</span></div><div class="sub">${esc(x.detail || "")}</div></div><span class="faint" style="font-size:12px">${gb(x.mem_mb)}</span></div>`).join("")
+    + (items.length ? `<div class="wcfoot"><span>From sessions that ended. Live sessions are not touched.</span><button class="rb" id="wcClose" data-pids="${esc(items.flatMap(x => x.pids || []).join(","))}">Close all</button></div>` : "");
 }
 
 // ---------------- disk ----------------
@@ -501,6 +573,9 @@ function renderSettings(s){
     `<button class="pill" data-k="${k}" aria-pressed="${ig[k] ? "true" : "false"}" ${ready ? "" : "disabled title=\"Coming soon\""}>${badge(h)}${esc(label)}${ready ? "" : " <span class=\"faint\">· soon</span>"}</button>`).join("");
   $("svcBtn").textContent = ig.service ? "Turn off" : "Turn on";
   $("enforce").setAttribute("aria-checked", String(!!s.enforce));
+  const login = (s.onboard || {}).login;
+  $("loginRow").hidden = !IN_APP || login == null;
+  $("login").setAttribute("aria-checked", String(!!login));
   $("enfSub").textContent = s.enforce ? "Pauses the youngest heavy job, resumes it when memory is back" : "Off: the watchdog only records what it would do";
   const aw = s.away || {};
   $("awLock").setAttribute("aria-checked", String(aw.on_lock !== false));
@@ -542,13 +617,13 @@ async function refresh(){
 }
 
 // ---------------- events ----------------
-// Closing sessions takes a second click: the first one says what will happen.
-let closeArmed = false;
+// One click: closed sessions keep their chats, and nothing else is touched.
 document.addEventListener("click", (e) => {
-  const c = e.target.closest("#closeIdle");
-  if (!c) return;
-  if (!closeArmed) { closeArmed = true; if (snap) render(snap); setTimeout(() => { closeArmed = false; if (snap) render(snap); }, 5000); return; }
-  closeArmed = false; act("close_idle_sessions", {ids: (c.dataset.ids || "").split(",").filter(Boolean)});
+  const c = e.target.closest("#closeIdle, #idleClose");
+  if (c) act("close_idle_sessions", {ids: (c.dataset.ids || "").split(",").filter(Boolean)});
+  const w = e.target.closest("#wcClose");
+  if (w) act("close_leftovers", {pids: (w.dataset.pids || "").split(",").filter(Boolean).map(Number)});
+  if (e.target.closest("#today")) { tdOpen = !tdOpen; if (snap) renderToday(snap); }
 });
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]");
@@ -558,21 +633,25 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("[data-go=settings]")) view("settings");
   if (e.target.closest("[data-go=disk]") || e.target.closest("#tDisk")) view("disk");
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("settings").hidden || !$("diskView").hidden) view("main"); else shell("hide"); } });
-$("toSettings").onclick = () => view("settings");
+document.addEventListener("keydown", (e) => {
+  if (HOME === "settings") return;
+  if (e.key === "Escape") { if (!$("settings").hidden || !$("diskView").hidden) view("main"); else shell("hide"); }
+  if (e.key === "," && e.metaKey) shell("settings", () => view("settings"));
+});
+// The gear: a native menu in the app (Settings…, pause, Quit); the settings view in a browser.
+$("toSettings").onclick = () => shell("gear?paused=" + (pausedAny ? 1 : 0), () => view("settings"));
+window.abAct = (a) => act(a, {});
+$("onbStart").onclick = async () => { const r = await act("onboard", {}); if (r && r.ok) shell("onboard"); };
+$("onbMore").onclick = () => { localStorageSet("onboardLater", "1"); shell("settings", () => view("settings")); if (snap) render(snap); };
+$("login").onclick = () => { const on = $("login").getAttribute("aria-checked") !== "true"; $("login").setAttribute("aria-checked", String(on)); shell("login?on=" + (on ? 1 : 0)); };
 $("back").onclick = () => view("main");
 $("diskBack").onclick = () => view("main");
 document.addEventListener("change", e => { const c = e.target.closest("input[data-dk]"); if (!c) return; c.checked ? dkOff.delete(c.dataset.dk) : dkOff.add(c.dataset.dk); if (snap) renderDisk(snap); });
 $("dkClean").onclick = () => { const ids = ((snap && snap.disk || {}).candidates || []).filter(c => c.bytes >= 10e6).map(c => c.id).filter(id => !dkOff.has(id)); if (ids.length) act("disk_clean", {ids}); };
 $("dkAgent").onclick = () => act("disk_cleanup_agent", {});
-$("connectBtn").onclick = () => act("connect", {components: "claude,pi"});
-$("connectMore").onclick = () => { localStorageSet("connectDismissed", "1"); view("settings"); };
 $("svcBtn").onclick = () => act(snap && (snap.integrations||{}).service ? "disconnect_agent" : "connect", snap && (snap.integrations||{}).service ? {component: "service"} : {components: "service"});
 $("ltStart").onclick = () => act("loadtest_start", {});
 $("ltStop").onclick = () => act("loadtest_stop", {});
-$("pauseAll").onclick = () => act(pausedAny ? "resume_all" : "pause_all", {});
-$("openDash").onclick = () => shell("dashboard", () => act("open_dashboard", {}, true));
-$("mQuit").onclick = () => shell("quit", () => window.close());
 $("shAuto").onclick = () => act("set_share", {auto: $("shAuto").getAttribute("aria-checked") !== "true"});
 $("shUrl").onchange = () => act("set_share", {url: $("shUrl").value});
 $("shBtn").onclick = () => act("share_test");
@@ -594,7 +673,9 @@ $("now").addEventListener("drop", (e) => {
 });
 $("now").addEventListener("dragend", () => { if (dragging) dragging.classList.remove("drag"); dragging = null; document.querySelectorAll(".pg.over").forEach(x => x.classList.remove("over")); });
 $("idleToggle").onclick = () => { idleOpen = !idleOpen; if (snap) renderIdle(snap); };
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { view("main"); refresh(); } });
+const HOME = Q.get("view") === "settings" ? "settings" : "main";
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { view(HOME); refresh(); } });
+view(HOME);
 refresh();
 setInterval(() => { if (!document.hidden && !dragging) refresh(); }, 3000);
 </script>
