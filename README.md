@@ -33,8 +33,9 @@ sometimes freeze it. Agents Balancer gives that heavy work a machine-wide queue:
 commands run, the rest wait for a free slot, and light commands never wait. If memory still runs
 out, it pauses the youngest heavy process and resumes it when things calm down.
 
-In the [benchmark](#benchmark) the same work finished 18 of 18 tasks with no swap growth; without
-the balancer one run was stopped by its safety monitor at 5 of 18, the other pushed swap up by 3.4 GB.
+In the [benchmark](#benchmark), with default settings, the balancer finished 18 of 18 heavy tasks
+in every run, swap grew by 1.5 GB at most and at least 29% of memory stayed free. Without it the
+safety monitor had to stop both runs within 10 seconds, at 0 and 1 of 18.
 
 > **Status: early preview.** Every commit to `main` ships a new build, and the app updates itself.
 > Try it and tell us what breaks: [open an issue](https://github.com/stilldash/agents-balancer/issues/new).
@@ -216,12 +217,20 @@ agents-balancer offload run --upload gen.py --download out -- {blender} -b -P {g
 
 ## Benchmark
 
-`bench/run.py` starts N fake agent sessions; each runs one real headless Blender procedural
-generation (terrain + scattered rocks → `.glb`) and several memory/CPU hogs (incompressible data),
-with short "thinking" pauses in between, like an agent calling tools. Sizing adapts to the memory
-available at start: together the agents ask for ~1.2× of it. Safety: a monitor kills all bench
-processes if available memory drops below 5%, pressure stays critical for 25 s or swap grows by 4 GB;
-at most one real Blender runs at a time in every mode (file lock, independent of agents-balancer).
+`bench/run.py` starts 6 fake agent sessions. Each runs three heavy tasks: one real headless Blender
+procedural generation (terrain and scattered rocks to `.glb`) and two memory/CPU hogs (incompressible
+data), with short "thinking" commands in between. Sizing adapts to the memory available at start:
+together the agents ask for about 1.2× of it.
+
+With the balancer, every command goes through the real Claude Code hook (`agents-balancer hook
+claude`, PreToolUse before the command and PostToolUse after it), so the default rules decide what is
+heavy and how much it needs, exactly as for a real agent. Capacity is the default too. About one hog in
+four runs under a name the rules don't know: that work is not queued, and only the watchdog can catch
+it. The "unrecognized" column counts those tasks.
+
+Safety: a monitor kills all bench processes if available memory drops below 5%, pressure stays critical
+for 25 s, swap grows by 4 GB or a run takes over 15 min. At most one real Blender runs at a time in
+every mode (a file lock, independent of the balancer).
 
 ```bash
 python3 bench/run.py --mode baseline
@@ -232,38 +241,33 @@ python3 bench/run.py --table
 
 ### Results
 
-Final series on a 16 GB / 10-core MacBook (macOS 27), 6 fake agents × 3 heavy tasks each
-(one real Blender procedural generation + two 1.5 GB incompressible memory hogs), ~70% memory
-available at start, other apps (browser, Claude, Orca, a 5 GB TTS job) running as usual.
-Raw data: [bench/results/](bench/results/).
+A 16 GB / 10-core MacBook (macOS 27), with the usual apps open (browser, Claude, several agent sessions).
+"Start free / load avg" shows how busy the machine was when the run started. Raw data:
+[bench/results/](bench/results/).
 
-| run | mode | load | makespan, s | heavy ok | killed | swap growth, GB | min free | warn / critical, s | max thermal | watchdog pause/resume/kill | remote | safety stop |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 2026-11-27 16:06 | baseline | 6x3 (1.5 GB) | 13 | 5/18 | 13 | +4.0 | 28% | 9 / 1 | nominal | 0/0/0 | 0 | swap grew 4.0 GB |
-| 2026-11-27 16:08 | agents-balancer | 6x3 (1.5 GB) | 56 | 18/18 | 0 | -0.0 | 69% | 0 / 0 | nominal | 0/0/0 | 0 |  |
-| 2026-11-27 16:09 | offload | 6x3 (1.5 GB) | 58 | 18/18 | 0 | +0.0 | 71% | 0 / 0 | nominal | 0/0/0 | 5 |  |
-| 2026-11-27 16:10 | baseline | 6x3 (1.5 GB) | 34 | 18/18 | 0 | +3.4 | 26% | 16 / 0 | nominal | 0/0/0 | 0 |  |
-| 2026-11-27 16:11 | agents-balancer | 6x3 (1.5 GB) | 53 | 18/18 | 0 | +0.0 | 71% | 0 / 0 | nominal | 0/0/0 | 0 |  |
-| 2026-11-27 16:12 | offload | 6x3 (1.5 GB) | 58 | 18/18 | 0 | +0.0 | 75% | 0 / 0 | nominal | 0/0/0 | 5 |  |
+| run | mode | load | start free / load avg | unrecognized | makespan, s | heavy ok | killed | swap growth, GB | min free | warn / critical, s | max thermal | watchdog pause/resume/kill | remote | safety stop |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-08 16:50 | agents-balancer | 6x3 (1.5 GB) | 66% / 2.6 | 3 | 395 | 18/18 | 0 | +1.2 | 29% | 12 / 0 | fair | 2/2/0 | 0 |  |
+| 2026-12-08 16:58 | agents-balancer | 6x3 (1.5 GB) | 65% / 1.9 | 3 | 396 | 18/18 | 0 | +1.4 | 29% | 12 / 0 | fair | 2/2/0 | 0 |  |
+| 2026-12-08 17:10 | agents-balancer | 6x3 (1.5 GB) | 62% / 2.2 | 3 | 688 | 18/18 | 0 | +1.5 | 29% | 12 / 0 | fair | 2/2/0 | 0 |  |
+| 2026-12-08 17:11 | baseline | 6x3 (1.34 GB) | 42% / 1.9 | – | 3 | 0/18 | 18 | +2.0 | 4% | 0 / 1 | fair | 0/0/0 | 0 | available memory 4% |
+| 2026-12-08 17:13 | baseline | 6x3 (1.5 GB) | 61% / 2.5 | – | 9 | 1/18 | 17 | +4.9 | 10% | 4 / 3 | fair | 0/0/0 | 0 | swap grew 4.9 GB |
 
 What it shows:
-- **baseline** (everyone starts work immediately): in one run swap grew 4 GB within 13 s and the
-  safety monitor had to kill the run (5/18 tasks done); in the other all 18 finished in 34 s but
-  available memory dropped from 72% to 26% and swap grew by 3.4 GB, which on this machine is the
-  start of the "fans + freezes" regime.
-- **agents-balancer**: 18/18 both times, no swap growth, memory never below 69% available, no watchdog
-  action needed. It is ~20 s slower than a lucky baseline run (53–56 s vs 34 s): that is the price of
-  not swapping.
-- **offload** (`policy = "spill"`: local first, remote when local is full): 18/18, 5 of 18 heavy tasks
-  ran on the remote PC; makespan about the same as agents-balancer here, because with 70% free the local
-  queue was rarely full and each remote job pays ~3–5 s of ssh/scp.
+- **baseline** (every agent starts its work right away): both runs were stopped by the safety monitor
+  within 10 seconds, one at 4% available memory, the other after swap grew by 4.9 GB. 0 and 1 of 18
+  tasks finished.
+- **agents-balancer**: 18 of 18 in all three runs, swap grew by 1.2 to 1.5 GB, memory never below 29%
+  available. The watchdog paused two processes per run and resumed
+  them once memory recovered. It is slow: 6.5 to 11.5 minutes for work that would take under a minute
+  if it fit in memory. The default rules reserve 3 GB for a generator script and 6 GB for Blender, more
+  than these tasks use, so most of the time is spent waiting in the queue.
+- These runs include the rest of the machine: other apps and agents were running, and their load counts.
+  Only heavy commands the rules recognize wait in the queue; light commands, IDEs and browsers do not.
 
-Earlier series on a heavily loaded machine (20–30% available, other agents' 5 GB jobs running) are
-kept in `bench/results/archive-v*`. There, baseline was stopped by the safety monitor in all runs
-(0–1/18 tasks), agents-balancer finished 16/18 and 10/18 in its better runs, and offload 17/18 with 9
-tasks remote; on that machine the results were dominated by other processes, so they are noisy.
-`archive-v2` is the same calm-machine series with a bench gate set too tight (one hog at a time,
-~147 s makespan), fixed in v3.
+Earlier series are kept in `bench/results/archive-v*`. They wrapped each command with hand-picked
+demands that matched the real usage instead of going through the hook, so they were faster (about 55 s
+for the same 18 tasks) but did not show what the default settings do.
 
 ## Tests
 

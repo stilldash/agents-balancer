@@ -35,6 +35,11 @@ def notify(title: str, text: str) -> None:
     _notify(title, text)
 
 
+# Our own processes (hooks, `run` wrappers) are python too: a hook waiting for the agent's next slot must
+# not look like the tail of its previous python tool call.
+_OWN_PROCESS = re.compile(r"-m agents_balancer\b|(^|[/\\\s])agents-balancer(\.exe|\.cmd)?(\s|$)")
+
+
 class Queue:
     def __init__(self, cfg: dict | None = None, home: Path | None = None):
         self.cfg = cfg or cfgmod.load()
@@ -117,9 +122,15 @@ class Queue:
         if not rx:
             return False
         r = re.compile(rx)
+        now = time.time()
+        # Only processes started while the tool call ran count: from the lease (a few seconds of slack)
+        # to the soft release. A matching process the agent starts later belongs to a later call (its next
+        # `python3 ...`, or the hook that waits for the next slot) and must not keep this lease alive.
+        until = lease.get("soft_released", now) + 2
         for pid in metrics.descendants(procs, lease["owner_pid"]):
             p = procs.get(pid)
-            if p and r.search(p.command) and p.age_s <= time.time() - lease["created"] + 5:
+            if (p and r.search(p.command) and not _OWN_PROCESS.search(p.command)
+                    and lease["created"] - 5 <= now - p.age_s <= until):
                 return True
         return False
 

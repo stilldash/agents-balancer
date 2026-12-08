@@ -39,6 +39,13 @@ All notable changes to this project are documented here. The format is based on
   are still read as `later`.
 
 ### Fixed
+- A finished Python tool call (rule `python-gen`) could keep its slot for as long as the agent kept
+  running Python, including the hook waiting for its next heavy command, so the queue stalled until the
+  agent exited. A soft-released lease now only waits for processes started during its own call, and never
+  for the balancer's own processes.
+- The benchmark now drives every command through the real Claude Code hook with the default rules and
+  capacity (it used to wrap commands with hand-picked demands), includes heavy commands the rules don't
+  recognize, and records how loaded the machine was at the start.
 - Updates for macOS: the three release builds each rewrote `latest.json` at the same time, so a
   release could list only one platform (0.2.28 listed only Linux). It is now written once, after all
   builds, from the signed bundles.
