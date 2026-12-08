@@ -37,6 +37,7 @@ header .t{flex:1;min-width:0}
 header .name{font-weight:600;font-size:14px}
 header .st{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header .st.bad{color:var(--bad)}
+.icon.on{color:var(--accent)}
 .icon{width:30px;height:30px;border-radius:6px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;color:var(--fg)}
 .icon:hover{background:var(--hover)}
 
@@ -179,7 +180,8 @@ html.win body{padding:6px 0 0} html.win #settings>header{display:none}
 <header>
   <svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="var(--logo-tile)"/><path d="M16 50 A38.5 38.5 0 0 1 84 50 A38.5 38.5 0 0 1 16 50 Z" fill="none" stroke="var(--logo-ink)" stroke-width="6.5" stroke-linejoin="round"/><circle cx="50" cy="50" r="11.5" fill="var(--logo-disc)"/></svg>
   <div class="t"><div class="name">Agents Balancer</div><div class="st" id="status">…</div></div>
-  <button class="icon" id="toSettings" aria-label="Settings and Quit" title="Settings, pause, Quit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button class="icon" id="pauseAll" aria-label="Pause all heavy work" title="Pause all heavy work"></button>
+  <button class="icon" id="toSettings" aria-label="Settings" title="Settings (⌘,)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 
 <div class="connect onb" id="onb" hidden>
@@ -200,18 +202,19 @@ html.win body{padding:6px 0 0} html.win #settings>header{display:none}
 <div class="alert" id="alert" hidden></div>
 
 <div class="guard" id="guard" hidden></div>
-<div class="card today" id="today" hidden role="button" tabindex="0" aria-expanded="false">
-  <div class="hl"><div id="tdHead"></div><span id="tdMore">Details</span></div>
-  <svg id="tdChart" aria-label="Memory in use and swap today"></svg>
-  <div class="lg"><span><i style="background:var(--mem)"></i>Memory in use</span><span><i style="background:var(--swp)"></i>Swap</span><span><i style="background:var(--faint);height:3px"></i>Away</span></div>
-  <ol id="tdInc" hidden></ol>
-</div>
 <div class="sec"><h2>Now</h2><span id="nowCount"></span></div>
 <div class="card" id="now"></div>
 <div class="card away" id="awayZone" hidden><div class="hdr">While you're away<span id="awayWhen"></span></div><div id="awayList"></div></div>
 <div class="idle" id="idle" hidden><span id="idleText"></span><button class="link" id="idleToggle">See which</button><button class="link" id="idleClose" hidden></button></div>
 <div class="card idlelist" id="idleList" hidden></div>
 <div id="wcWrap" hidden><div class="sec"><h2>Left behind</h2><span id="wcTotal"></span></div><div class="card" id="wc"></div></div>
+<div class="sec" id="tdSec" hidden><h2>Today</h2></div>
+<div class="card today" id="today" hidden role="button" tabindex="0" aria-expanded="false">
+  <div class="hl"><div id="tdHead"></div><span id="tdMore">Details</span></div>
+  <svg id="tdChart" aria-label="Memory in use and swap today"></svg>
+  <div class="lg"><span><i style="background:var(--mem)"></i>Memory in use</span><span><i style="background:var(--swp)"></i>Swap</span><span><i style="background:var(--faint);height:3px"></i>Away</span></div>
+  <ol id="tdInc" hidden></ol>
+</div>
 </div>
 
 <!-- ============ settings view ============ -->
@@ -538,6 +541,7 @@ function render(s){
   const m = s.machine || {};
   applyAccent(s.accent);
   pausedAny = Object.keys((s.queue || {}).paused || {}).length > 0;
+  renderPause();
   renderTiles(m, s);
   const c = renderNow(s);
   renderIdle(s);
@@ -573,7 +577,7 @@ let tdOpen = false;
 const hm = t => { const d = new Date(t * 1000); return d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); };
 function renderToday(s){
   const d = s.today || {}, sr = d.series || [];
-  $("today").hidden = !d.headline;
+  $("today").hidden = $("tdSec").hidden = !d.headline;
   if (!d.headline) return;
   $("tdHead").textContent = d.headline;
   const inc = d.incidents || [];
@@ -713,9 +717,20 @@ document.addEventListener("keydown", (e) => {
   if (HOME === "settings") return;
   if (e.key === "Escape") { if (!$("settings").hidden || !$("diskView").hidden) view("main"); else shell("hide"); }
   if (e.key === "," && e.metaKey) shell("settings", () => view("settings"));
+  if (e.key === "q" && e.metaKey) shell("quit");
 });
-// The gear: a native menu in the app (Settings…, pause, Quit); the settings view in a browser.
-$("toSettings").onclick = () => shell("gear?paused=" + (pausedAny ? 1 : 0), () => view("settings"));
+// The gear opens Settings (its own window in the app); ⌘Q quits, as in any Mac app.
+$("toSettings").onclick = () => shell("settings", () => view("settings"));
+// Pause all heavy work, or resume it, in one click next to the gear.
+const PAUSE_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
+const PLAY_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+function renderPause(){
+  const b = $("pauseAll"), t = pausedAny ? "Resume everything paused" : "Pause all heavy work";
+  b.innerHTML = pausedAny ? PLAY_SVG : PAUSE_SVG; b.title = t; b.setAttribute("aria-label", t);
+  b.classList.toggle("on", pausedAny);
+}
+renderPause();
+$("pauseAll").onclick = () => act(pausedAny ? "resume_all" : "pause_all", {});
 window.abAct = (a) => act(a, {});
 // The app installed a newer version in the background: one line, one click to restart into it.
 let updateReady = "";

@@ -26,10 +26,13 @@ All notable changes to this project are documented here. The format is based on
 ### Added
 - Updates install themselves: a minute after start and every 6 hours the app checks the latest GitHub
   release, downloads and verifies the signed update in the background, then offers "Restart to Update"
-  in the gear and tray menus and a Restart now link in the panel. Releases publish `latest.json` once the
+  in the tray menu and a Restart now link in the panel. Releases publish `latest.json` once the
   `TAURI_SIGNING_PRIVATE_KEY` secret is set.
 
 ### Changed
+- Panel header: a Pause button pauses all heavy work in one click (it turns into Resume while anything
+  is paused), and the gear opens Settings directly. No more gear menu: ⌘Q quits, and Quit stays in the
+  menu-bar icon's menu. Sessions now come right after the tiles, with Today at the bottom.
 - Charts in the panel: Memory, Processor and Swap tiles show the last 30 minutes (a smooth line with a
   soft gradient for memory and swap, bars for the processor), Disk free has a usage bar, and Today draws
   memory in use and swap as smooth lines with the times you were away along the bottom.
