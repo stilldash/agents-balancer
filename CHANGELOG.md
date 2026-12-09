@@ -10,6 +10,9 @@ All notable changes to this project are documented here. The format is based on
 - Updates no longer download by themselves. When a newer signed release exists, the tray menu shows
   "Update to X…" and the panel shows "Version X is available. Update"; one click downloads, verifies,
   installs and restarts the app.
+- The app checks for a new release every hour instead of every 6 hours, and again when you open the
+  panel if the last check is over 10 minutes old, so a release that came out after the app started
+  shows up right away.
 
 ### Added
 
