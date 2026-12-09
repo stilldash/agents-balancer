@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- The idle sessions line under Now reads like a section header: "Idle · 8 sessions · 3.3 GB" with
+  a chevron that opens the list and one "Free 2.1 GB" button that says how much memory it frees.
+
 - Updates no longer download by themselves. When a newer signed release exists, the tray menu shows
   "Update to X…" and the panel shows "Version X is available. Update"; one click downloads, verifies,
   installs and restarts the app.
@@ -15,6 +18,10 @@ All notable changes to this project are documented here. The format is based on
   shows up right away.
 
 ### Added
+
+- Night window for Later work (Settings → While you're away → Also at night, default 01:00–07:00).
+  Inside it, work marked Later starts even while you are at the Mac. Turn off the screen-lock and
+  idle triggers to run Later work only at night.
 
 - Free idle Claude sessions: the panel lists idle sessions with their memory; **Free** ends one session's
   Claude Code process, or the ones you tick, without archiving it. The Claude desktop app keeps its chat,

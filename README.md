@@ -56,7 +56,7 @@ the same conditions, the safety monitor had to stop all three runs within 8 seco
 - Memory, processor, swap and disk, with the last 30 minutes.
 - Every agent session on the machine, grouped by project, with what it is running or waiting for.
   **Pause**, **Later** and **Run now** per session; one button pauses all heavy work.
-- **While you're away:** work marked Later starts when the screen locks or you step away.
+- **While you're away:** work marked Later starts when the screen locks, you step away, or (if you set one) during your night window.
 - **Today:** memory and swap over the day, each slow patch with what was running, and processes
   left behind by ended sessions, ready to close.
 - **Disk:** what fills it and what's safe to clear (build caches, old Rust targets, unused simulators).
@@ -73,7 +73,7 @@ the same conditions, the safety monitor had to stop all three runs within 8 seco
 |---|---|
 | **Queue for heavy work** | Rules map tool calls to demands (`blender -b …` → `{blender: 1, mem_gb: 6, cpu_heavy: 1}`). A call waits until its demand fits the capacity *and* the machine is healthy. FIFO with backfill, a soft ceiling on sessions doing heavy work at once, leases that always come back (call ends, agent dies, background process exits, TTL). |
 | **Learned demands** | While a heavy command runs, the balancer samples the peak memory of the processes it started. After two runs of the same command (rule + project folder + executable and script name, other arguments ignored) the queue plans for the largest of its last five peaks × 1.25, between 0.25 GB and twice the rule's `mem_gb`, instead of the rule's fixed guess. A Blender render that peaks at 0.3 GB stops holding 6 GB. Runs the watchdog paused or killed are not learned. `agents-balancer status` lists them: `learned 1.4 GB from 5 runs (rule default 3 GB)`. Off: `general.learn_demands = false`. |
-| **Priorities and "while you're away"** | `high > normal > low > later`, per session, project, harness or command; drag projects in the panel to order them. `later` work waits until you step away: the screen locks or you are idle for 15 min (macOS). One notification when it is done. Under memory pressure the watchdog pauses lower priorities first. |
+| **Priorities and "while you're away"** | `high > normal > low > later`, per session, project, harness or command; drag projects in the panel to order them. `later` work waits until you step away: the screen locks or you are idle for 15 min (macOS), or the night window you set starts (e.g. 01:00–07:00). One notification when it is done. Under memory pressure the watchdog pauses lower priorities first. |
 | **Watchdog** | Every 10 s: available memory, pressure, swap and its growth, disk, thermal state. Ladder: pause the youngest heavy process under an agent → resume when calm → kill only if memory/disk is still critical. Never touches the agents themselves, local LLM servers or anything outside agent process trees. The app turns it on at Start; the CLI starts in dry-run. |
 | **Sessions across harnesses** | Finds Claude Code, Codex, pi, Orca, OpenCode, Gemini CLI and Cursor sessions on disk, maps live processes to them and shows which ones load the machine (CPU, memory, heavy children). `--deep` scans your home directory for session stores in non-default places. |
 | **Free idle Claude sessions** | Every open Claude Code session in the Claude desktop app keeps a process of about 200–500 MB with its MCP servers, even when nobody uses it. **Free** (one session, the ones you tick, or all quiet ones) ends that process; the chat, its sidebar section and pin stay in Claude, and the session loads again when you open it or send it a message. A session whose turn is open (it works or waits for your answer), that runs something or holds a heavy slot is never freed. Nothing is freed by itself unless you turn on **Free idle sessions automatically**: then sessions quiet for an hour (configurable) go while less than 20% of memory is available, never pinned ones, ones on screen in the last 10 minutes or ones on your never-free list. Sessions started in a terminal are freed only when you ask, since that closes the terminal. |
@@ -192,6 +192,9 @@ rules = [
 [away]
 on_lock = true
 idle_min = 15
+night = false          # also run later work inside this window, even at the Mac
+night_from = "01:00"
+night_to = "07:00"
 ```
 
 ## Platforms

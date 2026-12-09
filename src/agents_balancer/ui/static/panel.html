@@ -104,7 +104,12 @@ header .st.bad{color:var(--bad)}
 .rb{height:26px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);font-size:12px;font-weight:500;white-space:nowrap}
 .rb:hover{background:var(--hover)}
 .empty{padding:12px;color:var(--muted);font-size:12.5px;line-height:1.45}
-.idle{display:flex;align-items:center;gap:8px;padding:2px 16px 12px;font-size:12px;color:var(--muted)}
+.idle{display:flex;align-items:center;gap:8px;padding:2px 12px 8px 16px}
+.idle .tg{display:flex;align-items:baseline;gap:8px;flex:1;min-width:0;background:none;border:0;padding:4px 0;text-align:left;color:var(--fg);cursor:pointer}
+.idle .tg b{font-size:12px;font-weight:600}
+.idle .tg span{font-size:12px;color:var(--faint)}
+.idle .tg i{font-style:normal;font-size:13px;line-height:1;color:var(--faint);transition:transform .15s;display:inline-block}
+.idle .tg[aria-expanded="true"] i{transform:rotate(90deg)}
 .link{background:none;border:0;padding:0;color:var(--fg);font-size:12px;text-decoration:underline;text-underline-offset:2px}
 .idlelist .row{padding:5px 12px}
 
@@ -205,7 +210,7 @@ html.win body{padding:6px 0 0} html.win #settings>header{display:none}
 <div class="sec"><h2>Now</h2><span id="nowCount"></span></div>
 <div class="card" id="now"></div>
 <div class="card away" id="awayZone" hidden><div class="hdr">While you're away<span id="awayWhen"></span></div><div id="awayList"></div></div>
-<div class="idle" id="idle" hidden><span id="idleText"></span><button class="link" id="idleToggle">See which</button><button class="link" id="idleClose" hidden></button></div>
+<div class="idle" id="idle" hidden><button class="tg" id="idleToggle" aria-expanded="false"><b>Idle</b><span id="idleText"></span><i aria-hidden="true">›</i></button><button class="rb" id="idleClose" hidden></button></div>
 <div class="card idlelist" id="idleList" hidden></div>
 <div id="wcWrap" hidden><div class="sec"><h2>Left behind</h2><span id="wcTotal"></span></div><div class="card" id="wc"></div></div>
 <div class="sec" id="tdSec" hidden><h2>Today</h2></div>
@@ -233,6 +238,8 @@ html.win body{padding:6px 0 0} html.win #settings>header{display:none}
   <div class="note" style="padding-bottom:4px">Work you mark <b>Later</b> waits and starts when you step away.</div>
   <div class="srow"><div class="l"><b>Start when the screen locks</b></div><button class="sw" role="switch" id="awLock" aria-label="Start when the screen locks"></button></div>
   <div class="srow"><div class="l"><b>Or after I'm idle for</b></div><select class="sel" id="awIdle" aria-label="Idle time"><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="0">Never</option></select></div>
+  <div class="srow"><div class="l"><b>Also at night</b><span>Later work starts in this window even if you're at the Mac</span></div><button class="sw" role="switch" id="awNight" aria-label="Also at night"></button></div>
+  <div class="srow" id="awNightRow"><div class="l"><b>Night is</b></div><span style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="time" class="sel" id="awFrom" aria-label="Night starts"> – <input type="time" class="sel" id="awTo" aria-label="Night ends"></span></div>
   <div class="srow"><div class="l"><b>Tell me when it's done</b><span>One notification, not one per task</span></div><button class="sw" role="switch" id="awNotify" aria-label="Tell me when it's done"></button></div>
 </div>
 <div class="sec"><h2>Limits</h2></div>
@@ -497,7 +504,7 @@ function renderNow(s){
   }
   const aw = s.away || {};
   $("awayZone").hidden = !later.length;
-  $("awayWhen").textContent = aw.active ? "running now" : ["Screen locked", aw.idle_min ? `or ${aw.idle_min} min idle` : ""].filter(Boolean).join(" ");
+  $("awayWhen").textContent = aw.active ? "running now" : [aw.on_lock !== false ? "Screen locked" : "", aw.idle_min ? `${aw.idle_min} min idle` : "", aw.night ? `${aw.night_from}–${aw.night_to}` : ""].filter(Boolean).join(" or ");
   $("awayList").innerHTML = later.map(it => {
     const sid = String(it.session || "").split(/:(.*)/s)[1];
     return `<div class="row">${badge(it.h)}<div style="min-width:0"><div class="nm"><span class="g later" aria-hidden="true"></span><span>${esc(it.name)}</span>${it.kind === "wait" && it.tag && sid ? `<span class="tag${it.tag === "next" ? " next" : ""}">${it.tag}</span>` : ""}</div><div class="sub">${esc(it.sub)}</div></div>${sid ? `<button class="rb" data-act="set_priority" data-t="session:${esc(sid)}" data-l="normal">Run now</button>` : ""}</div>`;
@@ -539,14 +546,17 @@ function renderIdle(s){
   const mb = idle.reduce((a, x) => a + (x.mem_mb || 0), 0);
   for (const id of [...idleSel]) if (!idle.some(x => String(x.id) === id && !x.unload_block)) idleSel.delete(id);
   $("idle").hidden = !idle.length;
-  $("idleText").textContent = `${idle.length} idle session${idle.length === 1 ? " holds" : "s hold"} ${gb(mb)}`;
-  $("idleToggle").textContent = idleOpen ? "Hide" : "See which";
+  $("idleText").textContent = `${idle.length} session${idle.length === 1 ? "" : "s"} · ${gb(mb)}`;
+  $("idleToggle").setAttribute("aria-expanded", String(idleOpen));
+  $("idleToggle").title = idleOpen ? "Hide the list" : "Show which sessions";
   const quiet = idle.filter(x => !x.unload_block && x.last_active && Date.now()/1000 - x.last_active >= 600);
   const ids = idleSel.size ? [...idleSel] : quiet.map(x => String(x.id));
   $("idleClose").hidden = !ids.length;
   $("idleClose").dataset.ids = ids.join(",");
-  $("idleClose").textContent = idleSel.size ? `Free ${idleSel.size} selected` : `Free ${quiet.length === idle.length ? "all" : quiet.length + " quiet"}`;
-  $("idleClose").title = "Their chats stay saved. Claude sessions load again when you open them.";
+  const freeMb = idle.filter(x => ids.includes(String(x.id))).reduce((a, x) => a + (x.mem_mb || 0), 0);
+  $("idleClose").textContent = `Free ${gb(freeMb)}`;
+  $("idleClose").setAttribute("aria-label", idleSel.size ? `Free ${idleSel.size} selected sessions` : `Free ${quiet.length} sessions quiet for 10+ minutes`);
+  $("idleClose").title = (idleSel.size ? `${idleSel.size} selected` : `${quiet.length} quiet for 10+ min`) + ". Chats stay saved; Claude sessions load again when you open them.";
   $("idleList").hidden = !idleOpen || !idle.length;
   if (idleOpen) $("idleList").innerHTML = idle.sort((a,b) => (b.mem_mb||0) - (a.mem_mb||0)).map(x => {
     const id = String(x.id), blocked = x.unload_block;
@@ -681,6 +691,10 @@ function renderSettings(s){
   $("awLock").setAttribute("aria-checked", String(aw.on_lock !== false));
   $("awNotify").setAttribute("aria-checked", String(aw.notify !== false));
   if (document.activeElement !== $("awIdle")) $("awIdle").value = String(aw.idle_min ?? 15);
+  $("awNight").setAttribute("aria-checked", String(!!aw.night));
+  $("awNightRow").hidden = !aw.night;
+  if (document.activeElement !== $("awFrom")) $("awFrom").value = aw.night_from || "01:00";
+  if (document.activeElement !== $("awTo")) $("awTo").value = aw.night_to || "07:00";
   const lt = s.loadtest || {status:"idle"}, running = lt.status === "running";
   $("ltState").textContent = running ? "running" : "";
   $("lt").textContent = running ? `${lt.done||0} of ${lt.total} tasks done · ${lt.agents} fake agents, about ${lt.gb} GB each`
@@ -786,6 +800,9 @@ $("enforce").onclick = () => act("set_enforce", {on: $("enforce").getAttribute("
 $("awLock").onclick = () => act("set_away_prefs", {on_lock: $("awLock").getAttribute("aria-checked") !== "true"});
 $("awNotify").onclick = () => act("set_away_prefs", {notify: $("awNotify").getAttribute("aria-checked") !== "true"});
 $("awIdle").onchange = () => act("set_away_prefs", {idle_min: Number($("awIdle").value)});
+$("awNight").onclick = () => act("set_away_prefs", {night: $("awNight").getAttribute("aria-checked") !== "true"});
+$("awFrom").onchange = () => $("awFrom").value && act("set_away_prefs", {night_from: $("awFrom").value});
+$("awTo").onchange = () => $("awTo").value && act("set_away_prefs", {night_to: $("awTo").value});
 const swUn = (id, key) => { $(id).onclick = () => act("set_unload_prefs", {[key]: $(id).getAttribute("aria-checked") !== "true"}); };
 swUn("unAuto", "auto_unload"); swUn("unPress", "only_under_memory_pressure"); swUn("unPin", "include_pinned");
 $("unIdle").onchange = () => act("set_unload_prefs", {idle_minutes: Number($("unIdle").value)});
