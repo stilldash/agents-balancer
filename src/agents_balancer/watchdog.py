@@ -225,7 +225,16 @@ class Watchdog:
                 self.stats["resumed"] += 1
                 self.calm = 0
                 action = ("resume", int(pid))
-        return {"snapshot": snap.as_dict(), "triggers": trig, "action": action}
+        unloaded = None
+        if action is None:
+            try:  # off unless the user turned it on: free idle Claude Code sessions while memory is short
+                from . import claude_sessions
+                unloaded = claude_sessions.auto_tick(self.q.cfg, snap.free_pct)
+            except Exception as e:  # noqa: BLE001 - never in the way of the watchdog itself
+                self.out(f"auto-unload failed: {e}")
+        if unloaded:
+            self.out(unloaded["message"])
+        return {"snapshot": snap.as_dict(), "triggers": trig, "action": action, "unloaded": unloaded}
 
     def run(self, interval: float | None = None, max_ticks: int | None = None) -> None:
         interval = interval or self.cfg["general"]["poll_seconds"]

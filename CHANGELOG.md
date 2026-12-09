@@ -13,6 +13,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Free idle Claude sessions: the panel lists idle sessions with their memory; **Free** ends one session's
+  Claude Code process, or the ones you tick, without archiving it. The Claude desktop app keeps its chat,
+  section and pin and loads it again when opened. Sessions that work, wait for an answer or run something
+  are never freed. Optional automatic freeing (off by default): sessions quiet for a set time, while
+  memory is short, skipping pinned and on-screen ones and a never-free list. `agents-balancer unload`.
 - Learned demands: while a heavy command holds a lease, the queue samples the peak memory (physical footprint)
   of the processes the call started; when it ends normally the peak is stored per command (rule + project
   folder + executable and script name) in `demands.json`. After 2 runs the command's `mem_gb` becomes the

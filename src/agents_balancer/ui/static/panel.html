@@ -241,6 +241,16 @@ html.win body{padding:6px 0 0} html.win #settings>header{display:none}
   <div class="srow"><div class="l"><b>Sessions with heavy work at once</b><span>The rest wait their turn</span></div><select class="sel" id="limSes" aria-label="Sessions with heavy work at once"><option value="auto">Auto</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="6">6</option><option value="0">No limit</option></select></div>
   <div class="srow"><div class="l"><b>Warn me when the disk has less than</b></div><select class="sel" id="limDisk" aria-label="Disk warning"><option value="20">20 GB</option><option value="50">50 GB</option><option value="10%">10%</option></select></div>
 </div>
+<div class="sec"><h2>Idle Claude sessions</h2></div>
+<div class="card">
+  <div class="note" style="padding-bottom:4px">Freeing a session ends its Claude Code process and gives back its memory. Its chat, section and pin stay in Claude; it loads again when you open it. A session that works, waits for you or runs something is never freed.</div>
+  <div class="srow"><div class="l"><b>Free idle sessions automatically</b><span id="unAutoSub">Off: only when you click Free</span></div><button class="sw" role="switch" id="unAuto" aria-label="Free idle sessions automatically"></button></div>
+  <div class="srow"><div class="l"><b>After quiet for</b></div><select class="sel" id="unIdle" aria-label="Quiet for"><option value="30">30 min</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="240">4 hours</option></select></div>
+  <div class="srow"><div class="l"><b>Only when memory is short</b><span>Less than 20% available</span></div><button class="sw" role="switch" id="unPress" aria-label="Only when memory is short"></button></div>
+  <div class="srow"><div class="l"><b>Include pinned sessions</b></div><button class="sw" role="switch" id="unPin" aria-label="Include pinned sessions"></button></div>
+  <div class="srow"><div class="l"><b>Never free</b><span>Folder or title, comma-separated</span></div><input class="sel" id="unDeny" style="width:150px" placeholder="system-hub, memory" aria-label="Never free" spellcheck="false"></div>
+  <div class="srow"><div class="l"><b>Only free</b><span>Empty: any session</span></div><input class="sel" id="unAllow" style="width:150px" placeholder="" aria-label="Only free" spellcheck="false"></div>
+</div>
 <div class="sec"><h2>Background</h2></div>
 <div class="card">
   <div class="srow" id="loginRow" hidden><div class="l"><b>Open at login</b><span>Keeps the balancer running after a restart</span></div><button class="sw" role="switch" id="login" aria-label="Open at login"></button></div>
@@ -296,6 +306,7 @@ const LOGOS = /*LOGOS*/{};
 const LOGO_OF = {"claude-code":"claude","claude":"claude","cc":"claude","codex":"codex","gemini":"gemini","gemini-cli":"gemini",
   "cursor":"cursor","opencode":"opencode","pi":"pi","orca":"pi","kimi":"kimi","zai":"zai","hermes":"hermesagent"};
 let snap = null, busy = false, idleOpen = false, pausedAny = false;
+const idleSel = new Set();
 // Neutral grays; the accent follows the macOS accent setting (blue when it is Multicolor).
 const ACCENTS = {"-1":["#8C8C8C","#989898"],0:["#E0383E","#FF5257"],1:["#F7821B","#F7821B"],2:["#FFC600","#FFC600"],3:["#62BA46","#62BA46"],4:["#007AFF","#0A84FF"],5:["#953D96","#A550A7"],6:["#F74F9E","#F74F9E"]};
 function applyAccent(i){
@@ -413,10 +424,10 @@ function renderTiles(m, s){
   else if (m.pressure === "critical") al.push(`<b>Memory is tight.</b> New heavy work waits until it settles.`);
   if (low) al.push(`<b>Disk almost full:</b> ${Math.round(m.disk_free_gb)} GB left. Builds may fail when it runs out. <button class="link" data-go="disk">Free up space</button>`);
   if (["serious","critical"].includes(m.thermal)) al.push(`<b>The Mac is hot</b> and slowing itself down.`);
-  const quiet = (s.sessions || []).filter(x => x.live && !x.working && x.last_active && Date.now()/1000 - x.last_active >= 600);
+  const quiet = (s.sessions || []).filter(x => x.live && !x.working && !x.unload_block && x.last_active && Date.now()/1000 - x.last_active >= 600);
   const qmb = quiet.reduce((a, x) => a + (x.mem_mb || 0), 0);
   const tightMem = (growing && m.swap_delta_gb >= 2) || m.pressure === "critical";
-  if (tightMem && quiet.length) al.push(`<button class="btn act" id="closeIdle" data-ids="${esc(quiet.map(x => x.id).join(","))}">Close ${quiet.length} idle session${quiet.length === 1 ? "" : "s"} · ${gb(qmb)}</button>`);
+  if (tightMem && quiet.length) al.push(`<button class="btn act" id="closeIdle" data-ids="${esc(quiet.map(x => x.id).join(","))}">Free ${quiet.length} idle session${quiet.length === 1 ? "" : "s"} · ${gb(qmb)}</button>`);
   $("alert").hidden = !al.length; $("alert").innerHTML = al.join("<br>");
 }
 
@@ -521,20 +532,28 @@ function renderNow(s){
   return {run, wait, paused, later: nLater, working};
 }
 
+// Why a session can't be freed right now (from claude_sessions.REASONS).
+const UNLOAD_WHY = {working: "works or waits for you", background: "runs something", queued: "holds a heavy slot", not_live: "not running"};
 function renderIdle(s){
   const idle = (s.sessions || []).filter(x => x.live && !x.working && !(x.heavy||[]).length);
   const mb = idle.reduce((a, x) => a + (x.mem_mb || 0), 0);
+  for (const id of [...idleSel]) if (!idle.some(x => String(x.id) === id && !x.unload_block)) idleSel.delete(id);
   $("idle").hidden = !idle.length;
   $("idleText").textContent = `${idle.length} idle session${idle.length === 1 ? " holds" : "s hold"} ${gb(mb)}`;
   $("idleToggle").textContent = idleOpen ? "Hide" : "See which";
-  const quiet = idle.filter(x => x.last_active && Date.now()/1000 - x.last_active >= 600);
-  $("idleClose").hidden = !quiet.length;
-  $("idleClose").dataset.ids = quiet.map(x => x.id).join(",");
-  $("idleClose").textContent = `Close ${quiet.length === idle.length ? "all" : quiet.length + " quiet"}`;
-  $("idleClose").title = "Sessions quiet for 10+ minutes. Their chats stay saved and can be resumed.";
+  const quiet = idle.filter(x => !x.unload_block && x.last_active && Date.now()/1000 - x.last_active >= 600);
+  const ids = idleSel.size ? [...idleSel] : quiet.map(x => String(x.id));
+  $("idleClose").hidden = !ids.length;
+  $("idleClose").dataset.ids = ids.join(",");
+  $("idleClose").textContent = idleSel.size ? `Free ${idleSel.size} selected` : `Free ${quiet.length === idle.length ? "all" : quiet.length + " quiet"}`;
+  $("idleClose").title = "Their chats stay saved. Claude sessions load again when you open them.";
   $("idleList").hidden = !idleOpen || !idle.length;
-  if (idleOpen) $("idleList").innerHTML = idle.sort((a,b) => (b.mem_mb||0) - (a.mem_mb||0)).map(x =>
-    `<div class="row">${badge(x.harness)}<div style="min-width:0"><div class="nm"><span>${esc(x.title || x.project || x.id)}</span></div><div class="sub">${esc(place(x.project, ""))}${x.last_active ? " · quiet for " + dur(Date.now()/1000 - x.last_active) : ""}</div></div><span class="faint" style="font-size:12px">${gb(x.mem_mb)}</span></div>`).join("");
+  if (idleOpen) $("idleList").innerHTML = idle.sort((a,b) => (b.mem_mb||0) - (a.mem_mb||0)).map(x => {
+    const id = String(x.id), blocked = x.unload_block;
+    const sub = [place(x.project, ""), x.last_active ? "quiet for " + dur(Date.now()/1000 - x.last_active) : "", x.pinned ? "pinned" : "",
+      blocked ? "can't free: " + (UNLOAD_WHY[blocked] || blocked) : x.harness === "claude-code" && !x.desktop ? "in a terminal: freeing closes it" : ""].filter(Boolean).join(" · ");
+    return `<div class="row" style="grid-template-columns:16px 22px minmax(0,1fr) auto auto"><input type="checkbox" class="idsel" data-id="${esc(id)}" ${idleSel.has(id) ? "checked" : ""} ${blocked ? "disabled" : ""} aria-label="Select ${esc(x.title || id)}">${badge(x.harness)}<div style="min-width:0"><div class="nm"><span>${esc(x.title || x.project || x.id)}</span></div><div class="sub">${esc(sub)}</div></div><span class="faint" style="font-size:12px">${gb(x.mem_mb)}</span>${blocked ? "<span></span>" : `<button class="rb" data-free="${esc(id)}">Free</button>`}</div>`;
+  }).join("");
 }
 
 function render(s){
@@ -681,6 +700,14 @@ function renderSettings(s){
   setSel("limSes", lim.max_sessions === lim.max_sessions_default ? "auto" : lim.max_sessions);
   $("limSes").options[0].textContent = `Auto (${lim.max_sessions_default || 4})`;
   setSel("limDisk", lim.disk_warn);
+  const un = s.claude_sessions || {};
+  $("unAuto").setAttribute("aria-checked", String(!!un.auto_unload));
+  $("unAutoSub").textContent = un.auto_unload ? `Frees sessions quiet for ${dur((un.idle_minutes || 60) * 60)}${un.only_under_memory_pressure !== false ? " when memory is short" : ""}, never pinned or on-screen ones unless allowed` : "Off: only when you click Free";
+  $("unPress").setAttribute("aria-checked", String(un.only_under_memory_pressure !== false));
+  $("unPin").setAttribute("aria-checked", String(!!un.include_pinned));
+  if (document.activeElement !== $("unIdle") && un.idle_minutes != null) { if (![...$("unIdle").options].some(o => o.value === String(un.idle_minutes))) $("unIdle").add(new Option(dur(un.idle_minutes * 60), String(un.idle_minutes))); $("unIdle").value = String(un.idle_minutes); }
+  if (document.activeElement !== $("unDeny")) $("unDeny").value = (un.deny || []).join(", ");
+  if (document.activeElement !== $("unAllow")) $("unAllow").value = (un.allow || []).join(", ");
   $("ver").textContent = /^\d/.test(s.version || "") ? "Agents Balancer " + s.version : "";
 }
 function localStorageGet(k){ try { return localStorage.getItem("ab." + k); } catch(e){ return null; } }
@@ -701,7 +728,11 @@ async function refresh(){
 // One click: closed sessions keep their chats, and nothing else is touched.
 document.addEventListener("click", (e) => {
   const c = e.target.closest("#closeIdle, #idleClose");
-  if (c) act("close_idle_sessions", {ids: (c.dataset.ids || "").split(",").filter(Boolean)});
+  if (c) { act("close_idle_sessions", {ids: (c.dataset.ids || "").split(",").filter(Boolean)}); idleSel.clear(); }
+  const f = e.target.closest("[data-free]");
+  if (f) { act("close_idle_sessions", {ids: [f.dataset.free]}); idleSel.delete(f.dataset.free); }
+  const cb = e.target.closest(".idsel");
+  if (cb) { cb.checked ? idleSel.add(cb.dataset.id) : idleSel.delete(cb.dataset.id); if (snap) renderIdle(snap); }
   const w = e.target.closest("#wcClose");
   if (w) act("close_leftovers", {pids: (w.dataset.pids || "").split(",").filter(Boolean).map(Number)});
   if (e.target.closest("#updateNow")) shell("update");
@@ -755,6 +786,12 @@ $("enforce").onclick = () => act("set_enforce", {on: $("enforce").getAttribute("
 $("awLock").onclick = () => act("set_away_prefs", {on_lock: $("awLock").getAttribute("aria-checked") !== "true"});
 $("awNotify").onclick = () => act("set_away_prefs", {notify: $("awNotify").getAttribute("aria-checked") !== "true"});
 $("awIdle").onchange = () => act("set_away_prefs", {idle_min: Number($("awIdle").value)});
+const swUn = (id, key) => { $(id).onclick = () => act("set_unload_prefs", {[key]: $(id).getAttribute("aria-checked") !== "true"}); };
+swUn("unAuto", "auto_unload"); swUn("unPress", "only_under_memory_pressure"); swUn("unPin", "include_pinned");
+$("unIdle").onchange = () => act("set_unload_prefs", {idle_minutes: Number($("unIdle").value)});
+const listOf = v => v.split(",").map(x => x.trim()).filter(Boolean);
+$("unDeny").onchange = () => act("set_unload_prefs", {deny: listOf($("unDeny").value)});
+$("unAllow").onchange = () => act("set_unload_prefs", {allow: listOf($("unAllow").value)});
 $("limMem").onchange = () => act("set_limits", {hold_mem_pct: Number($("limMem").value)});
 $("limSes").onchange = () => act("set_limits", {max_sessions: $("limSes").value === "auto" ? "auto" : Number($("limSes").value)});
 $("limDisk").onchange = () => act("set_limits", {disk_warn: $("limDisk").value});

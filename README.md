@@ -76,6 +76,7 @@ the same conditions, the safety monitor had to stop all three runs within 8 seco
 | **Priorities and "while you're away"** | `high > normal > low > later`, per session, project, harness or command; drag projects in the panel to order them. `later` work waits until you step away: the screen locks or you are idle for 15 min (macOS). One notification when it is done. Under memory pressure the watchdog pauses lower priorities first. |
 | **Watchdog** | Every 10 s: available memory, pressure, swap and its growth, disk, thermal state. Ladder: pause the youngest heavy process under an agent → resume when calm → kill only if memory/disk is still critical. Never touches the agents themselves, local LLM servers or anything outside agent process trees. The app turns it on at Start; the CLI starts in dry-run. |
 | **Sessions across harnesses** | Finds Claude Code, Codex, pi, Orca, OpenCode, Gemini CLI and Cursor sessions on disk, maps live processes to them and shows which ones load the machine (CPU, memory, heavy children). `--deep` scans your home directory for session stores in non-default places. |
+| **Free idle Claude sessions** | Every open Claude Code session in the Claude desktop app keeps a process of about 200–500 MB with its MCP servers, even when nobody uses it. **Free** (one session, the ones you tick, or all quiet ones) ends that process; the chat, its sidebar section and pin stay in Claude, and the session loads again when you open it or send it a message. A session whose turn is open (it works or waits for your answer), that runs something or holds a heavy slot is never freed. Nothing is freed by itself unless you turn on **Free idle sessions automatically**: then sessions quiet for an hour (configurable) go while less than 20% of memory is available, never pinned ones, ones on screen in the last 10 minutes or ones on your never-free list. Sessions started in a terminal are freed only when you ask, since that closes the terminal. |
 | **Menu-bar app** | One panel and a Settings window. Offers signed updates from GitHub releases; installs on click. Everything it does is the CLI below, bundled inside. |
 | **Offload (optional)** | Run declared heavy jobs on another machine over ssh (Windows or POSIX), falling back to the local queue when it is unreachable or busy. |
 
@@ -159,6 +160,9 @@ agents-balancer priority set session:<id> high
 agents-balancer away on|off|auto          # force away mode or follow screen lock / idle
 agents-balancer today [--json]            # slow patches, away runs and leftovers worth closing today
 agents-balancer run -p low -- make -j8    # wrap any command
+agents-balancer unload --list             # live Claude sessions: memory, and whether each can be freed
+agents-balancer unload <id> [<id>…]       # free these (Claude Code or desktop-app ids)
+agents-balancer unload --auto --dry-run   # what the automatic pass would free now
 ```
 
 ## Config
@@ -171,6 +175,10 @@ agents-balancer run -p low -- make -j8    # wrap any command
 A rule's `mem_gb` is the starting guess. With `general.learn_demands = true` (the default) each command's
 real peak replaces it after two runs; the profiles live in `<state dir>/demands.json` (delete it to start
 over) and `agents-balancer classify Bash "<command>"` shows the demand a call would get now.
+
+Freeing idle Claude sessions (`[claude_sessions]`, also in Settings → Idle Claude sessions): `auto_unload`
+(off), `idle_minutes` (60), `only_under_memory_pressure` (on) with `pressure_free_pct` (20), `include_pinned`
+(off), `protect_focused_minutes` (10), `deny` / `allow` (folder or title patterns), `max_per_pass` (3).
 
 ```toml
 [priorities]
