@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Updates no longer download by themselves. When a newer signed release exists, the tray menu shows
+  "Update to X…" and the panel shows "Version X is available. Update"; one click downloads, verifies,
+  installs and restarts the app.
+
 ### Added
 
 - Disk screen in the panel (tap the Disk free tile, or Free up space in the alert): what uses the disk (projects, system and apps, build
