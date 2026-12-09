@@ -13,6 +13,13 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Learned demands: while a heavy command holds a lease, the queue samples the peak memory (physical footprint)
+  of the processes the call started; when it ends normally the peak is stored per command (rule + project
+  folder + executable and script name) in `demands.json`. After 2 runs the command's `mem_gb` becomes the
+  largest of its last 5 peaks × 1.25, clamped to [0.25 GB, 2 × the rule's `mem_gb`]. Runs the watchdog paused
+  or killed, and leases that expired or lost their owner, are not learned. `agents-balancer status` lists
+  learned demands (`--json`: `learned_demands`), `classify` shows the demand a call would get. Switch:
+  `general.learn_demands` (on by default).
 - Disk screen in the panel (tap the Disk free tile, or Free up space in the alert): what uses the disk (projects, system and apps, build
   caches, other), when it fills up at the current rate, and what is safe to clear (Xcode DerivedData,
   Rust `target/` untouched for 14+ days, npm/uv/pip/Homebrew caches, unused iOS simulators). Anything a

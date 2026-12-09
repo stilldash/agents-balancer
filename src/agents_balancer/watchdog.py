@@ -186,7 +186,7 @@ class Watchdog:
         procs = procs if procs is not None else metrics.process_table()
         self.record(snap)
         self.last_snap = snap
-        self.q.gc()
+        self.q.gc(procs)
         paused = self.q.read()["paused"]
         trig = self.triggers(snap)
         action = None
