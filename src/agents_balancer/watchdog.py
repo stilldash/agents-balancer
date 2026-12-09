@@ -187,6 +187,12 @@ class Watchdog:
         self.record(snap)
         self.last_snap = snap
         self.q.gc(procs)
+        try:  # sessions sent to Night carry on when the night window starts
+            from . import night
+            for k in night.tick(self.q.cfg):
+                self.out(f"night: woke {k}")
+        except Exception as e:  # noqa: BLE001 - never in the way of the watchdog itself
+            self.out(f"night wake failed: {e}")
         paused = self.q.read()["paused"]
         trig = self.triggers(snap)
         action = None

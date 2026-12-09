@@ -379,7 +379,7 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
-EXTENSIONS = ["claude_sessions", "service", "harnesses.cli", "priorities", "mcp_server", "loadtest", "ui.appserver", "share", "disk", "today"]
+EXTENSIONS = ["claude_sessions", "night", "service", "harnesses.cli", "priorities", "mcp_server", "loadtest", "ui.appserver", "share", "disk", "today"]
 
 
 def _utf8_stdio() -> None:

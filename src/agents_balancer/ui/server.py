@@ -248,6 +248,10 @@ def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
             "pause_session": lambda: actions.pause_session(cfg, str(a["harness"]), str(a["session_id"])),
             "resume_session": lambda: actions.resume_session(cfg, str(a["harness"]), str(a["session_id"])),
             "release_lease": lambda: actions.release_lease(cfg, str(a["lease_id"])),
+            "night_send": lambda: __import__("agents_balancer.night", fromlist=["x"]).send(
+                cfg, str(a.get("harness") or ""), str(a["session"])),
+            "night_wake": lambda: __import__("agents_balancer.night", fromlist=["x"]).wake(
+                cfg, str(a.get("harness") or ""), str(a["session"])),
             "set_away_mode": lambda: actions.set_away_mode(cfg, _bool_or_none(a.get("on"))),
             "set_enforce": lambda: __import__("agents_balancer.prefs", fromlist=["x"]).set_enforce(
                 cfg, bool(a.get("on"))),

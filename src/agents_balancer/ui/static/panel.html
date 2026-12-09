@@ -112,6 +112,12 @@ header .st.bad{color:var(--bad)}
 .idle .tg[aria-expanded="true"] i{transform:rotate(90deg)}
 .link{background:none;border:0;padding:0;color:var(--fg);font-size:12px;text-decoration:underline;text-underline-offset:2px}
 .idlelist .row{padding:5px 12px}
+.rbs{display:flex;gap:6px;align-items:center}
+.rb.ic{width:26px;padding:0;font-size:13px}
+.row[data-sess]{cursor:grab}
+#nightBox .card{transition:box-shadow .15s}
+#nightBox.drop .card{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.nhint{padding:12px;font-size:12px;color:var(--faint);text-align:center}
 
 .connect{margin:0 10px 12px;background:var(--card);border-radius:10px;padding:12px;border:1px solid var(--line)}
 .connect p{margin:0 0 10px;font-size:12.5px;line-height:1.45;color:var(--muted)}
@@ -210,7 +216,8 @@ html.win body{padding:6px 0 0} html.win #settings>header{display:none}
 <div class="sec"><h2>Now</h2><span id="nowCount"></span></div>
 <div class="card" id="now"></div>
 <div class="card away" id="awayZone" hidden><div class="hdr">While you're away<span id="awayWhen"></span></div><div id="awayList"></div></div>
-<div class="idle" id="idle" hidden><button class="tg" id="idleToggle" aria-expanded="false"><b>Idle</b><span id="idleText"></span><i aria-hidden="true">›</i></button><button class="rb" id="idleClose" hidden></button></div>
+<div id="nightBox" hidden><div class="sec"><h2>Night</h2><span id="nightWhen"></span></div><div class="card" id="night"></div></div>
+<div class="idle" id="idle" hidden><button class="tg" id="idleToggle" aria-expanded="false"><b>Standby</b><span id="idleText"></span><i aria-hidden="true">›</i></button><button class="rb" id="idleClose" hidden></button></div>
 <div class="card idlelist" id="idleList" hidden></div>
 <div id="wcWrap" hidden><div class="sec"><h2>Left behind</h2><span id="wcTotal"></span></div><div class="card" id="wc"></div></div>
 <div class="sec" id="tdSec" hidden><h2>Today</h2></div>
@@ -233,13 +240,13 @@ html.win body{padding:6px 0 0} html.win #settings>header{display:none}
   <div class="note" style="padding-bottom:8px">Heavy commands from the agents you turn on wait for a free slot. Everything else runs as before. Turning one off removes its hooks.</div>
   <div class="pills" id="pills" style="padding:0 12px 12px"></div>
 </div>
-<div class="sec"><h2>While you're away</h2></div>
+<div class="sec"><h2>Night and away</h2></div>
 <div class="card">
   <div class="note" style="padding-bottom:4px">Work you mark <b>Later</b> waits and starts when you step away.</div>
   <div class="srow"><div class="l"><b>Start when the screen locks</b></div><button class="sw" role="switch" id="awLock" aria-label="Start when the screen locks"></button></div>
   <div class="srow"><div class="l"><b>Or after I'm idle for</b></div><select class="sel" id="awIdle" aria-label="Idle time"><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="0">Never</option></select></div>
-  <div class="srow"><div class="l"><b>Also at night</b><span>Later work starts in this window even if you're at the Mac</span></div><button class="sw" role="switch" id="awNight" aria-label="Also at night"></button></div>
-  <div class="srow" id="awNightRow"><div class="l"><b>Night is</b></div><span style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="time" class="sel" id="awFrom" aria-label="Night starts"> – <input type="time" class="sel" id="awTo" aria-label="Night ends"></span></div>
+  <div class="srow" id="awNightRow"><div class="l"><b>Night is</b><span>Sessions you send to Night carry on when it starts</span></div><span style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="time" class="sel" id="awFrom" aria-label="Night starts"> – <input type="time" class="sel" id="awTo" aria-label="Night ends"></span></div>
+  <div class="srow"><div class="l"><b>Run Later work at night too</b><span>Even if you're at the Mac</span></div><button class="sw" role="switch" id="awNight" aria-label="Run Later work at night too"></button></div>
   <div class="srow"><div class="l"><b>Tell me when it's done</b><span>One notification, not one per task</span></div><button class="sw" role="switch" id="awNotify" aria-label="Tell me when it's done"></button></div>
 </div>
 <div class="sec"><h2>Limits</h2></div>
@@ -248,10 +255,10 @@ html.win body{padding:6px 0 0} html.win #settings>header{display:none}
   <div class="srow"><div class="l"><b>Sessions with heavy work at once</b><span>The rest wait their turn</span></div><select class="sel" id="limSes" aria-label="Sessions with heavy work at once"><option value="auto">Auto</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="6">6</option><option value="0">No limit</option></select></div>
   <div class="srow"><div class="l"><b>Warn me when the disk has less than</b></div><select class="sel" id="limDisk" aria-label="Disk warning"><option value="20">20 GB</option><option value="50">50 GB</option><option value="10%">10%</option></select></div>
 </div>
-<div class="sec"><h2>Idle Claude sessions</h2></div>
+<div class="sec"><h2>Standby Claude sessions</h2></div>
 <div class="card">
   <div class="note" style="padding-bottom:4px">Freeing a session ends its Claude Code process and gives back its memory. Its chat, section and pin stay in Claude; it loads again when you open it. A session that works, waits for you or runs something is never freed.</div>
-  <div class="srow"><div class="l"><b>Free idle sessions automatically</b><span id="unAutoSub">Off: only when you click Free</span></div><button class="sw" role="switch" id="unAuto" aria-label="Free idle sessions automatically"></button></div>
+  <div class="srow"><div class="l"><b>Free standby sessions automatically</b><span id="unAutoSub">Off: only when you click Free</span></div><button class="sw" role="switch" id="unAuto" aria-label="Free standby sessions automatically"></button></div>
   <div class="srow"><div class="l"><b>After quiet for</b></div><select class="sel" id="unIdle" aria-label="Quiet for"><option value="30">30 min</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="240">4 hours</option></select></div>
   <div class="srow"><div class="l"><b>Only when memory is short</b><span>Less than 20% available</span></div><button class="sw" role="switch" id="unPress" aria-label="Only when memory is short"></button></div>
   <div class="srow"><div class="l"><b>Include pinned sessions</b></div><button class="sw" role="switch" id="unPin" aria-label="Include pinned sessions"></button></div>
@@ -434,7 +441,7 @@ function renderTiles(m, s){
   const quiet = (s.sessions || []).filter(x => x.live && !x.working && !x.unload_block && x.last_active && Date.now()/1000 - x.last_active >= 600);
   const qmb = quiet.reduce((a, x) => a + (x.mem_mb || 0), 0);
   const tightMem = (growing && m.swap_delta_gb >= 2) || m.pressure === "critical";
-  if (tightMem && quiet.length) al.push(`<button class="btn act" id="closeIdle" data-ids="${esc(quiet.map(x => x.id).join(","))}">Free ${quiet.length} idle session${quiet.length === 1 ? "" : "s"} · ${gb(qmb)}</button>`);
+  if (tightMem && quiet.length) al.push(`<button class="btn act" id="closeIdle" data-ids="${esc(quiet.map(x => x.id).join(","))}">Free ${quiet.length} standby session${quiet.length === 1 ? "" : "s"} · ${gb(qmb)}</button>`);
   $("alert").hidden = !al.length; $("alert").innerHTML = al.join("<br>");
 }
 
@@ -450,20 +457,24 @@ const ORD = n => n + ({1:"st",2:"nd",3:"rd"}[n % 10 > 3 || [11,12,13].includes(n
 function nowItems(s){
   const q = s.queue || {}, items = [];
   const seen = new Set();
-  for (const r of q.running || []) { seen.add(r.session); items.push({kind:"run", h:r.harness, project:place(r.project, r.task), name:r.name || r.label, sub:sessionLine(r.task, r.project, ["running " + dur(r.age_s)]), session:r.session, sort:0}); }
+  const asleep = new Set((s.sessions || []).filter(x => x.night_until).map(x => String(x.id)));
+  const sleeps = key => asleep.has(String(key || "").split(/:(.*)/s)[1]);
+  for (const r of q.running || []) { if (sleeps(r.session)) continue; seen.add(r.session); items.push({kind:"run", h:r.harness, project:place(r.project, r.task), name:r.name || r.label, sub:sessionLine(r.task, r.project, ["running " + dur(r.age_s)]), session:r.session, sort:0}); }
   let n = 0;
   (q.waiting || []).forEach((w, i) => {
+    if (sleeps(w.session)) return;
     seen.add(w.session);
     if (w.priority === "later") { items.push({kind:"later", h:w.harness, project:place(w.project, w.task), name:w.name || w.label, sub:[place(w.project, w.task), "the agent knows it waits"].filter(Boolean).join(" · "), session:w.session, sort:50+i}); return; }
     items.push({kind:"wait", h:w.harness, project:place(w.project, w.task), name:w.name || w.label, tag: n === 0 ? "next" : ORD(n+1), sub:sessionLine(w.task, w.project, [w.reason || "waiting for a slot"]), session:w.session, sort:1+i}); n++;
   });
   for (const [pid, p] of Object.entries(q.paused || {})) {
+    if (p.night) continue;
     const who = p.manual ? "you" : "the balancer";
     items.push({kind:"paused", h:p.harness, project:p.project, name:p.name || (p.command||"").split(" ")[0], sub:(p.dry_run ? "Would pause (dry run)" : `Paused by ${who}`) + ` · ${dur(Date.now()/1000 - p.since)}`, session:p.session, pid, sort:100});
   }
   // heavy processes the watchdog sees in live sessions that did not go through the queue
   for (const x of s.sessions || []) {
-    if (!x.live || !(x.heavy||[]).length) continue;
+    if (!x.live || !(x.heavy||[]).length || x.night_until) continue;
     const key = ({"claude-code":"cc"}[x.harness] || x.harness) + ":" + x.id;
     if (seen.has(key)) continue;
     const cmd = ((x.heavy_procs || [])[0] || {}).command || x.heavy[0];
@@ -472,7 +483,7 @@ function nowItems(s){
   }
   // every other session that is working right now: the agent itself is busy on a prompt
   for (const x of s.sessions || []) {
-    if (!x.live || !x.working) continue;
+    if (!x.live || !x.working || x.night_until) continue;
     const key = ({"claude-code":"cc"}[x.harness] || x.harness) + ":" + x.id;
     if (seen.has(key)) continue;
     items.push({kind:"agent", h:x.harness, project:place(x.project, x.title), name:cleanTitle(x.title) || "Working", sub:"Working" + (x.working_since ? " · " + dur(Date.now()/1000 - x.working_since) : ""), session:key, sort:200});
@@ -527,9 +538,10 @@ function renderNow(s){
       let btn = "";
       if (it.kind === "run" && sid) btn = `<button class="rb" data-act="pause_session" data-h="${esc(harness)}" data-s="${esc(sid)}">Pause</button>`;
       if (it.kind === "paused" && sid) btn = `<button class="rb" data-act="resume_session" data-h="${esc(harness)}" data-s="${esc(sid)}">Resume</button>`;
-      if (it.kind === "wait" && sid) btn = `<button class="rb" data-act="set_priority" data-t="session:${esc(sid)}" data-l="later" title="Run it when you step away">Later</button>`;
-      if (it.kind === "wait" && !btn && it.tag) btn = `<span class="tag${it.tag === "next" ? " next" : ""}">${it.tag}</span>`;
-      h += `<div class="row">${badge(it.h || harness)}<div style="min-width:0"><div class="nm"><span class="g ${it.kind}" aria-hidden="true"></span><span>${esc(it.name)}</span></div><div class="sub ${it.kind === "wait" ? "wait" : ""}">${esc(it.sub)}</div></div>${btn}</div>`;
+      if (it.kind === "wait" && it.tag) btn = `<span class="tag${it.tag === "next" ? " next" : ""}">${it.tag}</span>`;
+      const canNight = sid && it.kind !== "paused";
+      if (canNight) btn = `<span class="rbs">${btn}<button class="rb ic" data-night="${esc(sid)}" data-h="${esc(harness)}" title="${esc(nightTitle(s))}" aria-label="${esc(nightTitle(s))}">☾</button></span>`;
+      h += `<div class="row"${canNight ? ` draggable="true" data-sess="${esc(sid)}" data-h="${esc(harness)}"` : ""}>${badge(it.h || harness)}<div style="min-width:0"><div class="nm"><span class="g ${it.kind}" aria-hidden="true"></span><span>${esc(it.name)}</span></div><div class="sub ${it.kind === "wait" ? "wait" : ""}">${esc(it.sub)}</div></div>${btn}</div>`;
     }
     h += `</div>`;
   }
@@ -537,6 +549,28 @@ function renderNow(s){
   const run = items.filter(i => i.kind === "run").length, wait = items.filter(i => i.kind === "wait").length, paused = items.filter(i => i.kind === "paused").length, nLater = later.length, working = items.filter(i => i.kind === "agent").length;
   $("nowCount").textContent = items.length ? [working && working + " working", run && run + " running", wait && wait + " waiting", paused && paused + " paused"].filter(Boolean).join(" · ") : "";
   return {run, wait, paused, later: nLater, working};
+}
+
+// ---------------- night ----------------
+const hhmm = t => { const d = new Date(t * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+function nightTitle(s){
+  const n = s.night || {};
+  return n.now ? "It's night already" : n.next ? `Sleep until ${hhmm(n.next)}, then carry on` : "Set the night window in Settings";
+}
+let dragSess = null;
+function renderNight(s){
+  const asleep = (s.sessions || []).filter(x => x.night_until);
+  const n = s.night || {};
+  $("nightBox").hidden = !asleep.length && !dragSess;
+  $("nightBox").classList.toggle("drop", !!dragSess);
+  $("nightWhen").textContent = asleep.length ? `wakes at ${hhmm(asleep[0].night_until)}` : n.next ? `starts at ${hhmm(n.next)}` : "";
+  let h = asleep.map(x => {
+    const id = String(x.id);
+    const sub = [place(x.project, ""), "asleep " + dur(Date.now()/1000 - (x.night_since || Date.now()/1000)), "until " + hhmm(x.night_until)].filter(Boolean).join(" · ");
+    return `<div class="row" style="grid-template-columns:22px minmax(0,1fr) auto auto">${badge(x.harness)}<div style="min-width:0"><div class="nm"><span>${esc(cleanTitle(x.title) || x.project || id)}</span></div><div class="sub">${esc(sub)}</div></div><span class="faint" style="font-size:12px">${gb(x.mem_mb)}</span><button class="rb" data-wake="${esc(id)}" data-h="${esc(x.harness)}">Wake now</button></div>`;
+  }).join("");
+  if (dragSess) h += `<div class="nhint">${n.now ? "It's night already: it would wake at once" : `Drop here: the session stops now and carries on at ${n.next ? hhmm(n.next) : "night"}`}</div>`;
+  $("night").innerHTML = h;
 }
 
 // Why a session can't be freed right now (from claude_sessions.REASONS).
@@ -573,6 +607,7 @@ function render(s){
   renderPause();
   renderTiles(m, s);
   const c = renderNow(s);
+  renderNight(s);
   renderIdle(s);
   const parts = [c.run && c.run + " running", c.wait && c.wait + " waiting", c.paused && c.paused + " paused", c.later && c.later + " saved for later"].filter(Boolean);
   if ((s.away || {}).active && c.later + c.run) parts.unshift("Away");
@@ -692,7 +727,6 @@ function renderSettings(s){
   $("awNotify").setAttribute("aria-checked", String(aw.notify !== false));
   if (document.activeElement !== $("awIdle")) $("awIdle").value = String(aw.idle_min ?? 15);
   $("awNight").setAttribute("aria-checked", String(!!aw.night));
-  $("awNightRow").hidden = !aw.night;
   if (document.activeElement !== $("awFrom")) $("awFrom").value = aw.night_from || "01:00";
   if (document.activeElement !== $("awTo")) $("awTo").value = aw.night_to || "07:00";
   const lt = s.loadtest || {status:"idle"}, running = lt.status === "running";
@@ -757,6 +791,10 @@ document.addEventListener("click", (e) => {
   if (b) act(b.dataset.act, b.dataset.t ? {target: b.dataset.t, level: b.dataset.l} : {harness: b.dataset.h, session_id: b.dataset.s});
   const p = e.target.closest(".pill[data-k]");
   if (p && !p.disabled) act(p.getAttribute("aria-pressed") === "true" ? "disconnect_agent" : "connect", p.getAttribute("aria-pressed") === "true" ? {component: p.dataset.k} : {components: p.dataset.k});
+  const nb = e.target.closest("[data-night]");
+  if (nb) act("night_send", {harness: nb.dataset.h, session: nb.dataset.night});
+  const wb = e.target.closest("[data-wake]");
+  if (wb) act("night_wake", {harness: wb.dataset.h, session: wb.dataset.wake});
   if (e.target.closest("[data-go=settings]")) view("settings");
   if (e.target.closest("[data-go=disk]") || e.target.closest("#tDisk")) view("disk");
 });
@@ -814,20 +852,27 @@ $("limSes").onchange = () => act("set_limits", {max_sessions: $("limSes").value 
 $("limDisk").onchange = () => act("set_limits", {disk_warn: $("limDisk").value});
 // drag a project up or down: the order breaks ties inside a priority level
 let dragging = null;
-$("now").addEventListener("dragstart", (e) => { const g = e.target.closest(".pg"); if (!g) return; dragging = g; g.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", g.dataset.p); });
+$("now").addEventListener("dragstart", (e) => {
+  const r = e.target.closest && e.target.closest(".row[data-sess]");
+  if (r) { e.stopPropagation(); dragSess = {h: r.dataset.h, s: r.dataset.sess}; r.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.dataset.sess); if (snap) renderNight(snap); return; }
+}, true);
+$("now").addEventListener("dragstart", (e) => { if (dragSess) return; const g = e.target.closest(".pg"); if (!g) return; dragging = g; g.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", g.dataset.p); });
 $("now").addEventListener("dragover", (e) => { const g = e.target.closest(".pg"); if (!dragging || !g || g === dragging) return; e.preventDefault(); document.querySelectorAll(".pg.over").forEach(x => x.classList.remove("over")); g.classList.add("over"); });
 $("now").addEventListener("drop", (e) => {
   const g = e.target.closest(".pg"); if (!dragging || !g || g === dragging) return;
   e.preventDefault(); g.before(dragging);
   act("set_order", {projects: [...document.querySelectorAll("#now .pg")].map(x => x.dataset.p)}, true);
 });
+$("nightBox").addEventListener("dragover", (e) => { if (dragSess && !(snap && (snap.night || {}).now)) e.preventDefault(); });
+$("nightBox").addEventListener("drop", (e) => { if (!dragSess) return; e.preventDefault(); const d = dragSess; dragSess = null; act("night_send", {harness: d.h, session: d.s}); });
+document.addEventListener("dragend", () => { if (!dragSess) return; dragSess = null; document.querySelectorAll(".row.drag").forEach(x => x.classList.remove("drag")); if (snap) renderNight(snap); });
 $("now").addEventListener("dragend", () => { if (dragging) dragging.classList.remove("drag"); dragging = null; document.querySelectorAll(".pg.over").forEach(x => x.classList.remove("over")); });
 $("idleToggle").onclick = () => { idleOpen = !idleOpen; if (snap) renderIdle(snap); };
 const HOME = Q.get("view") === "settings" ? "settings" : "main";
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { view(HOME); refresh(); } });
 view(HOME);
 refresh();
-setInterval(() => { if (!document.hidden && !dragging) refresh(); }, 3000);
+setInterval(() => { if (!document.hidden && !dragging && !dragSess) refresh(); }, 3000);
 </script>
 </body>
 </html>

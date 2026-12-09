@@ -206,6 +206,17 @@ def snapshot(cfg: dict, sessions_since_s: float = 2 * 86400) -> dict:
         out["claude_sessions"] = claude_sessions.settings(cfg)
     except Exception:  # noqa: BLE001 - freeing sessions is optional; it must not break the snapshot
         out["claude_sessions"] = {}
+    try:
+        from . import night
+        sleeping = night.asleep(out["queue"])
+        for x in out["sessions"]:
+            e = sleeping.get(f"{x.get('harness')}:{x.get('id')}")
+            if e:
+                x["night_until"], x["night_since"] = e["until"], e["since"]
+        nxt, inside = night.next_night(cfg, out["time"])
+        out["night"] = {"next": nxt, "now": inside}
+    except Exception:  # noqa: BLE001
+        out["night"] = {}
     out["priorities"] = priorities.describe(cfg)
     from . import config as cfgmod
     out["limits"] = cfgmod.limits(cfg)
