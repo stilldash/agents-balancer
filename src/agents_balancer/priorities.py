@@ -4,7 +4,7 @@ Levels, highest first: high > normal > low > later (`night` is the old name of `
 - The queue orders waiters by level, then by the user's project order (drag and drop in the panel),
   then by arrival (FIFO with backfill).
 - `later` work waits until you are away: the screen is locked or you have been idle for a while
-  (macOS), or away mode is forced on. It is not tied to a time of day.
+  (macOS), it is inside the night window you set (off by default), or away mode is forced on.
 - The watchdog pauses lower levels first and renices live agent trees to their level.
 
 Where a level comes from, first match wins:
@@ -29,7 +29,28 @@ ALIASES = {"night": "later"}
 ACCEPTED = LEVELS + tuple(ALIASES)
 RANK = {lvl: i for i, lvl in enumerate(LEVELS)}
 TARGET_KINDS = ("session", "lease", "project", "harness")
-AWAY_DEFAULTS = {"on_lock": True, "idle_min": 15, "notify": True, "run_when_idle": False}
+AWAY_DEFAULTS = {"on_lock": True, "idle_min": 15, "notify": True, "run_when_idle": False,
+                 "night": False, "night_from": "01:00", "night_to": "07:00"}
+_HHMM = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
+
+
+def _minutes(hhmm: str) -> int | None:
+    m = _HHMM.match(str(hhmm).strip())
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
+def in_night(prefs: dict, now: float | None = None) -> bool:
+    """Inside the night window (local time). The window may cross midnight; from == to is all day."""
+    if not prefs.get("night"):
+        return False
+    a, b = _minutes(prefs.get("night_from", "")), _minutes(prefs.get("night_to", ""))
+    if a is None or b is None:
+        return False
+    t = time.localtime(now if now is not None else time.time())
+    m = t.tm_hour * 60 + t.tm_min
+    if a == b:
+        return True
+    return a <= m < b if a < b else (m >= a or m < b)
 
 
 def normalize(level: str | None) -> str:
@@ -129,7 +150,15 @@ def set_away_prefs(cfg: dict, **changes) -> dict:
     for k, v in changes.items():
         if k not in AWAY_DEFAULTS or v is None:
             continue
-        st["away_prefs"][k] = max(0, int(v)) if k == "idle_min" else bool(v)
+        if k == "idle_min":
+            st["away_prefs"][k] = max(0, int(v))
+        elif k in ("night_from", "night_to"):
+            if _minutes(v) is None:
+                return {"ok": False, "message": f"{k} must be HH:MM, got {v!r}"}
+            h, m = divmod(_minutes(v), 60)
+            st["away_prefs"][k] = f"{h:02d}:{m:02d}"
+        else:
+            st["away_prefs"][k] = bool(v)
     _save(st)
     return {"ok": True, "message": "saved", "away": away_prefs(cfg, st)}
 
@@ -170,7 +199,8 @@ def away_active(cfg: dict, now: float | None = None) -> bool:
     else:
         prefs = away_prefs(cfg, st)
         locked, idle = presence()
-        on = bool(prefs["on_lock"] and locked) or bool(prefs["idle_min"] and idle >= prefs["idle_min"] * 60)
+        on = (bool(prefs["on_lock"] and locked) or bool(prefs["idle_min"] and idle >= prefs["idle_min"] * 60)
+              or in_night(prefs, now))
     _note_transition(st, on, now or time.time())
     return on
 

@@ -54,6 +54,27 @@ class PriorityTests(unittest.TestCase):
         self.assertIsNotNone(st["last_start"])
         self.assertIsNone(st["since"])
 
+    def test_night_window(self):
+        import time as _t
+        def at(h, m=0):
+            return _t.mktime((2026, 12, 9, h, m, 0, 0, 0, -1))
+        p = {"night": True, "night_from": "23:30", "night_to": "07:00"}
+        self.assertTrue(priorities.in_night(p, at(23, 45)))
+        self.assertTrue(priorities.in_night(p, at(3)))
+        self.assertFalse(priorities.in_night(p, at(7)))
+        self.assertFalse(priorities.in_night(p, at(12)))
+        self.assertFalse(priorities.in_night({**p, "night": False}, at(3)))
+        self.assertTrue(priorities.in_night({"night": True, "night_from": "01:00", "night_to": "05:00"}, at(2)))
+        cfg = self.q.cfg
+        self.assertFalse(priorities.set_away_prefs(cfg, night_from="25:00")["ok"])
+        r = priorities.set_away_prefs(cfg, on_lock=False, idle_min=0, night=True, night_from="0:00", night_to="0:00")
+        self.assertEqual(r["away"]["night_from"], "00:00")
+        os.environ["AGENTS_BALANCER_FAKE_PRESENCE"] = "0,0"
+        self.assertTrue(priorities.away_active(cfg))   # from == to: all day
+        priorities.set_away_prefs(cfg, night=False)
+        self.assertFalse(priorities.away_active(cfg))
+        os.environ.pop("AGENTS_BALANCER_FAKE_PRESENCE", None)
+
     def test_old_night_override_migrates(self):
         priorities._path().write_text(json.dumps({"overrides": {}, "night_override": True}))
         self.assertTrue(priorities.away_active(self.q.cfg))

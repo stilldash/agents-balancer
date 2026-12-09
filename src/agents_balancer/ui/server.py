@@ -253,7 +253,8 @@ def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
                 cfg, bool(a.get("on"))),
             "set_order": lambda: actions.set_order(cfg, list(a["projects"])),
             "set_away_prefs": lambda: actions.set_away_prefs(
-                cfg, **{k: a.get(k) for k in ("on_lock", "idle_min", "notify", "run_when_idle")}),
+                cfg, **{k: a.get(k) for k in ("on_lock", "idle_min", "notify", "run_when_idle",
+                                         "night", "night_from", "night_to")}),
             "pause_all": lambda: pause_all(cfg, provider() if provider else None),
             "resume_all": lambda: pause_all(cfg, provider() if provider else None, resume=True),
             "connect": lambda: connect(str(a.get("components") or "claude,pi")),
