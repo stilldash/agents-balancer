@@ -10,7 +10,7 @@ import sys
 import time
 
 from . import config as cfgmod
-from . import __version__, metrics, priorities
+from . import __version__, learn, metrics, priorities
 from .slots import Queue, classify
 from .watchdog import Watchdog
 
@@ -39,16 +39,20 @@ def cmd_run(args, cfg) -> int:
         eprint("agents-balancer run: no command")
         return 2
     demand = parse_demand(args.demand)
+    q = Queue(cfg)
+    learned = None
     if not demand:
         rule = classify(cfg, "Bash", " ".join(cmd))
-        demand = dict(rule["demand"]) if rule else {"cpu_heavy": 1}
-    q = Queue(cfg)
+        if rule:
+            demand, learned = learn.demand_for(cfg, q.home, rule, " ".join(cmd), os.getcwd())
+        else:
+            demand = {"cpu_heavy": 1}
     session = args.session or os.environ.get("AGENTS_BALANCER_SESSION", "")
     level = args.priority or priorities.level_for(cfg, harness="cli", session=session or None, cwd=os.getcwd(),
                                                   command=" ".join(cmd))
     lid = q.acquire(demand, os.getpid(), label=args.label or " ".join(cmd)[:80], session=session,
                     timeout=args.timeout, priority=level, project=os.path.basename(os.getcwd()), cwd=os.getcwd(),
-                    on_wait=(None if args.quiet else
+                    learn=learned, on_wait=(None if args.quiet else
                                                    lambda r: eprint(f"agents-balancer: waiting (#{r['position']}): {r['reason']}")))
     if lid is None:
         eprint("agents-balancer: timed out waiting for a slot")
@@ -65,8 +69,10 @@ def cmd_run(args, cfg) -> int:
         child = subprocess.Popen(cmd)
         while True:
             try:
-                rc = child.wait()
+                rc = child.wait(timeout=2 if learned else None)
                 return 128 - rc if rc < 0 else rc  # killed by a signal: report it like a shell
+            except subprocess.TimeoutExpired:
+                q.gc()  # samples the child's memory for the learned demand
             except InterruptedError:
                 continue
     finally:
@@ -99,8 +105,13 @@ def cmd_release(args, cfg) -> int:
 
 def cmd_classify(args, cfg) -> int:
     rule = classify(cfg, args.tool, args.text or "")
-    print(json.dumps(None if rule is None else {"rule": rule["name"], "demand": rule["demand"],
-                                                "track": rule.get("process", "")}))
+    if rule is None:
+        print(json.dumps(None))
+        return 0
+    demand, info = learn.demand_for(cfg, cfgmod.home(), rule, args.text or "", os.getcwd(), args.tool)
+    print(json.dumps({"rule": rule["name"], "demand": demand, "rule_demand": rule["demand"],
+                      "track": rule.get("process", ""), "key": (info or {}).get("key"),
+                      "learned": bool((info or {}).get("learned"))}))
     return 0
 
 
@@ -113,9 +124,10 @@ def _pre_tool(cfg, q, tool: str, command: str, lid: str, session: str, agent: in
         return None, True
     sid = session.split(":", 1)[-1]
     level = priorities.level_for(cfg, harness=harness, session=sid, cwd=cwd, command=command, lease=lid)
-    got = q.acquire(dict(rule["demand"]), agent, label=f"{rule['name']}: {command or tool}"[:100],
+    demand, learned = learn.demand_for(cfg, q.home, rule, command, cwd or "", tool)
+    got = q.acquire(demand, agent, label=f"{rule['name']}: {command or tool}"[:100],
                     session=session, track=rule.get("process", ""), timeout=wait, lease_id=lid, priority=level,
-                    project=os.path.basename((cwd or "").rstrip("/\\")), cwd=cwd or "",
+                    project=os.path.basename((cwd or "").rstrip("/\\")), cwd=cwd or "", learn=learned,
                     on_wait=lambda r: eprint(f"agents-balancer: waiting (#{r['position']}): {r['reason']}"))
     return rule, got is not None
 
@@ -247,6 +259,10 @@ def cmd_status(args, cfg) -> int:
             "active_sessions": len(st["sessions"]), "agent_processes": len(top),
             "max_active_sessions": cfg["general"]["max_active_sessions"]}
     heavy = Watchdog(q, enforce=False, log=lambda s: None).candidates(procs)
+    profiles = learn.Profiles(q.home).load() if learn.enabled(cfg) else {}
+    info["learned_demands"] = {k: {**p, "estimate_gb": learn.estimate(p),
+                                   "demand_gb": learn.learned_mem(p, float(p.get("rule_mem") or 0))}
+                               for k, p in profiles.items()}
     info["heavy_under_agents"] = [{"pid": p.pid, "mem_mb": round(p.rss_mb), "age_s": p.age_s,
                                    "command": p.command[:160]} for p in heavy]
     if args.json:
@@ -269,6 +285,10 @@ def cmd_status(args, cfg) -> int:
     for pid, p in st["paused"].items():
         tag = " (dry-run)" if p.get("dry_run") else ""
         print(f"  PAUSED pid {pid}{tag}  {int(now - p['since'])}s  {p['command'][:80]}")
+    if profiles:
+        print("learned demands:")
+        for k, p in sorted(profiles.items(), key=lambda kv: -kv[1].get("last", 0))[:args.learned]:
+            print("  " + learn.describe(k, p))
     return 0
 
 
@@ -327,6 +347,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("status")
     s.add_argument("--json", action="store_true")
+    s.add_argument("--learned", type=int, default=10, metavar="N", help="show the N latest learned demands")
 
     w = sub.add_parser("watchdog")
     w.add_argument("--enforce", action="store_true")

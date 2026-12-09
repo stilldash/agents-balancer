@@ -21,7 +21,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import config as cfgmod
-from . import metrics, priorities
+from . import learn, metrics, priorities
 from .locking import locked
 
 
@@ -81,6 +81,7 @@ class Queue:
     def _gc(self, st: dict, procs: dict | None = None) -> None:
         now = time.time()
         gen = self.cfg["general"]
+        procs = self._sample_peaks(st, procs)
         for lid, l in list(st["leases"].items()):
             reason = None
             if not metrics.pid_alive(l["owner_pid"]):
@@ -95,6 +96,8 @@ class Queue:
             if reason:
                 del st["leases"][lid]
                 self.log("release", lease=lid, reason=reason, label=l.get("label"))
+                if reason == "tracked-done":
+                    self._learn(l)
                 self._later_done(st, l)
         for wid, w in list(st["waiters"].items()):
             if not metrics.pid_alive(w["pid"]) or now - w["seen"] > gen["waiter_stale_seconds"]:
@@ -117,22 +120,62 @@ class Queue:
                 del st["turns"][sk]
 
     @staticmethod
-    def _tracked_alive(lease: dict, procs: dict) -> bool:
-        rx = lease.get("track")
-        if not rx:
-            return False
-        r = re.compile(rx)
+    def _call_procs(lease: dict, procs: dict, rx: str = "") -> list:
+        """Processes under the lease's owner that the call started (matching `rx` when given)."""
+        r = re.compile(rx) if rx else None
         now = time.time()
         # Only processes started while the tool call ran count: from the lease (a few seconds of slack)
         # to the soft release. A matching process the agent starts later belongs to a later call (its next
         # `python3 ...`, or the hook that waits for the next slot) and must not keep this lease alive.
         until = lease.get("soft_released", now) + 2
+        out = []
         for pid in metrics.descendants(procs, lease["owner_pid"]):
             p = procs.get(pid)
-            if (p and r.search(p.command) and not _OWN_PROCESS.search(p.command)
+            if (p and (r is None or r.search(p.command)) and not _OWN_PROCESS.search(p.command)
                     and lease["created"] - 5 <= now - p.age_s <= until):
-                return True
-        return False
+                out.append(p)
+        return out
+
+    @classmethod
+    def _tracked_alive(cls, lease: dict, procs: dict) -> bool:
+        rx = lease.get("track")
+        return bool(rx) and bool(cls._call_procs(lease, procs, rx))
+
+    # ---------- learned demands ----------
+    def _sample_peaks(self, st: dict, procs: dict | None) -> dict | None:
+        """Raise each learnable lease's peak to the combined RSS its call's processes use now. Piggybacks on
+        whoever runs the GC (waiting hooks every second, the watchdog every tick), at most once a second."""
+        live = [l for l in st["leases"].values() if l.get("learn") and not l["learn"].get("skip")]
+        now = time.time()
+        if not live or now - st.get("sampled", 0) < 1.0:
+            return procs
+        st["sampled"] = now
+        if procs is None:
+            procs = metrics.process_table()
+        paused = {int(pid) for pid, i in st["paused"].items() if not i.get("dry_run")}
+        for l in live:
+            if not metrics.pid_alive(l["owner_pid"]):
+                continue
+            mine = self._call_procs(l, procs)
+            if any(p.pid in paused for p in mine):
+                l["learn"]["skip"] = "paused"  # a paused or killed run says nothing about the command's peak
+                continue
+            # Physical footprint where the OS has it: RSS misses compressed pages, which macOS makes fast.
+            gb = sum(max(p.rss_mb, metrics.footprint_mb(p.pid) or 0) for p in mine) / 1024
+            if gb > l["learn"].get("peak_gb", 0):
+                l["learn"]["peak_gb"] = round(gb, 3)
+        return procs
+
+    def _learn(self, lease: dict) -> None:
+        """Store the peak of a lease that ended normally."""
+        info = lease.get("learn") or {}
+        if not info.get("key") or info.get("skip") or not learn.enabled(self.cfg) or info.get("peak_gb", 0) <= 0:
+            return
+        try:
+            p = learn.Profiles(self.home).record(info["key"], info["peak_gb"], info.get("rule_mem", 0))
+            self.log("learned", key=info["key"], peak_gb=info["peak_gb"], runs=p["n"])
+        except OSError:
+            pass
 
     # ---------- admission ----------
     def capacity(self) -> dict:
@@ -265,7 +308,7 @@ class Queue:
     # ---------- public API ----------
     def try_acquire(self, wid: str, demand: dict, owner_pid: int, *, label: str = "", session: str = "",
                     track: str = "", client_pid: int | None = None, snap: metrics.Snapshot | None = None,
-                    priority: str = "normal", project: str = "", cwd: str = "") -> dict:
+                    priority: str = "normal", project: str = "", cwd: str = "", learn: dict | None = None) -> dict:
         """Register/refresh waiter `wid`; grant it if possible. Returns {granted, reason, position}."""
         snap = snap or metrics.snapshot()
         priority = priorities.normalize(priority)
@@ -288,6 +331,8 @@ class Queue:
                                      "created": now, "track": track, "waited": round(now - w["enqueued"], 1),
                                      "priority": w.get("priority", "normal"), "project": w.get("project", ""),
                                      "cwd": w.get("cwd", "")}
+                if learn:
+                    st["leases"][wid]["learn"] = dict(learn)
                 if session:
                     st["sessions"].setdefault(session, {"pid": owner_pid, "since": now})["last"] = now
                 self.log("grant", lease=wid, label=label, demand=demand, waited=round(now - w["enqueued"], 1),
@@ -296,14 +341,14 @@ class Queue:
 
     def acquire(self, demand: dict, owner_pid: int, *, label: str = "", session: str = "", track: str = "",
                 timeout: float | None = None, poll: float = 1.0, on_wait=None, lease_id: str | None = None,
-                priority: str = "normal", project: str = "", cwd: str = "") -> str | None:
+                priority: str = "normal", project: str = "", cwd: str = "", learn: dict | None = None) -> str | None:
         """Block until granted. Returns lease id, or None on timeout."""
         wid = lease_id or uuid.uuid4().hex[:12]
         start = time.time()
         last_reason = None
         while True:
             r = self.try_acquire(wid, demand, owner_pid, label=label, session=session, track=track, priority=priority,
-                                 project=project, cwd=cwd)
+                                 project=project, cwd=cwd, learn=learn)
             if r["granted"]:
                 return wid
             if on_wait and r["reason"] != last_reason:
@@ -331,6 +376,7 @@ class Queue:
             else:
                 del st["leases"][lid]
                 self.log("release", lease=lid, reason="released", label=l.get("label"))
+                self._learn(l)
                 self._later_done(st, l)
             return True
 
@@ -388,9 +434,9 @@ class Queue:
             if pid:
                 tr["pid"] = pid
 
-    def gc(self) -> None:
+    def gc(self, procs: dict | None = None) -> None:
         with self._locked() as st:
-            self._gc(st)
+            self._gc(st, procs)
 
     # ---------- watchdog bookkeeping ----------
     def mark_paused(self, pid: int, info: dict) -> None:

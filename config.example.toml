@@ -6,6 +6,7 @@ enforce = false              # watchdog only logs until you set this (or install
 poll_seconds = 10
 max_active_sessions = 4      # soft ceiling: more sessions than this wait before their first heavy action
 hook_wait_seconds = 3300     # Claude Code hook gives up (and denies the call) after this; hook timeout is 3600
+learn_demands = true         # learn each command's real peak memory and use it instead of the rule's mem_gb (after 2 runs)
 
 [capacity]
 blender = 1                  # one Blender at a time

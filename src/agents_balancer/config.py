@@ -33,6 +33,9 @@ DEFAULTS: dict = {
         "hook_wait_seconds": 3300,
         # Memory of leases younger than this is counted as not yet allocated when admitting more work.
         "ramp_seconds": 30,
+        # Learn each heavy command's real peak memory and use it (x1.25) as its mem_gb after 2 runs,
+        # instead of the rule's fixed mem_gb (src/agents_balancer/learn.py).
+        "learn_demands": True,
     },
     "capacity": {
         # Resource classes and their capacity. "auto" for mem_gb = 50% of physical RAM
