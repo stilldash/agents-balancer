@@ -200,6 +200,12 @@ def snapshot(cfg: dict, sessions_since_s: float = 2 * 86400) -> dict:
                                                    harnesses.sessions(cfg, since_s=sessions_since_s)])
     _enrich(out["queue"], out["sessions"])
     out["sessions"] = mark_working(out["queue"], out["sessions"], out["time"])
+    try:
+        from . import claude_sessions
+        claude_sessions.annotate(cfg, claude_sessions.queue_flags(out["queue"], out["sessions"]), now=out["time"])
+        out["claude_sessions"] = claude_sessions.settings(cfg)
+    except Exception:  # noqa: BLE001 - freeing sessions is optional; it must not break the snapshot
+        out["claude_sessions"] = {}
     out["priorities"] = priorities.describe(cfg)
     from . import config as cfgmod
     out["limits"] = cfgmod.limits(cfg)

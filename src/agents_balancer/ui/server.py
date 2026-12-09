@@ -192,22 +192,27 @@ def _set_limits(cfg: dict, a: dict) -> dict:
 
 
 def close_idle_sessions(cfg: dict, ids: list | None, min_quiet_s: float = 600) -> dict:
-    """Close agent sessions that sit idle and hold memory (the user asked for it in the panel).
-    Only sessions that are not working and have been quiet for a while; the agent process gets
-    SIGTERM, so the conversation stays on disk and can be resumed."""
+    """Free the sessions the user picked in the panel. Without ids: every live session quiet for 10+ minutes.
+    Claude Code sessions go through claude_sessions (never one that works or has background work; the
+    desktop app reopens them); other agents get SIGTERM, so their chats stay on disk and can be resumed."""
     import os
     import signal
     import time as _t
-    from .. import api, harnesses
+    from .. import api, claude_sessions, harnesses
     now = _t.time()
     snap_q = api.queue(cfg)
     sessions = api.mark_working(snap_q, [s.to_dict() for s in harnesses.sessions(cfg, since_s=86400)], now)
     want = set(map(str, ids)) if ids else None
-    closed, freed = 0, 0.0
-    for s in sessions:
-        if not s.get("live") or s.get("working") or (want is not None and str(s.get("id")) not in want):
-            continue
-        if now - (s.get("last_active") or now) < min_quiet_s:
+    picked = [s for s in sessions if s.get("live") and (want is None or str(s.get("id")) in want)
+              and (want is not None or now - (s.get("last_active") or now) >= min_quiet_s)]
+    claude = [s for s in picked if s.get("harness") == "claude-code"]
+    res = {"unloaded": [], "skipped": [], "freed_mb": 0}
+    if claude:
+        claude_sessions.annotate(cfg, claude_sessions.queue_flags(snap_q, claude), now=now)
+        res = claude_sessions.unload(cfg, [str(s["id"]) for s in claude], sessions=claude)
+    closed, freed = len(res["unloaded"]), float(res["freed_mb"])
+    for s in picked:
+        if s.get("harness") == "claude-code" or s.get("working"):
             continue
         for pid in s.get("pids") or []:
             try:
@@ -217,8 +222,18 @@ def close_idle_sessions(cfg: dict, ids: list | None, min_quiet_s: float = 600) -
         closed += 1
         freed += s.get("mem_mb") or 0
     if not closed:
-        return {"ok": False, "message": "No idle sessions to close"}
-    return {"ok": True, "message": f"Closed {closed} idle session{'s' if closed != 1 else ''}, about {freed / 1024:.1f} GB"}
+        why = "; ".join(f"{x.get('title') or x['id']}: {x['why']}" for x in res["skipped"][:2])
+        return {"ok": False, "message": "No idle sessions to free" + (f" ({why})" if why else "")}
+    msg = f"Freed {closed} session{'s' if closed != 1 else ''}, about {freed / 1024:.1f} GB"
+    if res["skipped"]:
+        msg += f"; {len(res['skipped'])} kept (busy)"
+    return {"ok": True, "message": msg}
+
+
+def _set_unload_prefs(cfg: dict, a: dict) -> dict:
+    from .. import claude_sessions
+    keys = ("auto_unload", "idle_minutes", "only_under_memory_pressure", "include_pinned", "allow", "deny")
+    return claude_sessions.save_settings(cfg, **{k: a[k] for k in keys if k in a})
 
 
 def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
@@ -252,6 +267,7 @@ def make_dispatcher(cfg: dict, provider: Provider | None = None) -> Dispatcher:
             "set_share": lambda: _set_share(a),
             "set_limits": lambda: _set_limits(cfg, a),
             "close_idle_sessions": lambda: close_idle_sessions(cfg, a.get("ids")),
+            "set_unload_prefs": lambda: _set_unload_prefs(cfg, a),
             "disk_clean": lambda: _disk().clean(cfg, [str(x) for x in (a.get("ids") or [])]),
             "disk_scan": lambda: _disk().rescan(cfg),
             "disk_cleanup_agent": lambda: _disk().cleanup_agent(cfg),
