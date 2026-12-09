@@ -112,8 +112,9 @@ header .st.bad{color:var(--bad)}
 .idle .tg[aria-expanded="true"] i{transform:rotate(90deg)}
 .link{background:none;border:0;padding:0;color:var(--fg);font-size:12px;text-decoration:underline;text-underline-offset:2px}
 .idlelist .row{padding:5px 12px}
-.rbs{display:flex;gap:6px;align-items:center}
-.rb.ic{width:26px;padding:0;font-size:13px}
+.ib{width:22px;height:22px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;background:none;color:var(--faint);cursor:pointer}
+.ib:hover{background:var(--hover);color:var(--fg)}
+.ib svg{width:12px;height:12px}
 .row[data-sess]{cursor:grab}
 #nightBox .card{transition:box-shadow .15s}
 #nightBox.drop .card{box-shadow:inset 0 0 0 1.5px var(--accent)}
@@ -536,12 +537,11 @@ function renderNow(s){
       const [hk, sid] = String(it.session || "").split(/:(.*)/s);
       const harness = {cc:"claude-code"}[hk] || hk || it.h || "";
       let btn = "";
-      if (it.kind === "run" && sid) btn = `<button class="rb" data-act="pause_session" data-h="${esc(harness)}" data-s="${esc(sid)}">Pause</button>`;
-      if (it.kind === "paused" && sid) btn = `<button class="rb" data-act="resume_session" data-h="${esc(harness)}" data-s="${esc(sid)}">Resume</button>`;
+      if (it.kind === "run" && sid) btn = `<button class="ib" data-act="pause_session" data-h="${esc(harness)}" data-s="${esc(sid)}" title="Pause this task" aria-label="Pause this task">${PAUSE_SVG}</button>`;
+      if (it.kind === "paused" && sid) btn = `<button class="ib" data-act="resume_session" data-h="${esc(harness)}" data-s="${esc(sid)}" title="Resume this task" aria-label="Resume this task">${PLAY_SVG}</button>`;
       if (it.kind === "wait" && it.tag) btn = `<span class="tag${it.tag === "next" ? " next" : ""}">${it.tag}</span>`;
       const canNight = sid && it.kind !== "paused";
-      if (canNight) btn = `<span class="rbs">${btn}<button class="rb ic" data-night="${esc(sid)}" data-h="${esc(harness)}" title="${esc(nightTitle(s))}" aria-label="${esc(nightTitle(s))}">☾</button></span>`;
-      h += `<div class="row"${canNight ? ` draggable="true" data-sess="${esc(sid)}" data-h="${esc(harness)}"` : ""}>${badge(it.h || harness)}<div style="min-width:0"><div class="nm"><span class="g ${it.kind}" aria-hidden="true"></span><span>${esc(it.name)}</span></div><div class="sub ${it.kind === "wait" ? "wait" : ""}">${esc(it.sub)}</div></div>${btn}</div>`;
+      h += `<div class="row"${canNight ? ` draggable="true" data-sess="${esc(sid)}" data-h="${esc(harness)}" title="Drag to Night to stop it until ${esc(nightTitle(s))}"` : ""}>${badge(it.h || harness)}<div style="min-width:0"><div class="nm"><span class="g ${it.kind}" aria-hidden="true"></span><span>${esc(it.name)}</span></div><div class="sub ${it.kind === "wait" ? "wait" : ""}">${esc(it.sub)}</div></div>${btn}</div>`;
     }
     h += `</div>`;
   }
@@ -555,7 +555,7 @@ function renderNow(s){
 const hhmm = t => { const d = new Date(t * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 function nightTitle(s){
   const n = s.night || {};
-  return n.now ? "It's night already" : n.next ? `Sleep until ${hhmm(n.next)}, then carry on` : "Set the night window in Settings";
+  return n.next ? hhmm(n.next) : "night";
 }
 let dragSess = null;
 function renderNight(s){
