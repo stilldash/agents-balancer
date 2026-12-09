@@ -48,7 +48,9 @@ const PANEL_W: f64 = 380.0;
 const PANEL_H: f64 = 640.0;
 #[cfg(target_os = "macos")]
 const PANEL_RADIUS: f64 = 16.0;
-const UPDATE_EVERY: Duration = Duration::from_secs(6 * 3600);
+const UPDATE_EVERY: Duration = Duration::from_secs(3600);
+/// Opening the panel checks again when the last check is older than this.
+const RECHECK_ON_OPEN: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Deserialize, Clone, Default)]
 struct Urls {
@@ -77,6 +79,7 @@ struct UpdateOffer(Mutex<Offer>);
 struct Offer {
     update: Option<tauri_plugin_updater::Update>,
     updating: bool,
+    checked_at: Option<Instant>,
 }
 
 /// The offered version and whether it is installing, for the menu and the panel.
@@ -363,28 +366,54 @@ fn add_update(app: &AppHandle, menu: &Menu<tauri::Wry>) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Checks GitHub for a newer release a minute after start and every 6 hours. A newer signed
-/// version is only offered, in the tray menu and the panel; nothing downloads until a click.
+/// Checks GitHub for a newer release a minute after start, every hour, and when the panel opens
+/// if the last check is over 10 minutes old. A newer signed version is only offered, in the tray
+/// menu and the panel; nothing downloads until a click.
 fn spawn_updater(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut wait = Duration::from_secs(60);
         loop {
             let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(wait)).await;
             wait = UPDATE_EVERY;
-            if app.state::<UpdateOffer>().0.lock().unwrap().updating {
-                continue;
-            }
-            let Ok(updater) = app.updater() else { continue };
-            let Ok(Some(update)) = updater.check().await else {
-                continue;
-            };
-            let is_new = offer(&app).is_none_or(|(v, _)| v != update.version);
-            app.state::<UpdateOffer>().0.lock().unwrap().update = Some(update);
-            if is_new {
-                refresh_update_ui(&app);
-            }
+            check_update(&app).await;
         }
     });
+}
+
+/// Opening the panel: check again unless a check ran recently, so a release that came out
+/// after start shows up without waiting for the hourly check.
+fn recheck_on_open(app: &AppHandle) {
+    let due = app
+        .state::<UpdateOffer>()
+        .0
+        .lock()
+        .unwrap()
+        .checked_at
+        .is_none_or(|t| t.elapsed() > RECHECK_ON_OPEN);
+    if due {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { check_update(&app).await });
+    }
+}
+
+async fn check_update(app: &AppHandle) {
+    {
+        let o = app.state::<UpdateOffer>();
+        let mut o = o.0.lock().unwrap();
+        if o.updating {
+            return;
+        }
+        o.checked_at = Some(Instant::now());
+    }
+    let Ok(updater) = app.updater() else { return };
+    let Ok(Some(update)) = updater.check().await else {
+        return;
+    };
+    let is_new = offer(app).is_none_or(|(v, _)| v != update.version);
+    app.state::<UpdateOffer>().0.lock().unwrap().update = Some(update);
+    if is_new {
+        refresh_update_ui(app);
+    }
 }
 
 /// Rebuild the tray menu and tell the panel after the offer changed.
@@ -457,6 +486,7 @@ fn show_panel(app: &AppHandle) {
     let _ = panel.show();
     let _ = panel.set_focus();
     tell_panel_about_update(app);
+    recheck_on_open(app);
 }
 
 fn toggle_panel(app: &AppHandle) {
