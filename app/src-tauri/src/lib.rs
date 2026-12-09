@@ -68,9 +68,23 @@ struct Backend {
 #[derive(Default)]
 struct LastBlurHide(Mutex<Option<Instant>>);
 
-/// A newer version that is downloaded and installed, waiting for a restart.
+/// A newer signed version found on GitHub, offered in the menu and the panel. Nothing downloads
+/// until the user clicks; `updating` is set while it downloads and installs.
 #[derive(Default)]
-struct UpdateReady(Mutex<Option<String>>);
+struct UpdateOffer(Mutex<Offer>);
+
+#[derive(Default)]
+struct Offer {
+    update: Option<tauri_plugin_updater::Update>,
+    updating: bool,
+}
+
+/// The offered version and whether it is installing, for the menu and the panel.
+fn offer(app: &AppHandle) -> Option<(String, bool)> {
+    let o = app.state::<UpdateOffer>();
+    let o = o.0.lock().unwrap();
+    o.update.as_ref().map(|u| (u.version.clone(), o.updating))
+}
 
 /// The tray menu's "Open at login" item, kept in step when the Settings window changes it.
 #[derive(Default)]
@@ -213,7 +227,7 @@ fn app_link(app: &AppHandle, url: &tauri::Url) -> bool {
             }
         }
         "quit" => app.exit(0),
-        "restart" => restart(&app),
+        "update" => install_update(&app),
         _ => {}
     }
     false
@@ -329,67 +343,101 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
             set_login(app, !on);
         }
         "quit" => app.exit(0),
-        "restart" => restart(app),
+        "update" => install_update(app),
         _ => {}
     }
 }
 
-/// "Restart to Update to X" on top of a menu, once an update is installed.
-fn add_restart(app: &AppHandle, menu: &Menu<tauri::Wry>) -> tauri::Result<()> {
-    if let Some(v) = app.state::<UpdateReady>().0.lock().unwrap().clone() {
-        let item = MenuItem::with_id(
-            app,
-            "restart",
-            format!("Restart to Update to {v}"),
-            true,
-            None::<&str>,
-        )?;
+/// "Update to X…" on top of a menu while an update is on offer ("Updating…" while it installs).
+fn add_update(app: &AppHandle, menu: &Menu<tauri::Wry>) -> tauri::Result<()> {
+    if let Some((v, updating)) = offer(app) {
+        let (text, enabled) = if updating {
+            ("Updating Agents Balancer…".to_string(), false)
+        } else {
+            (format!("Update to {v}…"), true)
+        };
+        let item = MenuItem::with_id(app, "update", text, enabled, None::<&str>)?;
         menu.insert(&item, 0)?;
         menu.insert(&PredefinedMenuItem::separator(app)?, 1)?;
     }
     Ok(())
 }
 
-fn restart(app: &AppHandle) {
-    stop_backend(app);
-    app.restart();
-}
-
-/// Checks GitHub for a newer release a minute after start and every 6 hours; downloads and installs
-/// it in the background (the updater verifies the signature), then offers a restart in the menus and
-/// the panel. Nothing to click until then.
+/// Checks GitHub for a newer release a minute after start and every 6 hours. A newer signed
+/// version is only offered, in the tray menu and the panel; nothing downloads until a click.
 fn spawn_updater(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut wait = Duration::from_secs(60);
         loop {
             let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(wait)).await;
             wait = UPDATE_EVERY;
-            if app.state::<UpdateReady>().0.lock().unwrap().is_some() {
+            if app.state::<UpdateOffer>().0.lock().unwrap().updating {
                 continue;
             }
             let Ok(updater) = app.updater() else { continue };
             let Ok(Some(update)) = updater.check().await else {
                 continue;
             };
-            let version = update.version.clone();
-            if update.download_and_install(|_, _| {}, || {}).await.is_err() {
-                continue;
+            let is_new = offer(&app).is_none_or(|(v, _)| v != update.version);
+            app.state::<UpdateOffer>().0.lock().unwrap().update = Some(update);
+            if is_new {
+                refresh_update_ui(&app);
             }
-            *app.state::<UpdateReady>().0.lock().unwrap() = Some(version);
-            if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY_ID), tray_menu(&app)) {
-                let _ = tray.set_menu(Some(menu));
+        }
+    });
+}
+
+/// Rebuild the tray menu and tell the panel after the offer changed.
+fn refresh_update_ui(app: &AppHandle) {
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY_ID), tray_menu(app)) {
+        let _ = tray.set_menu(Some(menu));
+    }
+    tell_panel_about_update(app);
+}
+
+/// Menu or panel click: download, install (the updater verifies the signature), restart.
+fn install_update(app: &AppHandle) {
+    let update = {
+        let o = app.state::<UpdateOffer>();
+        let mut o = o.0.lock().unwrap();
+        if o.updating {
+            return;
+        }
+        let Some(u) = o.update.clone() else { return };
+        o.updating = true;
+        u
+    };
+    refresh_update_ui(app);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        match update.download_and_install(|_, _| {}, || {}).await {
+            Ok(()) => {
+                stop_backend(&app);
+                app.restart();
             }
-            tell_panel_about_update(&app);
+            Err(e) => {
+                eprintln!("agents-balancer: update failed: {e}");
+                app.state::<UpdateOffer>().0.lock().unwrap().updating = false;
+                refresh_update_ui(&app);
+                let _ = app
+                    .notification()
+                    .builder()
+                    .title("Update failed")
+                    .body("Try again later.")
+                    .show();
+            }
         }
     });
 }
 
 fn tell_panel_about_update(app: &AppHandle) {
-    let Some(v) = app.state::<UpdateReady>().0.lock().unwrap().clone() else {
+    let Some((v, updating)) = offer(app) else {
         return;
     };
     if let Some(p) = app.get_webview_window("panel") {
-        let _ = p.eval(format!("window.abUpdate && window.abUpdate({v:?})"));
+        let _ = p.eval(format!(
+            "window.abUpdate && window.abUpdate({v:?}, {updating})"
+        ));
     }
 }
 
@@ -475,7 +523,7 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let quit = MenuItem::with_id(app, "quit", "Quit Agents Balancer", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&open, &settings, &sep, &login, &sep, &quit])?;
-    add_restart(app, &menu)?;
+    add_update(app, &menu)?;
     *app.state::<LoginItem>().0.lock().unwrap() = Some(login);
     Ok(menu)
 }
@@ -595,7 +643,7 @@ pub fn run() {
         .manage(Backend::default())
         .manage(LastBlurHide::default())
         .manage(LoginItem::default())
-        .manage(UpdateReady::default())
+        .manage(UpdateOffer::default())
         // The tray menu's items arrive here.
         .on_menu_event(on_menu)
         .on_window_event(|window, event| {

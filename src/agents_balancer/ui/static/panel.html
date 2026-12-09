@@ -565,7 +565,9 @@ function render(s){
   if (!Object.entries(ig).some(([k, v]) => v && k !== "service") && $("onb").hidden) g.push(`No agent is connected, so their builds skip the queue. <button class="link" data-go="settings">Connect</button>`);
   else if (!ig.claude && ig.pi) g.push(`Claude Code is not connected. <button class="link" data-go="settings">Connect</button>`);
   if (s.enforce === false) g.push(`Watch only: nothing is paused when memory runs out. <button class="link" data-go="settings">Change</button>`);
-  if (updateReady) g.unshift(`Version ${esc(updateReady)} is installed. <button class="link" id="restartNow">Restart now</button>`);
+  if (updateOffer) g.unshift(updating
+    ? `Updating to ${esc(updateOffer)}…`
+    : `Version ${esc(updateOffer)} is available. <button class="link" id="updateNow">Update</button>`);
   $("guard").hidden = !g.length; $("guard").innerHTML = g.join("<br>");
   renderToday(s);
   renderSettings(s);
@@ -702,7 +704,7 @@ document.addEventListener("click", (e) => {
   if (c) act("close_idle_sessions", {ids: (c.dataset.ids || "").split(",").filter(Boolean)});
   const w = e.target.closest("#wcClose");
   if (w) act("close_leftovers", {pids: (w.dataset.pids || "").split(",").filter(Boolean).map(Number)});
-  if (e.target.closest("#restartNow")) shell("restart");
+  if (e.target.closest("#updateNow")) shell("update");
   if (e.target.closest("#today")) { tdOpen = !tdOpen; if (snap) renderToday(snap); }
 });
 document.addEventListener("click", (e) => {
@@ -732,9 +734,9 @@ function renderPause(){
 renderPause();
 $("pauseAll").onclick = () => act(pausedAny ? "resume_all" : "pause_all", {});
 window.abAct = (a) => act(a, {});
-// The app installed a newer version in the background: one line, one click to restart into it.
-let updateReady = "";
-window.abUpdate = (v) => { updateReady = v; if (snap) render(snap); };
+// A newer version is on offer: one line, one click to download, install and restart into it.
+let updateOffer = "", updating = false;
+window.abUpdate = (v, busy) => { updateOffer = v; updating = !!busy; if (snap) render(snap); };
 $("onbStart").onclick = async () => { const r = await act("onboard", {}); if (r && r.ok) shell("onboard"); };
 $("onbMore").onclick = () => { localStorageSet("onboardLater", "1"); shell("settings", () => view("settings")); if (snap) render(snap); };
 $("login").onclick = () => { const on = $("login").getAttribute("aria-checked") !== "true"; $("login").setAttribute("aria-checked", String(on)); shell("login?on=" + (on ? 1 : 0)); };
