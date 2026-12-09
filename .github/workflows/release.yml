@@ -2,6 +2,7 @@ name: Release
 
 # Every push to main builds the desktop app for macOS, Windows and Linux and publishes
 # GitHub Release v0.2.<run number> as the latest one. Pushing a v* tag builds that version.
+# Dependabot bumps do not release on their own; they ship with the next change.
 on:
   push:
     branches: [main]
@@ -13,6 +14,9 @@ on:
       - 'bench/**'
       - 'LICENSE'
       - '.github/ISSUE_TEMPLATE/**'
+      - '.github/dependabot.yml'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/dependabot-automerge.yml'
   workflow_dispatch:
     inputs:
       tag:
@@ -29,6 +33,8 @@ concurrency:
 
 jobs:
   prepare:
+    # A Dependabot bump on main is not a release of its own: it ships with the next real change.
+    if: ${{ !(github.ref == 'refs/heads/main' && github.event.head_commit.author.name == 'dependabot[bot]') }}
     runs-on: ubuntu-22.04
     permissions:
       contents: write
