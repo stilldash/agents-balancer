@@ -20,6 +20,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Antigravity support: session discovery (transcripts, `<USER_REQUEST>` titles,
+  `conversation_summaries.db` workspace/title metadata, and `presence/*.lock`), live hub attachment
+  without double-counting memory, `never_touch` protection for `Antigravity Helper` and
+  `language_server`, hook installer for `~/.gemini/config/hooks.json` (`PreToolUse`, `PostToolUse`,
+  `PreInvocation`, `Stop`, plus `call_mcp_tool`), and a Settings toggle and badge in the panel.
+
 - Night: drag a working session from Now onto the Night section. The whole
   session stops now (SIGSTOP of the agent and everything it started) and carries on by itself when
   the night window starts; Wake now brings it back early. `agents-balancer night <id>`, `--wake`, `--list`.

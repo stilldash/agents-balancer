@@ -20,6 +20,7 @@ from agents_balancer import config as cfgmod
 from agents_balancer import harnesses
 from agents_balancer.harnesses import common, live
 from agents_balancer.harnesses.aider import ADAPTER as AIDER
+from agents_balancer.harnesses.antigravity import ADAPTER as ANTIGRAVITY
 from agents_balancer.harnesses.claude_code import ADAPTER as CLAUDE
 from agents_balancer.harnesses.cli import parse_duration
 from agents_balancer.harnesses.common import Ctx, Index
@@ -61,7 +62,8 @@ class FakeHome(unittest.TestCase):
                 os.utime(os.path.join(dp, f), (FIXED - 600, FIXED - 600))
         self.state = self.tmp / "state"
         env = {k: v for k, v in os.environ.items()
-               if k not in ("CODEX_HOME", "PI_CODING_AGENT_DIR", "CLAUDE_CONFIG_DIR", "XDG_DATA_HOME")}
+               if k not in ("CODEX_HOME", "PI_CODING_AGENT_DIR", "CLAUDE_CONFIG_DIR", "XDG_DATA_HOME",
+                            "ANTIGRAVITY_HOME")}
         env.update(HOME=str(self.home), USERPROFILE=str(self.home), AGENTS_BALANCER_HOME=str(self.state))
         self.env = env
         p = mock.patch.dict(os.environ, env, clear=True)
@@ -144,6 +146,53 @@ class ParserTests(FakeHome):
         ctx = Ctx(self.cfg, Index(None), FIXED - 86400, FIXED, hint_dirs={"/tmp/demo-eta"})
         s, = CURSOR.scan(ctx)
         self.assertEqual((s.id, s.title, s.cwd), ("chat-1", "Cursor demo chat", "/tmp/demo-eta"))
+
+    def test_antigravity_session(self):
+        ag_root = self.home / ".gemini" / "antigravity"
+        logs_dir = ag_root / "brain" / "agy-demo-1" / ".system_generated" / "logs"
+        logs_dir.mkdir(parents=True)
+        tfile = logs_dir / "transcript.jsonl"
+        tfile.write_text(
+            json.dumps({
+                "type": "USER_INPUT",
+                "content": "<USER_REQUEST>\nMigrate Claude setup\n</USER_REQUEST>\n<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA>",
+                "created_at": "2026-01-02T10:00:00Z",
+            }) + "\n"
+            + json.dumps({"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-high", "content": "Working on it."}) + "\n",
+            encoding="utf-8",
+        )
+        os.utime(tfile, (FIXED - 600, FIXED - 600))
+        # Second session whose title & cwd come from conversation_summaries.db
+        logs2 = ag_root / "brain" / "agy-demo-2" / ".system_generated" / "logs"
+        logs2.mkdir(parents=True)
+        tfile2 = logs2 / "transcript.jsonl"
+        tfile2.write_text(
+            json.dumps({"type": "USER_INPUT", "content": "<SYSTEM>ignored</SYSTEM>", "created_at": "2026-01-02T11:00:00Z"}) + "\n",
+            encoding="utf-8",
+        )
+        os.utime(tfile2, (FIXED - 300, FIXED - 300))
+        con = sqlite3.connect(ag_root / "conversation_summaries.db")
+        con.execute(
+            "CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, title TEXT, "
+            "workspace_uris TEXT, status TEXT, not_fully_idle INTEGER, last_modified_time TEXT)"
+        )
+        con.execute(
+            "INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?)",
+            ("agy-demo-2", "DB Session Title", json.dumps(["file:///tmp/demo-ag"]), "CASCADE_RUN_STATUS_IDLE", 0,
+             "2026-01-02T11:55:00Z"),
+        )
+        con.commit()
+        con.close()
+        ctx = Ctx(self.cfg, Index(None), FIXED - 86400, FIXED)
+        by = self.by_id(ANTIGRAVITY.scan(ctx))
+        s1, s2 = by["agy-demo-1"], by["agy-demo-2"]
+        self.assertEqual((s1.harness, s1.id, s1.title, s1.model),
+                         ("antigravity", "agy-demo-1", "Migrate Claude setup", "gemini-4-neon-high"))
+        self.assertAlmostEqual(s1.started, FIXED - 2 * 3600, delta=1)
+        self.assertEqual((s2.title, s2.cwd, s2.project), ("DB Session Title", "/tmp/demo-ag", "demo-ag"))
+        ss = self.by_id(self.sessions())
+        self.assertIn("agy-demo-1", ss)
+        self.assertIn("agy-demo-2", ss)
 
     def test_experimental_aider_only_in_known_dirs(self):
         proj = self.tmp / "aider-proj"
@@ -254,6 +303,30 @@ class LiveTests(FakeHome):
         ss = self.sessions(procs=procs, since_s=1)  # nothing is recent, but the live one is found
         self.assertEqual([s.id for s in ss], [SID2])
         self.assertTrue(ss[0].live)
+
+    def test_antigravity_live_hub_and_never_touch(self):
+        ag_root = self.home / ".gemini" / "antigravity"
+        for cid, mtime in (("agy-1", FIXED - 100), ("agy-2", FIXED - 300)):
+            d = ag_root / "brain" / cid / ".system_generated" / "logs"
+            d.mkdir(parents=True)
+            f = d / "transcript.jsonl"
+            f.write_text(json.dumps({"type": "USER_INPUT", "content": f"Task {cid}", "created_at": "2026-01-02T11:50:00Z"}) + "\n")
+            os.utime(f, (mtime, mtime))
+        procs = table(
+            proc(910001, 1, "/Applications/Antigravity.app/Contents/MacOS/Antigravity", rss=200, cpu=2, age=3600),
+            proc(910002, 910001, "/Applications/Antigravity.app/Contents/Frameworks/Antigravity Helper --type=renderer", rss=400, cpu=5),
+            proc(910003, 910001, "/Applications/Antigravity.app/Contents/Resources/bin/language_server --standalone", rss=250, cpu=1),
+            proc(910004, 910003, "/opt/fake/blender -b scene.blend", rss=1800, cpu=80),
+        )
+        with mock.patch.object(live, "_mem", lambda p: float(p.rss_mb)):
+            ss = self.sessions(procs=procs, cwd={910001: "/"})
+        by = self.by_id(ss)
+        self.assertNotIn("pid-910001", by)
+        self.assertTrue(by["agy-1"].live)
+        self.assertTrue(by["agy-2"].live)
+        self.assertEqual(by["agy-1"].heavy, ["/opt/fake/blender -b scene.blend"])
+        self.assertEqual(by["agy-1"].mem_mb, 200 + 400 + 250 + 1800)
+        self.assertEqual((by["agy-2"].mem_mb, by["agy-2"].cpu_pct), (0.0, 0.0))
 
     def test_real_process_table_smoke(self):
         ss = harnesses.sessions(self.cfg, since_s=60)  # real ps, no psutil needed

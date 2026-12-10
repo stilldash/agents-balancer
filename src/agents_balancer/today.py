@@ -49,8 +49,8 @@ LEVEL_NAMES = {1: "normal", 2: "warn", 4: "critical"}
 # Environment variables agents set for the commands they run.
 AGENT_ENV = {"CLAUDECODE": "claude-code", "CLAUDE_CODE_ENTRYPOINT": "claude-code", "CODEX_SANDBOX": "codex",
              "CODEX_SANDBOX_NETWORK_DISABLED": "codex", "CODEX_MANAGED_BY_NPM": "codex", "GEMINI_CLI": "gemini",
-             "OPENCODE": "opencode", "CURSOR_AGENT": "cursor", "PI_CODING_AGENT": "pi",
-             "AGENTS_BALANCER_SESSION": ""}
+             "ANTIGRAVITY_AGENT": "antigravity", "OPENCODE": "opencode", "CURSOR_AGENT": "cursor",
+             "PI_CODING_AGENT": "pi", "AGENTS_BALANCER_SESSION": ""}
 
 # Kinds of leftover, checked in this order (a Playwright test run is a test runner, not a browser).
 KINDS = [

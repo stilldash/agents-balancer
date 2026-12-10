@@ -19,7 +19,11 @@ def present_agents() -> list[str]:
              "pi": service.pi_ext_dir().parent.parent,
              "opencode": service.opencode_plugin_dir().parent}
     for a in integrations_agents.AGENTS:
-        homes[a] = integrations_agents.path_for(a).parent
+        if a == "antigravity":
+            homes[a] = (Path(os.environ["ANTIGRAVITY_HOOKS"]).parent if os.environ.get("ANTIGRAVITY_HOOKS")
+                        else Path(os.environ.get("ANTIGRAVITY_HOME") or Path.home() / ".gemini" / "antigravity")).expanduser()
+        else:
+            homes[a] = integrations_agents.path_for(a).parent
     return [a for a in service.AGENT_COMPONENTS if a in homes and homes[a].is_dir()]
 
 
@@ -43,8 +47,8 @@ def login_item() -> bool | None:
 def status(integrations: dict | None = None) -> dict:
     """{done, agents}: done once Start was pressed, or for setups that already had an agent connected."""
     ig = integrations or {}
-    done = bool(prefs.load().get("onboarded")) or any(ig.get(a) for a in ("claude", "codex", "gemini", "cursor",
-                                                                             "pi", "opencode"))
+    done = bool(prefs.load().get("onboarded")) or any(ig.get(a) for a in ("claude", "codex", "antigravity", "gemini",
+                                                                             "cursor", "pi", "opencode"))
     try:
         agents = present_agents()
     except Exception:  # noqa: BLE001 - detection must never break the panel
@@ -58,8 +62,8 @@ def start(cfg: dict) -> dict:
     agents = present_agents() or ["claude"]
     r = connect(",".join(agents))
     prefs.save(onboarded=True, enforce=True)
-    names = {"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini", "cursor": "Cursor", "pi": "pi",
-             "opencode": "OpenCode"}
+    names = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity", "gemini": "Gemini",
+             "cursor": "Cursor", "pi": "pi", "opencode": "OpenCode"}
     if not r.get("ok"):
         return {"ok": False, "message": r.get("message") or "could not connect the agents"}
     return {"ok": True, "message": "Connected " + ", ".join(names.get(a, a) for a in agents)

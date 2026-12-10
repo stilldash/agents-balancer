@@ -38,6 +38,10 @@ class OnboardTests(Home):
         (self.tmp / ".claude").mkdir()
         (self.tmp / ".pi").mkdir()
         self.assertEqual(onboard.present_agents(), ["claude", "pi"])
+        (self.tmp / ".gemini").mkdir()
+        self.assertNotIn("antigravity", onboard.present_agents())
+        (self.tmp / ".gemini" / "antigravity").mkdir()
+        self.assertIn("antigravity", onboard.present_agents())
 
     def test_not_done_until_start_or_an_agent_is_connected(self):
         self.assertFalse(onboard.status({})["done"])
