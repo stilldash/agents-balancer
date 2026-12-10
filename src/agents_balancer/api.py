@@ -87,8 +87,9 @@ def _enrich(q: dict, sessions: list[dict]) -> None:
         key = str(it.get("session") or "")
         s = by_id.get(key.split(":", 1)[-1]) if key else None
         it["name"] = task_name(it.get("label"))
-        it["harness"] = (s or {}).get("harness") or {"cc": "claude-code", "pi": "pi", "codex": "codex",
-                                                      "mcp": "mcp"}.get(key.split(":", 1)[0], "")
+        it["harness"] = (s or {}).get("harness") or {"cc": "claude-code", "pi": "pi", "codex": "codex", "cx": "codex",
+                                                      "ag": "antigravity", "gm": "gemini", "cu": "cursor",
+                                                      "oc": "opencode", "mcp": "mcp"}.get(key.split(":", 1)[0], "")
         it["project"] = (s or {}).get("project") or it.get("project") or ""
         it["task"] = (s or {}).get("title") or ""
     for pid, p in (q.get("paused") or {}).items():

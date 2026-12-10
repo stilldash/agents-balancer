@@ -21,7 +21,7 @@ from .orca import ANCESTOR_RX as ORCA_RX
 INTERPRETERS = re.compile(r"^(node|nodejs|bun|deno|python[0-9.]*|ruby)$")
 SESSION_FLAG_RX = re.compile(r"--session(?:=|\s+)(\S+\.jsonl)")
 # Cheap prefilter before resolving argv0 (which may stat the disk).
-CANDIDATE_RX = re.compile(r"claude|codex|(^|/)pi( |$)|pi-coding-agent|opencode|gemini|cursor-agent|aider")
+CANDIDATE_RX = re.compile(r"claude|codex|agy|Antigravity|(^|/)pi( |$)|pi-coding-agent|opencode|gemini|cursor-agent|aider")
 
 
 @dataclass
@@ -141,6 +141,7 @@ def find(cfg: dict, procs: dict | None = None, cwd_fn: Callable[[int], str | Non
                 break
     wd = cfg.get("watchdog", {}) if isinstance(cfg.get("watchdog"), dict) else {}
     heavy_min = float(wd.get("heavy_min_rss_mb", 200))
+    never_rxs = [re.compile(p) for p in (wd.get("never_touch") or ())]
     out: list[LiveProc] = []
     for pid, name in matched.items():
         p = procs[pid]
@@ -165,7 +166,7 @@ def find(cfg: dict, procs: dict | None = None, cwd_fn: Callable[[int], str | Non
             mb = mem_fn(q)
             lp.cpu_pct += float(getattr(q, "cpu", 0.0) or 0.0)
             lp.mem_mb += mb
-            if c != pid and mb >= heavy_min:
+            if c != pid and mb >= heavy_min and not any(r.search(q.command or "") for r in never_rxs):
                 lp.heavy.append(q.command[:300])
                 lp.heavy_procs.append({"pid": c, "command": q.command[:300], "mem_mb": round(mb, 1),
                                        "cpu_pct": round(float(getattr(q, "cpu", 0.0) or 0.0), 1)})
@@ -234,6 +235,18 @@ def attach(sessions: list[SessionInfo], lives: list[LiveProc], now: float | None
         if cands:
             fill(cands[0], lp)
             continue
+        if lp.harness == "antigravity" and lp.cwd in (None, "/"):
+            hub_cands = [s for s in by_harness.get(lp.harness, []) if id(s) not in claimed
+                         and (s.last_active or 0) >= (lp.started or 0) - 120]
+            hub_cands.sort(key=lambda s: s.last_active or 0, reverse=True)
+            if hub_cands:
+                fill(hub_cands[0], lp)
+                for s in hub_cands[1:]:
+                    if (s.last_active or 0) >= now - 1800:
+                        claimed.add(id(s))
+                        s.live = True
+                        s.pids = list(lp.pids)
+                continue
         harness = "orca" if (lp.orca and lp.harness == "pi") else lp.harness
         s = SessionInfo(harness=harness, id=f"pid-{lp.pid}", cwd=lp.cwd, project=project_of(lp.cwd),
                         started=lp.started, last_active=now)

@@ -75,7 +75,7 @@ header .st.bad{color:var(--bad)}
 .row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 12px}
 .badge{width:22px;height:22px;border-radius:6px;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;background:var(--bN);color:var(--fN)}
 .b-claude-code,.b-claude{background:var(--bC);color:var(--fC)} .b-pi,.b-orca{background:var(--bP);color:var(--fP);font-size:12px}
-.b-codex{background:var(--bX);color:var(--fX)} .b-gemini,.b-gemini-cli{background:var(--bG);color:var(--fG)}
+.b-codex{background:var(--bX);color:var(--fX)} .b-gemini,.b-gemini-cli,.b-antigravity{background:var(--bG);color:var(--fG)}
 .nm{font-weight:500;display:flex;align-items:center;gap:6px;min-width:0}
 .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sub{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -314,12 +314,12 @@ const IN_APP = Q.get("shell") === "1";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const AGENTS = {"claude-code":["C","Claude Code"],"claude":["C","Claude Code"],"cc":["C","Claude Code"],"codex":["X","Codex"],"pi":["π","pi"],"orca":["π","Orca"],
-  "omp":["π","oh-my-pi"],"oh-my-pi":["π","oh-my-pi"],"gemini":["G","Gemini"],"gemini-cli":["G","Gemini"],"cursor":["Cu","Cursor"],"opencode":["oc","OpenCode"],
+  "omp":["π","oh-my-pi"],"oh-my-pi":["π","oh-my-pi"],"gemini":["G","Gemini"],"gemini-cli":["G","Gemini"],"antigravity":["Ag","Antigravity"],"ag":["Ag","Antigravity"],"cursor":["Cu","Cursor"],"opencode":["oc","OpenCode"],
   "kimi":["K","Kimi"],"zai":["Z","Z.ai"],"hermes":["H","Hermes"],"aider":["Ai","Aider"],"mcp":["M","MCP"],"cli":["›","Terminal"]};
 // Real app logos (lobe-icons, MIT), inlined by the server; letters stay as the fallback.
 const LOGOS = /*LOGOS*/{};
 const LOGO_OF = {"claude-code":"claude","claude":"claude","cc":"claude","codex":"codex","gemini":"gemini","gemini-cli":"gemini",
-  "cursor":"cursor","opencode":"opencode","pi":"pi","orca":"pi","kimi":"kimi","zai":"zai","hermes":"hermesagent"};
+  "antigravity":"gemini","ag":"gemini","cursor":"cursor","opencode":"opencode","pi":"pi","orca":"pi","kimi":"kimi","zai":"zai","hermes":"hermesagent"};
 let snap = null, busy = false, idleOpen = false, pausedAny = false;
 const idleSel = new Set();
 // Neutral grays; the accent follows the macOS accent setting (blue when it is Multicolor).
@@ -474,9 +474,10 @@ function nowItems(s){
     items.push({kind:"paused", h:p.harness, project:p.project, name:p.name || (p.command||"").split(" ")[0], sub:(p.dry_run ? "Would pause (dry run)" : `Paused by ${who}`) + ` · ${dur(Date.now()/1000 - p.since)}`, session:p.session, pid, sort:100});
   }
   // heavy processes the watchdog sees in live sessions that did not go through the queue
+  const HK_OF = {"claude-code":"cc","antigravity":"ag","codex":"cx","gemini":"gm","cursor":"cu","opencode":"oc"};
   for (const x of s.sessions || []) {
     if (!x.live || !(x.heavy||[]).length || x.night_until) continue;
-    const key = ({"claude-code":"cc"}[x.harness] || x.harness) + ":" + x.id;
+    const key = (HK_OF[x.harness] || x.harness) + ":" + x.id;
     if (seen.has(key)) continue;
     const cmd = ((x.heavy_procs || [])[0] || {}).command || x.heavy[0];
     items.push({kind:"run", h:x.harness, project:place(x.project, x.title), name:taskName(cmd), sub:sessionLine(x.title, x.project, [what(cmd), gb(x.mem_mb)]), session:key, sort:0});
@@ -485,7 +486,7 @@ function nowItems(s){
   // every other session that is working right now: the agent itself is busy on a prompt
   for (const x of s.sessions || []) {
     if (!x.live || !x.working || x.night_until) continue;
-    const key = ({"claude-code":"cc"}[x.harness] || x.harness) + ":" + x.id;
+    const key = (HK_OF[x.harness] || x.harness) + ":" + x.id;
     if (seen.has(key)) continue;
     items.push({kind:"agent", h:x.harness, project:place(x.project, x.title), name:cleanTitle(x.title) || "Working", sub:"Working" + (x.working_since ? " · " + dur(Date.now()/1000 - x.working_since) : ""), session:key, sort:200});
   }
@@ -535,7 +536,7 @@ function renderNow(s){
     h += `<div class="pg" draggable="${keys.length > 1}" data-p="${esc(proj)}"><div class="grp" title="${keys.length > 1 ? "Drag to change which project goes first" : ""}">${keys.length > 1 ? '<span class="hd" aria-hidden="true">⋮⋮</span>' : ""}${esc(proj)}${load.get(proj) ? `<span class="ld">${load.get(proj).cpu >= 10 ? (load.get(proj).cpu / 100).toFixed(1) + " cores · " : ""}${gb(load.get(proj).mb)}</span>` : ""}</div>`;
     for (const it of rows) {
       const [hk, sid] = String(it.session || "").split(/:(.*)/s);
-      const harness = {cc:"claude-code"}[hk] || hk || it.h || "";
+      const harness = {cc:"claude-code",ag:"antigravity",cx:"codex",gm:"gemini",cu:"cursor",oc:"opencode"}[hk] || hk || it.h || "";
       let btn = "";
       if (it.kind === "run" && sid) btn = `<button class="ib" data-act="pause_session" data-h="${esc(harness)}" data-s="${esc(sid)}" title="Pause this task" aria-label="Pause this task">${PAUSE_SVG}</button>`;
       if (it.kind === "paused" && sid) btn = `<button class="ib" data-act="resume_session" data-h="${esc(harness)}" data-s="${esc(sid)}" title="Resume this task" aria-label="Resume this task">${PLAY_SVG}</button>`;
@@ -618,7 +619,7 @@ function render(s){
   const ob = s.onboard || {done: true};
   $("onb").hidden = !!ob.done || !!localStorageGet("onboardLater");
   if (!$("onb").hidden) {
-    const NAMES = {claude:"Claude Code",codex:"Codex",gemini:"Gemini",cursor:"Cursor",pi:"pi",opencode:"OpenCode"};
+    const NAMES = {claude:"Claude Code",codex:"Codex",antigravity:"Antigravity",gemini:"Gemini",cursor:"Cursor",pi:"pi",opencode:"OpenCode"};
     const found = (ob.agents || []).map(a => NAMES[a] || a);
     $("onbList").innerHTML = [`Connect ${found.length ? found.join(", ") : "Claude Code"}${found.length ? " (found on this Mac)" : ""}`,
       "Pause heavy work when memory runs out, resume it when it's back", IN_APP ? "Open at login, with notifications from Agents Balancer" : ""]
@@ -711,7 +712,7 @@ function renderDisk(s){
 }
 
 // ---------------- settings ----------------
-const PILLS = [["claude","claude-code","Claude Code",true],["codex","codex","Codex",true],["gemini","gemini","Gemini",true],["cursor","cursor","Cursor",true],["opencode","opencode","OpenCode",true],["pi","pi","pi",true]];
+const PILLS = [["claude","claude-code","Claude Code",true],["codex","codex","Codex",true],["antigravity","antigravity","Antigravity",true],["gemini","gemini","Gemini",true],["cursor","cursor","Cursor",true],["opencode","opencode","OpenCode",true],["pi","pi","pi",true]];
 function renderSettings(s){
   const ig = s.integrations || {};
   $("pills").innerHTML = PILLS.filter(p => p[3]).map(([k, h, label, ready]) =>

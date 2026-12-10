@@ -563,7 +563,7 @@ def uninstall_component(c: str, dry_run: bool = False, log=print) -> None:
 
 
 # ---------------------------------------------------------------- commands
-AGENT_COMPONENTS = ("claude", "codex", "gemini", "cursor", "pi", "opencode")
+AGENT_COMPONENTS = ("claude", "codex", "antigravity", "gemini", "cursor", "pi", "opencode")
 COMPONENTS = AGENT_COMPONENTS + ("service",)
 DEFAULT_COMPONENTS = ("claude", "pi", "service")  # `install` with no --only
 ALIASES = {"watchdog": "service", "cli": None}
@@ -642,7 +642,7 @@ def register(sub) -> None:
     s.add_argument("--print", dest="dry_run", action="store_true", help="show what would change, change nothing")
     s.set_defaults(func=cmd_service)
 
-    i = sub.add_parser("install", help="wire agent hooks (Claude Code, Codex, Gemini, Cursor, pi, OpenCode) and the service")
+    i = sub.add_parser("install", help="wire agent hooks (Claude Code, Codex, Antigravity, Gemini, Cursor, pi, OpenCode) and the service")
     i.add_argument("--only", help=f"comma list of {','.join(COMPONENTS)} (default: {','.join(DEFAULT_COMPONENTS)})")
     i.add_argument("--enforce", action="store_true")
     i.add_argument("--print", dest="dry_run", action="store_true")

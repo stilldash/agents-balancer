@@ -101,6 +101,62 @@ class HookTests(unittest.TestCase):
                "tool_input": {"command": "npm test"}, "cwd": "/tmp/web"}
         self.heavy_cycle("gemini", pre, {**pre, "hook_event_name": "AfterTool", "tool_response": {}})
 
+    def test_antigravity_heavy_lease_and_turn_lifecycle(self):
+        self.hook("antigravity", {"hookEventName": "PreInvocation", "conversationId": "ag1", "invocationNum": 0})
+        self.assertIn("ag:ag1", self.turns())
+        pre = {"hookEventName": "PreToolUse", "conversationId": "ag1", "cwd": "/tmp/web",
+               "toolCall": {"id": "toolu_ag1", "name": "run_command", "args": {"CommandLine": "npm test"}}}
+        self.heavy_cycle("antigravity", pre, {**pre, "hookEventName": "PostToolUse"})
+        # Follow-up PreInvocation (invocationNum > 0) does not clear the active turn
+        self.hook("antigravity", {"hookEventName": "PreInvocation", "conversationId": "ag1", "invocationNum": 1})
+        self.assertIn("ag:ag1", self.turns())
+        self.hook("antigravity", {"hookEventName": "Stop", "conversationId": "ag1"})
+        self.assertNotIn("ag:ag1", self.turns())
+
+    def test_antigravity_mcp_blender_lease(self):
+        pre = {
+            "hookEventName": "PreToolUse",
+            "conversationId": "ag2",
+            "workspacePaths": ["/tmp/scene"],
+            "toolCall": {
+                "id": "toolu_mcp_1",
+                "name": "call_mcp_tool",
+                "args": {"ServerName": "migrated-settings_blender", "ToolName": "execute_blender_code"},
+            },
+        }
+        self.heavy_cycle("antigravity", pre, {**pre, "hookEventName": "PostToolUse"})
+
+    def test_antigravity_hooks_install_roundtrip(self):
+        from unittest import mock
+        from agents_balancer import integrations_agents, service
+        home = Path(self.env["AGENTS_BALANCER_HOME"])
+        hooks_path = home / "hooks.json"
+        original = {
+            "user-lint": {
+                "enabled": True,
+                "PostToolUse": [{"matcher": "run_command", "hooks": [{"type": "command", "command": "./lint.sh", "timeout": 10}]}],
+            }
+        }
+        hooks_path.write_text(json.dumps(original), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"ANTIGRAVITY_HOOKS": str(hooks_path)}):
+            self.assertFalse(integrations_agents.installed("antigravity"))
+            self.assertFalse(service.integration_status()["antigravity"])
+            changed = integrations_agents.apply("antigravity", "install", "/opt/ab/agents-balancer hook antigravity", log=lambda *_: None)
+            self.assertTrue(changed)
+            self.assertTrue(integrations_agents.installed("antigravity"))
+            self.assertTrue(service.integration_status()["antigravity"])
+            data = json.loads(hooks_path.read_text(encoding="utf-8"))
+            self.assertEqual(data["user-lint"], original["user-lint"])
+            ab = data["agents-balancer"]
+            self.assertEqual(ab["PreToolUse"][0]["matcher"], "run_command|call_mcp_tool|mcp__blender__.*")
+            self.assertEqual(ab["PreToolUse"][0]["hooks"][0]["timeout"], integrations_agents.WAIT_S)
+            self.assertEqual(ab["PreInvocation"][0]["command"], "/opt/ab/agents-balancer hook antigravity")
+            self.assertEqual(ab["Stop"][0]["command"], "/opt/ab/agents-balancer hook antigravity")
+            integrations_agents.apply("antigravity", "uninstall", log=lambda *_: None)
+            self.assertFalse(integrations_agents.installed("antigravity"))
+            self.assertFalse(service.integration_status()["antigravity"])
+            self.assertEqual(json.loads(hooks_path.read_text(encoding="utf-8")), original)
+
     def test_cursor_allows_light_and_pairs_heavy_by_command(self):
         r = self.hook("cursor", {"hook_event_name": "beforeShellExecution", "command": "ls", "cwd": "/tmp",
                                  "conversation_id": "k"})
