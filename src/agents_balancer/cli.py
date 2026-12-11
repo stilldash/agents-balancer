@@ -212,6 +212,8 @@ def cmd_hook(args, cfg) -> int:
     session = f"{spec['prefix']}:{sid}"
     if args.agent == "antigravity":
         if name == "PreInvocation" and ev.get("invocationNum", 0) != 0:
+            q.release_session(session)
+            q.turn(session, True)
             print("{}")
             return 0
         tc = ev.get("toolCall") if isinstance(ev.get("toolCall"), dict) else {}

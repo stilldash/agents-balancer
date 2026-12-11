@@ -113,6 +113,17 @@ class HookTests(unittest.TestCase):
         self.hook("antigravity", {"hookEventName": "Stop", "conversationId": "ag1"})
         self.assertNotIn("ag:ag1", self.turns())
 
+    def test_antigravity_canceled_call_freed_on_next_invocation(self):
+        self.hook("antigravity", {"hookEventName": "PreInvocation", "conversationId": "ag_cancel", "invocationNum": 0})
+        pre = {"hookEventName": "PreToolUse", "conversationId": "ag_cancel", "cwd": "/tmp/app",
+               "toolCall": {"id": "toolu_ag_c", "name": "run_command", "args": {"CommandLine": "cargo build"}}}
+        self.hook("antigravity", pre)
+        self.assertEqual(len(self.status()["leases"]), 1)
+        # Canceled / restarted before PostToolUse: next PreInvocation frees stale lease while keeping turn
+        self.hook("antigravity", {"hookEventName": "PreInvocation", "conversationId": "ag_cancel", "invocationNum": 1})
+        self.assertEqual(self.status()["leases"], {})
+        self.assertIn("ag:ag_cancel", self.turns())
+
     def test_antigravity_mcp_blender_lease(self):
         pre = {
             "hookEventName": "PreToolUse",

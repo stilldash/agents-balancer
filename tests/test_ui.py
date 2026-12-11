@@ -110,6 +110,8 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn(b"/*LOGOS*/", body)  # agent logos are inlined
         for logo in (b'"claude":', b'"codex":', b'"gemini":', b'"cursor":', b'"opencode":', b'"kimi":', b'"zai":'):
             self.assertIn(logo, body)
+        self.assertIn(b'["antigravity","antigravity","Antigravity",true]', body)
+        self.assertNotIn(b'["gemini","gemini","Gemini",true]', body)
         self.assertNotIn(b"<title>", body.split(b"const LOGOS", 1)[1][:60000])
 
 class DispatcherTests(unittest.TestCase):

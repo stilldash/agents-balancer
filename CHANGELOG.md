@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Removed the duplicate Gemini toggle from Settings → Agents (Antigravity covers it in the UI; Gemini CLI hooks remain available via `agents-balancer install --only gemini`).
 - Idle sessions are now called Standby. The line under Now reads like a section header: "Standby · 8 sessions · 3.3 GB" with
   a chevron that opens the list and one "Free 2.1 GB" button that says how much memory it frees.
 - Pause and Resume on a running task are small icons instead of buttons. The Later button on waiting work is gone: drag the session to Night instead.
@@ -17,6 +18,10 @@ All notable changes to this project are documented here. The format is based on
 - The app checks for a new release every hour instead of every 6 hours, and again when you open the
   panel if the last check is over 10 minutes old, so a release that came out after the app started
   shows up right away.
+
+### Fixed
+
+- Antigravity: release stale/canceled tool leases on follow-up `PreInvocation` when `PostToolUse` was skipped (e.g. canceled turn or server restart).
 
 ### Added
 

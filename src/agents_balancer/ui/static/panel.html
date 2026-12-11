@@ -712,7 +712,7 @@ function renderDisk(s){
 }
 
 // ---------------- settings ----------------
-const PILLS = [["claude","claude-code","Claude Code",true],["codex","codex","Codex",true],["antigravity","antigravity","Antigravity",true],["gemini","gemini","Gemini",true],["cursor","cursor","Cursor",true],["opencode","opencode","OpenCode",true],["pi","pi","pi",true]];
+const PILLS = [["claude","claude-code","Claude Code",true],["codex","codex","Codex",true],["antigravity","antigravity","Antigravity",true],["cursor","cursor","Cursor",true],["opencode","opencode","OpenCode",true],["pi","pi","pi",true]];
 function renderSettings(s){
   const ig = s.integrations || {};
   $("pills").innerHTML = PILLS.filter(p => p[3]).map(([k, h, label, ready]) =>
