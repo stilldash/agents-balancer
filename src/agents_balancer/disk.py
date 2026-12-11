@@ -460,6 +460,7 @@ def active(cfg: dict, sessions=None, leases=None) -> list[dict]:
         cwd = lease.get("cwd") or (sess or {}).get("cwd") or ""
         harness = (sess or {}).get("harness") or {"cc": "claude-code", "pi": "pi", "codex": "codex", "cx": "codex",
                                                   "ag": "antigravity", "gm": "gemini", "cu": "cursor",
+                                                  "km": "kimi", "qw": "qwen", "za": "zai",
                                                   "oc": "opencode"}.get(
             key.split(":", 1)[0], key.split(":", 1)[0] if ":" in key else "")
         out.append({"project": lease.get("project") or os.path.basename(_project_dir(cwd) or ""), "cwd": cwd,

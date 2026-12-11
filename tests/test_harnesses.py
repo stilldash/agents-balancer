@@ -25,6 +25,9 @@ from agents_balancer.harnesses.claude_code import ADAPTER as CLAUDE
 from agents_balancer.harnesses.cli import parse_duration
 from agents_balancer.harnesses.common import Ctx, Index
 from agents_balancer.harnesses.cursor import ADAPTER as CURSOR
+from agents_balancer.harnesses.kimi import ADAPTER as KIMI
+from agents_balancer.harnesses.qwen import ADAPTER as QWEN
+from agents_balancer.harnesses.zai import ADAPTER as ZAI
 from agents_balancer.metrics import Proc
 
 FIX = ROOT / "tests" / "fixtures" / "harnesses" / "home"
@@ -63,7 +66,7 @@ class FakeHome(unittest.TestCase):
         self.state = self.tmp / "state"
         env = {k: v for k, v in os.environ.items()
                if k not in ("CODEX_HOME", "PI_CODING_AGENT_DIR", "CLAUDE_CONFIG_DIR", "XDG_DATA_HOME",
-                            "ANTIGRAVITY_HOME")}
+                            "ANTIGRAVITY_HOME", "KIMI_CODE_HOME", "QWEN_HOME", "ZCODE_HOME")}
         env.update(HOME=str(self.home), USERPROFILE=str(self.home), AGENTS_BALANCER_HOME=str(self.state))
         self.env = env
         p = mock.patch.dict(os.environ, env, clear=True)
@@ -193,6 +196,72 @@ class ParserTests(FakeHome):
         ss = self.by_id(self.sessions())
         self.assertIn("agy-demo-1", ss)
         self.assertIn("agy-demo-2", ss)
+
+    def test_kimi_qwen_and_zai_sessions(self):
+        import hashlib
+        # Kimi: legacy ~/.kimi/sessions/<md5>/<uuid>/context.jsonl + kimi.json + modern ~/.kimi-code/
+        proj_k = "/tmp/kimi-proj"
+        h_k = hashlib.md5(proj_k.encode()).hexdigest()
+        k_leg = self.home / ".kimi" / "sessions" / h_k / "km-leg-1"
+        k_leg.mkdir(parents=True)
+        (self.home / ".kimi" / "kimi.json").write_text(json.dumps({"work_dirs": [{"path": proj_k}]}), encoding="utf-8")
+        kf1 = k_leg / "context.jsonl"
+        kf1.write_text(
+            json.dumps({"role": "user", "content": "Fix legacy Kimi", "timestamp": "2026-01-02T10:00:00Z"}) + "\n",
+            encoding="utf-8",
+        )
+        os.utime(kf1, (FIXED - 500, FIXED - 500))
+        k_mod = self.home / ".kimi-code" / "sessions" / "wd_app_123" / "session_km-mod-2" / "agents" / "main"
+        k_mod.mkdir(parents=True)
+        (k_mod.parents[1] / "state.json").write_text(
+            json.dumps({"title": "Modern Kimi", "cwd": "/tmp/kimi-mod", "model": "kimi-k2"}),
+            encoding="utf-8",
+        )
+        kf2 = k_mod / "wire.jsonl"
+        kf2.write_text(json.dumps({"type": "user", "content": "hi", "created_at": "2026-01-02T11:00:00Z"}) + "\n", encoding="utf-8")
+        os.utime(kf2, (FIXED - 400, FIXED - 400))
+
+        # Qwen: ~/.qwen/tmp/<sha256>/chats/session-*.json
+        proj_q = "/tmp/qwen-proj"
+        qh = hashlib.sha256(proj_q.encode()).hexdigest()
+        qdir = self.home / ".qwen" / "tmp" / qh / "chats"
+        qdir.mkdir(parents=True)
+        qf = qdir / "session-qw1.json"
+        qf.write_text(json.dumps({
+            "sessionId": "qw-1",
+            "startTime": "2026-01-02T10:30:00Z",
+            "lastUpdated": "2026-01-02T11:30:00Z",
+            "messages": [{"type": "user", "content": "Refactor Qwen"}, {"type": "qwen", "model": "qwen3-coder"}],
+        }), encoding="utf-8")
+        os.utime(qf, (FIXED - 300, FIXED - 300))
+
+        # Z.ai / ZCode: ~/.zcode/cli/rollout/*.jsonl + db.sqlite
+        zdir = self.home / ".zcode" / "cli" / "rollout"
+        zdir.mkdir(parents=True)
+        (self.home / ".zcode" / "cli" / "db").mkdir(parents=True)
+        zf = zdir / "model-io-sess_za1.jsonl"
+        zf.write_text(
+            json.dumps({"role": "user", "content": "Ship GLM build", "cwd": "/tmp/glm-proj", "timestamp": "2026-01-02T11:00:00Z"}) + "\n",
+            encoding="utf-8",
+        )
+        os.utime(zf, (FIXED - 200, FIXED - 200))
+        zcon = sqlite3.connect(self.home / ".zcode" / "cli" / "db" / "db.sqlite")
+        zcon.execute("CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT, cwd TEXT, model TEXT, updated_at TEXT)")
+        zcon.execute("INSERT INTO sessions VALUES (?, ?, ?, ?, ?)", ("za1", "GLM DB Title", "/tmp/glm-proj", "glm-5", "2026-01-02T11:50:00Z"))
+        zcon.commit()
+        zcon.close()
+
+        ctx = Ctx(self.cfg, Index(None), FIXED - 86400, FIXED, hint_dirs={proj_q})
+        by_k = self.by_id(KIMI.scan(ctx))
+        self.assertEqual((by_k["km-leg-1"].cwd, by_k["km-leg-1"].title), (proj_k, "Fix legacy Kimi"))
+        self.assertEqual((by_k["km-mod-2"].cwd, by_k["km-mod-2"].title, by_k["km-mod-2"].model),
+                         ("/tmp/kimi-mod", "Modern Kimi", "kimi-k2"))
+        q_s, = QWEN.scan(ctx)
+        self.assertEqual((q_s.harness, q_s.id, q_s.cwd, q_s.title, q_s.model),
+                         ("qwen", "qw-1", proj_q, "Refactor Qwen", "qwen3-coder"))
+        z_s, = ZAI.scan(ctx)
+        self.assertEqual((z_s.harness, z_s.id, z_s.cwd, z_s.title, z_s.model),
+                         ("zai", "za1", "/tmp/glm-proj", "GLM DB Title", "glm-5"))
 
     def test_experimental_aider_only_in_known_dirs(self):
         proj = self.tmp / "aider-proj"

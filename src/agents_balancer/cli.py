@@ -139,7 +139,7 @@ def deny_text(rule: dict, wait: float) -> str:
 
 # Shell tool names across agents; all of them are classified as "Bash".
 SHELL_TOOLS = {"bash", "shell", "exec_command", "unified_exec", "local_shell", "shell_command",
-               "run_shell_command", "run_command"}
+               "run_shell_command", "run_command", "execute_command"}
 # Agents whose hooks speak JSON on stdin: (hook event names) -> what we do. Claude Code and Codex share
 # one format; Gemini CLI names its events differently; Cursor gets a bare shell command.
 HOOKS = {
@@ -155,6 +155,12 @@ HOOKS = {
                "end": {"SessionEnd"}},
     "cursor": {"harness": "cursor", "prefix": "cu", "pre": {"beforeShellExecution"},
                "post": {"afterShellExecution"}, "end": {"sessionEnd"}},
+    "kimi": {"harness": "kimi", "prefix": "km", "pre": {"PreToolUse"},
+             "post": {"PostToolUse"}, "end": {"SessionEnd", "Stop", "UserPromptSubmit"}},
+    "qwen": {"harness": "qwen", "prefix": "qw", "pre": {"PreToolUse", "BeforeTool"},
+             "post": {"PostToolUse", "AfterTool"}, "end": {"SessionEnd", "Stop"}},
+    "zai": {"harness": "zai", "prefix": "za", "pre": {"PreToolUse"},
+            "post": {"PostToolUse"}, "end": {"SessionEnd", "Stop"}},
 }
 
 
@@ -208,7 +214,8 @@ def cmd_hook(args, cfg) -> int:
         return _plugin_hook(cfg, q, ev, "opencode", "oc", wait)
     spec = HOOKS[args.agent]
     name = ev.get("hook_event_name") or ev.get("hookEventName") or ""
-    sid = ev.get("session_id") or ev.get("conversation_id") or ev.get("conversationId") or ""
+    sid = (ev.get("session_id") or ev.get("sessionId")
+           or ev.get("conversation_id") or ev.get("conversationId") or "")
     session = f"{spec['prefix']}:{sid}"
     if args.agent == "antigravity":
         if name == "PreInvocation" and ev.get("invocationNum", 0) != 0:
@@ -233,10 +240,13 @@ def cmd_hook(args, cfg) -> int:
         key = _short_hash(sid, ev.get("generation_id"), command, ev.get("cwd"))
         cwd = ev.get("cwd") or next(iter(ev.get("workspace_roots") or []), None)
     else:
-        tin = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
-        tool = _tool_name(ev.get("tool_name", ""))
+        raw_tin = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else ev.get("toolInput")
+        tin = raw_tin if isinstance(raw_tin, dict) else {}
+        raw_tname = ev.get("tool_name") or ev.get("toolName") or ""
+        tool = _tool_name(raw_tname)
         command = tin.get("command", "") if isinstance(tin.get("command", ""), str) else ""
-        key = (ev.get("tool_use_id") or "")[-16:] or _short_hash(sid, ev.get("tool_name"), tin)
+        tid = ev.get("tool_use_id") or ev.get("toolUseId") or ""
+        key = tid[-16:] or _short_hash(sid, raw_tname, tin)
         cwd = ev.get("cwd") or next(iter(ev.get("workspace_roots") or []), None)
     lid = f"{spec['prefix']}-{key}"
     if name in spec["pre"]:
@@ -245,6 +255,9 @@ def cmd_hook(args, cfg) -> int:
         if "Stop" in spec["end"]:
             q.turn(session, True, agent)
         if not ok:
+            if args.agent == "kimi":
+                print(deny_text(rule, wait), file=sys.stderr)
+                return 2
             print(json.dumps(_deny(args.agent, deny_text(rule, wait))))
         elif args.agent == "cursor":
             print(json.dumps({"permission": "allow"}))
@@ -367,7 +380,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("text", nargs="?")
 
     h = sub.add_parser("hook", help="agent hook entry points")
-    h.add_argument("agent", choices=["claude", "codex", "antigravity", "gemini", "cursor", "pi", "opencode"])
+    h.add_argument("agent", choices=["claude", "codex", "antigravity", "gemini", "cursor", "pi", "opencode",
+                                     "kimi", "qwen", "zai"])
 
     s = sub.add_parser("status")
     s.add_argument("--json", action="store_true")

@@ -315,6 +315,12 @@ class Queue:
         with self._locked() as st:
             self._gc(st)
             now = time.time()
+            if wid in st["leases"]:
+                st["leases"][wid].pop("soft_released", None)
+                st["waiters"].pop(wid, None)
+                if session:
+                    st["sessions"].setdefault(session, {"pid": owner_pid, "since": now})["last"] = now
+                return {"granted": True, "reason": "ok", "position": 0}
             w = st["waiters"].get(wid)
             if w is None:
                 w = st["waiters"][wid] = {"demand": demand, "pid": client_pid or os.getpid(), "owner_pid": owner_pid,

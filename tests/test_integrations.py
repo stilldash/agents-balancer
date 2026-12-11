@@ -124,6 +124,19 @@ class HookTests(unittest.TestCase):
         self.assertEqual(self.status()["leases"], {})
         self.assertIn("ag:ag_cancel", self.turns())
 
+    def test_antigravity_duplicate_pre_tool_use_is_idempotent(self):
+        pre = {"hookEventName": "PreToolUse", "conversationId": "ag_dup", "cwd": "/tmp/app",
+               "toolCall": {"id": "toolu_dup1", "name": "run_command", "args": {"CommandLine": "cargo build"}}}
+        r1 = self.hook("antigravity", pre)
+        r2 = self.hook("antigravity", pre)
+        self.assertEqual((r1.returncode, r1.stdout), (0, ""))
+        self.assertEqual((r2.returncode, r2.stdout), (0, ""))
+        st = self.status()
+        self.assertEqual(len(st["leases"]), 1)
+        self.assertEqual(st["waiters"], {})
+        self.hook("antigravity", {**pre, "hookEventName": "PostToolUse"})
+        self.assertEqual(self.status()["leases"], {})
+
     def test_antigravity_mcp_blender_lease(self):
         pre = {
             "hookEventName": "PreToolUse",
@@ -167,6 +180,62 @@ class HookTests(unittest.TestCase):
             self.assertFalse(integrations_agents.installed("antigravity"))
             self.assertFalse(service.integration_status()["antigravity"])
             self.assertEqual(json.loads(hooks_path.read_text(encoding="utf-8")), original)
+
+    def test_kimi_qwen_zai_hooks_and_installers(self):
+        import tomllib
+        from unittest import mock
+        from agents_balancer import integrations_agents, service
+        # CLI hooks: Kimi returns exit 2 + stderr on deny; Qwen/ZCode share heavy cycle
+        for agent, tool in (("qwen", "execute_command"), ("zai", "Bash")):
+            pre = {"hook_event_name": "PreToolUse", "tool_name": tool, "session_id": f"{agent}1",
+                   "tool_use_id": f"call_{agent}", "tool_input": {"command": "cargo build"}, "cwd": "/tmp/p"}
+            self.heavy_cycle(agent, pre, {**pre, "hook_event_name": "PostToolUse"})
+
+        cfg_path = Path(self.env["AGENTS_BALANCER_HOME"]) / "config.toml"
+        cfg_path.write_text("[general]\nhook_wait_seconds = 1\n", encoding="utf-8")
+        env2 = dict(self.env, AGENTS_BALANCER_CONFIG=str(cfg_path))
+        holder = subprocess.Popen([*CLI, "acquire", "-d", "blender=1", "--owner-pid", str(os.getpid()), "-q"],
+                                  env=env2, stdout=subprocess.PIPE, text=True, encoding="utf-8")
+        self.assertTrue(json.loads(holder.communicate(timeout=10)[0])["granted"])
+        r = subprocess.run(
+            [*CLI, "hook", "kimi"],
+            input=json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": "km1",
+                              "tool_use_id": "call_km", "tool_input": {"command": "blender -b"}}),
+            capture_output=True, text=True, encoding="utf-8", env=env2, timeout=20,
+        )
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("blender", r.stderr)
+        subprocess.run([*CLI, "release", "--session", "default"], env=env2, capture_output=True)
+
+        # Install/uninstall roundtrip for Kimi (TOML), Qwen (JSON), ZCode (nested JSON)
+        home = Path(self.env["AGENTS_BALANCER_HOME"])
+        kimi_cfg = home / "kimi-config.toml"
+        kimi_orig = 'model = "kimi-k2"\n\n[[hooks]]\nevent = "Notification"\ncommand = "echo user"\n'
+        kimi_cfg.write_text(kimi_orig, encoding="utf-8")
+        qwen_cfg = home / "qwen-settings.json"
+        qwen_cfg.write_text('{"vimMode": true}', encoding="utf-8")
+        zcode_cfg = home / "zcode-config.json"
+        zcode_cfg.write_text('{"theme": "dark"}', encoding="utf-8")
+        with mock.patch.dict(os.environ, {"KIMI_CONFIG": str(kimi_cfg), "QWEN_SETTINGS": str(qwen_cfg),
+                                          "ZCODE_CONFIG": str(zcode_cfg)}):
+            for a in ("kimi", "qwen", "zai"):
+                self.assertFalse(integrations_agents.installed(a))
+                self.assertTrue(integrations_agents.apply(a, "install", f"/opt/ab/agents-balancer hook {a}", log=lambda *_: None))
+                self.assertTrue(integrations_agents.installed(a))
+                self.assertTrue(service.integration_status()[a])
+            kd = tomllib.loads(kimi_cfg.read_text(encoding="utf-8"))
+            self.assertEqual(kd["model"], "kimi-k2")
+            self.assertEqual(kd["hooks"][0]["command"], "echo user")
+            self.assertTrue(any(h["event"] == "PreToolUse" for h in kd["hooks"]))
+            zd = json.loads(zcode_cfg.read_text(encoding="utf-8"))
+            self.assertTrue(zd["hooks"]["enabled"])
+            self.assertIn("PreToolUse", zd["hooks"]["events"])
+            for a in ("kimi", "qwen", "zai"):
+                integrations_agents.apply(a, "uninstall", log=lambda *_: None)
+                self.assertFalse(integrations_agents.installed(a))
+            self.assertEqual(tomllib.loads(kimi_cfg.read_text(encoding="utf-8")), tomllib.loads(kimi_orig))
+            self.assertEqual(json.loads(qwen_cfg.read_text(encoding="utf-8")), {"vimMode": True})
+            self.assertEqual(json.loads(zcode_cfg.read_text(encoding="utf-8")), {"theme": "dark"})
 
     def test_cursor_allows_light_and_pairs_heavy_by_command(self):
         r = self.hook("cursor", {"hook_event_name": "beforeShellExecution", "command": "ls", "cwd": "/tmp",
