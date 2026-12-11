@@ -1,10 +1,4 @@
-"""Add or remove agents-balancer hooks in Codex, Gemini CLI and Cursor hook files, touching nothing else.
-
-Each agent keeps its hooks in a JSON file:
-
-    codex   ~/.codex/hooks.json       {"hooks": {"PreToolUse": [{"matcher", "hooks": [{type, command, timeout s}]}]}}
-    gemini  ~/.gemini/settings.json  {"hooks": {"BeforeTool": [{"matcher", "hooks": [{type, command, timeout ms}]}]}}
-    cursor  ~/.cursor/hooks.json     {"version": 1, "hooks": {"beforeShellExecution": [{command, timeout s}]}}
+"""Add or remove agents-balancer hooks in Codex, Antigravity, Gemini, Cursor, Kimi, Qwen and Z.ai configs.
 
 Our entries are recognised by their command (`agents-balancer hook <agent>`). A backup is written next to
 the file before the first change (FILE.bak-agents-balancer). Claude Code has its own module
@@ -16,9 +10,10 @@ import json
 import os
 import re
 import shutil
+import tomllib
 from pathlib import Path
 
-_OURS = re.compile(r"(?i)agents[-_]balancer(\.exe)?\"?\s+hook\s+(codex|gemini|cursor|antigravity)\b")
+_OURS = re.compile(r"(?i)agents[-_]balancer(\.exe)?\"?\s+hook\s+(codex|gemini|cursor|antigravity|kimi|qwen|zai)\b")
 WAIT_S = 3600  # a heavy call may wait this long for a slot
 
 SPECS = {
@@ -35,6 +30,17 @@ SPECS = {
     "cursor": {"env": "CURSOR_HOOKS", "path": (".cursor", "hooks.json"), "flat": True, "ms": False,
                "events": {"beforeShellExecution": (None, WAIT_S), "afterShellExecution": (None, 30),
                           "sessionEnd": (None, 30)}},
+    "kimi": {"env": "KIMI_CONFIG", "path": (".kimi-code", "config.toml"), "toml": True, "ms": False,
+             "events": {"PreToolUse": ("Bash|mcp__blender__.*", WAIT_S), "PostToolUse": ("Bash|mcp__blender__.*", 30),
+                        "Stop": (None, 30), "SessionEnd": (None, 30)}},
+    "qwen": {"env": "QWEN_SETTINGS", "path": (".qwen", "settings.json"), "flat": False, "ms": False,
+             "events": {"PreToolUse": ("Bash|execute_command|run_shell_command|mcp__blender__.*", WAIT_S),
+                        "PostToolUse": ("Bash|execute_command|run_shell_command|mcp__blender__.*", 30),
+                        "Stop": (None, 30), "SessionEnd": (None, 30)}},
+    "zai": {"env": "ZCODE_CONFIG", "path": (".zcode", "cli", "config.json"), "flat": False,
+            "nested_events": True, "ms": False,
+            "events": {"PreToolUse": ("Bash|mcp__blender__.*", WAIT_S), "PostToolUse": ("Bash|mcp__blender__.*", 30),
+                       "Stop": (None, 30), "SessionEnd": (None, 30)}},
 }
 AGENTS = tuple(SPECS)
 
@@ -72,6 +78,16 @@ def _strip_event_list(items: list, flat: bool) -> list:
     return groups
 
 
+def _strip_events_dict(hooks: dict, flat: bool) -> bool:
+    for ev in list(hooks):
+        groups = _strip_event_list(hooks[ev], flat) if isinstance(hooks[ev], list) else []
+        if groups:
+            hooks[ev] = groups
+        else:
+            del hooks[ev]
+    return bool(hooks)
+
+
 def strip(settings: dict, agent: str) -> dict:
     spec = SPECS[agent]
     if spec.get("named"):
@@ -90,17 +106,21 @@ def strip(settings: dict, agent: str) -> dict:
             if not any(isinstance(v, list) for v in hook.values()):
                 del settings[name]
         return settings
+    if spec.get("nested_events"):
+        hooks_root = settings.get("hooks")
+        if not isinstance(hooks_root, dict):
+            return settings
+        events = hooks_root.get("events")
+        if isinstance(events, dict) and not _strip_events_dict(events, False):
+            del hooks_root["events"]
+        if set(hooks_root) <= {"enabled"}:
+            del settings["hooks"]
+        return settings
     flat = spec["flat"]
     hooks = settings.get("hooks")
     if not isinstance(hooks, dict):
         return settings
-    for ev in list(hooks):
-        groups = _strip_event_list(hooks[ev], flat) if isinstance(hooks[ev], list) else []
-        if groups:
-            hooks[ev] = groups
-        else:
-            del hooks[ev]
-    if not hooks:
+    if not _strip_events_dict(hooks, flat):
         del settings["hooks"]
     return settings
 
@@ -122,9 +142,14 @@ def merged(settings: dict, agent: str, action: str, command: str = "") -> dict:
             else:
                 entry.setdefault(ev, []).append(h)
         return settings
-    if spec["flat"]:
-        settings.setdefault("version", 1)
-    hooks = settings.setdefault("hooks", {})
+    if spec.get("nested_events"):
+        hooks_root = settings.setdefault("hooks", {})
+        hooks_root["enabled"] = True
+        hooks = hooks_root.setdefault("events", {})
+    else:
+        if spec["flat"]:
+            settings.setdefault("version", 1)
+        hooks = settings.setdefault("hooks", {})
     for ev, (matcher, timeout) in spec["events"].items():
         t = timeout * 1000 if spec["ms"] else timeout
         if spec["flat"]:
@@ -140,14 +165,68 @@ def merged(settings: dict, agent: str, action: str, command: str = "") -> dict:
     return settings
 
 
+# ---------------- TOML hooks (Kimi Code CLI) ----------------
+def _is_ours_toml_block(block: str) -> bool:
+    try:
+        d = tomllib.loads(block)
+    except tomllib.TOMLDecodeError:
+        return is_ours(block)
+    hooks = d.get("hooks")
+    return isinstance(hooks, list) and any(isinstance(h, dict) and is_ours(h.get("command", "")) for h in hooks)
+
+
+def _strip_toml_hooks(text: str) -> str:
+    sections: list[list[str]] = [[]]
+    for line in text.splitlines(keepends=True):
+        if line.lstrip().startswith("[") and sections[-1]:
+            sections.append([line])
+        else:
+            sections[-1].append(line)
+    kept: list[str] = []
+    for sec in sections:
+        block = "".join(sec)
+        if block.lstrip().startswith("[[hooks]]") and _is_ours_toml_block(block):
+            continue
+        kept.append(block)
+    out = "".join(kept).rstrip("\r\n")
+    return (out + "\n") if out else ""
+
+
+def _merge_toml_hooks(text: str, agent: str, action: str, command: str = "") -> str:
+    base = _strip_toml_hooks(text)
+    if action != "install":
+        return base
+    blocks = []
+    for ev, (matcher, timeout) in SPECS[agent]["events"].items():
+        lines = ["[[hooks]]", f"event = {json.dumps(ev)}"]
+        if matcher:
+            lines.append(f"matcher = {json.dumps(matcher)}")
+        lines.append(f"command = {json.dumps(command)}")
+        lines.append(f"timeout = {timeout}")
+        blocks.append("\n".join(lines))
+    sep = "\n\n" if base.strip() else ""
+    return base.rstrip("\r\n") + sep + "\n\n".join(blocks) + "\n"
+
+
+def _installed_toml(path: Path) -> bool:
+    try:
+        d = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    hooks = d.get("hooks")
+    return isinstance(hooks, list) and any(isinstance(h, dict) and is_ours(h.get("command", "")) for h in hooks)
+
+
 def installed(agent: str) -> bool:
+    spec = SPECS[agent]
+    if spec.get("toml"):
+        return _installed_toml(path_for(agent))
     try:
         st = json.loads(path_for(agent).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
     if not isinstance(st, dict):
         return False
-    spec = SPECS[agent]
     if spec.get("named"):
         return any(
             is_ours(e.get("command", ""))
@@ -156,7 +235,10 @@ def installed(agent: str) -> bool:
             for g in items if isinstance(g, dict)
             for e in _entries(g, "hooks" not in g)
         )
-    hooks = st.get("hooks")
+    hooks_root = st.get("hooks")
+    if not isinstance(hooks_root, dict):
+        return False
+    hooks = hooks_root.get("events") if spec.get("nested_events") else hooks_root
     if not isinstance(hooks, dict):
         return False
     flat = spec["flat"]
@@ -169,12 +251,45 @@ NOTES = {
     "codex": "Codex asks once to trust new hooks: approve them in Codex (/hooks)",
     "cursor": "takes effect in new Cursor agent chats",
     "gemini": "takes effect in new Gemini CLI sessions",
+    "kimi": "takes effect immediately in Kimi Code CLI",
+    "qwen": "takes effect in new Qwen Code sessions",
+    "zai": "takes effect in new ZCode sessions",
 }
+
+
+def _apply_toml(path: Path, agent: str, action: str, command: str, dry_run: bool, log) -> bool:
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    try:
+        if text.strip():
+            tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        log(f"  {agent}: {path} is not valid TOML; left unchanged")
+        return False
+    new = _merge_toml_hooks(text, agent, action, command)
+    if new == text:
+        log(f"  {agent}: {path} already up to date")
+        return False
+    verb = "add hooks to" if action == "install" else "remove hooks from"
+    if dry_run:
+        log(f"  would: {verb} {path} (backup .bak-agents-balancer)")
+        return True
+    path.parent.mkdir(parents=True, exist_ok=True)
+    bak = path.with_name(path.name + ".bak-agents-balancer")
+    if path.exists() and not bak.exists():
+        shutil.copy2(path, bak)
+    tmp = path.with_name(path.name + ".tmp-agents-balancer")
+    tmp.write_text(new, encoding="utf-8")
+    tmp.replace(path)
+    note = f" ({NOTES[agent]})" if action == "install" and agent in NOTES else ""
+    log(f"  {agent}: {'added hooks to' if action == 'install' else 'removed hooks from'} {path}{note}")
+    return True
 
 
 def apply(agent: str, action: str, command: str = "", dry_run: bool = False, log=print) -> bool:
     """install | uninstall our hooks for one agent. Returns True when the file changed (or would)."""
     path = path_for(agent)
+    if SPECS[agent].get("toml"):
+        return _apply_toml(path, agent, action, command, dry_run, log)
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     try:
         settings = json.loads(text) if text.strip() else {}

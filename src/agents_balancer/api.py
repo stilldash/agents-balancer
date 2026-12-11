@@ -89,6 +89,7 @@ def _enrich(q: dict, sessions: list[dict]) -> None:
         it["name"] = task_name(it.get("label"))
         it["harness"] = (s or {}).get("harness") or {"cc": "claude-code", "pi": "pi", "codex": "codex", "cx": "codex",
                                                       "ag": "antigravity", "gm": "gemini", "cu": "cursor",
+                                                      "km": "kimi", "qw": "qwen", "za": "zai",
                                                       "oc": "opencode", "mcp": "mcp"}.get(key.split(":", 1)[0], "")
         it["project"] = (s or {}).get("project") or it.get("project") or ""
         it["task"] = (s or {}).get("title") or ""

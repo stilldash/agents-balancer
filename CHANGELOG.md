@@ -21,9 +21,14 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Make `Queue.try_acquire` idempotent when the same tool call ID dispatches `PreToolUse` twice (prevents self-deadlock on duplicate hook invocations in Antigravity).
 - Antigravity: release stale/canceled tool leases on follow-up `PreInvocation` when `PostToolUse` was skipped (e.g. canceled turn or server restart).
 
 ### Added
+
+- Kimi Code CLI (`kimi`), Qwen Code (`qwen`), and GLM / ZCode (`zai`) support (experimental): session
+  discovery, process detection, hook handling and installers (`~/.kimi-code/config.toml` `[[hooks]]`,
+  `~/.qwen/settings.json`, `~/.zcode/cli/config.json`), onboarding, and Settings toggles/badges.
 
 - Antigravity support: session discovery (transcripts, `<USER_REQUEST>` titles,
   `conversation_summaries.db` workspace/title metadata, and `presence/*.lock`), live hub attachment

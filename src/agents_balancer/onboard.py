@@ -24,6 +24,16 @@ def present_agents() -> list[str]:
         if a == "antigravity":
             homes[a] = (Path(os.environ["ANTIGRAVITY_HOOKS"]).parent if os.environ.get("ANTIGRAVITY_HOOKS")
                         else Path(os.environ.get("ANTIGRAVITY_HOME") or Path.home() / ".gemini" / "antigravity")).expanduser()
+        elif a == "kimi":
+            cands = ([Path(os.environ["KIMI_CONFIG"]).parent] if os.environ.get("KIMI_CONFIG")
+                     else ([Path(os.environ["KIMI_CODE_HOME"])] if os.environ.get("KIMI_CODE_HOME")
+                           else [Path.home() / ".kimi-code", Path.home() / ".kimi"]))
+            homes[a] = next((p.expanduser() for p in cands if p.expanduser().is_dir()), cands[0].expanduser())
+        elif a == "zai":
+            cands = ([Path(os.environ["ZCODE_CONFIG"]).parent] if os.environ.get("ZCODE_CONFIG")
+                     else ([Path(os.environ["ZCODE_HOME"])] if os.environ.get("ZCODE_HOME")
+                           else [Path.home() / ".zcode", Path.home() / ".zai"]))
+            homes[a] = next((p.expanduser() for p in cands if p.expanduser().is_dir()), cands[0].expanduser())
         else:
             homes[a] = integrations_agents.path_for(a).parent
     return [a for a in service.AGENT_COMPONENTS if a in homes and homes[a].is_dir()]
@@ -50,7 +60,8 @@ def status(integrations: dict | None = None) -> dict:
     """{done, agents}: done once Start was pressed, or for setups that already had an agent connected."""
     ig = integrations or {}
     done = bool(prefs.load().get("onboarded")) or any(ig.get(a) for a in ("claude", "codex", "antigravity", "gemini",
-                                                                             "cursor", "pi", "opencode"))
+                                                                             "cursor", "kimi", "qwen", "zai",
+                                                                             "pi", "opencode"))
     try:
         agents = present_agents()
     except Exception:  # noqa: BLE001 - detection must never break the panel
@@ -65,7 +76,7 @@ def start(cfg: dict) -> dict:
     r = connect(",".join(agents))
     prefs.save(onboarded=True, enforce=True)
     names = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity", "gemini": "Gemini",
-             "cursor": "Cursor", "pi": "pi", "opencode": "OpenCode"}
+             "cursor": "Cursor", "kimi": "Kimi", "qwen": "Qwen", "zai": "GLM", "pi": "pi", "opencode": "OpenCode"}
     if not r.get("ok"):
         return {"ok": False, "message": r.get("message") or "could not connect the agents"}
     return {"ok": True, "message": "Connected " + ", ".join(names.get(a, a) for a in agents)

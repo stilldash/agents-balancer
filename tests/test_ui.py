@@ -112,6 +112,8 @@ class ServerTests(unittest.TestCase):
             self.assertIn(logo, body)
         self.assertIn(b'["antigravity","antigravity","Antigravity",true]', body)
         self.assertNotIn(b'["gemini","gemini","Gemini",true]', body)
+        for pill in (b'["kimi","kimi","Kimi",true]', b'["qwen","qwen","Qwen",true]', b'["zai","zai","GLM",true]'):
+            self.assertIn(pill, body)
         self.assertNotIn(b"<title>", body.split(b"const LOGOS", 1)[1][:60000])
 
 class DispatcherTests(unittest.TestCase):
