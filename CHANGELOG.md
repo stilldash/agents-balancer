@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Standby only lists sessions that can actually be unloaded individually (`claude-code`), hiding non-freeable `0 MB` Antigravity rows, and Now labels shared Antigravity hub memory with `(app)`.
 - Make `Queue.try_acquire` idempotent when the same tool call ID dispatches `PreToolUse` twice (prevents self-deadlock on duplicate hook invocations in Antigravity).
 - Antigravity: release stale/canceled tool leases on follow-up `PreInvocation` when `PostToolUse` was skipped (e.g. canceled turn or server restart).
 
