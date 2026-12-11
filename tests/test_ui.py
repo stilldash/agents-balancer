@@ -114,6 +114,8 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn(b'["gemini","gemini","Gemini",true]', body)
         for pill in (b'["kimi","kimi","Kimi",true]', b'["qwen","qwen","Qwen",true]', b'["zai","zai","GLM",true]'):
             self.assertIn(pill, body)
+        self.assertIn(b'x.harness === "claude-code" && x.live && !x.working', body)
+        self.assertIn(b'Shared Antigravity app memory', body)
         self.assertNotIn(b"<title>", body.split(b"const LOGOS", 1)[1][:60000])
 
 class DispatcherTests(unittest.TestCase):

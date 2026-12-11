@@ -512,8 +512,10 @@ function renderNow(s){
   const load = new Map();
   for (const x of s.sessions || []) {
     if (!x.live || !x.working) continue;
-    const k = place(x.project, x.title) || "Other", l = load.get(k) || {cpu:0, mb:0};
-    l.cpu += x.cpu_pct || 0; l.mb += x.mem_mb || 0; load.set(k, l);
+    const k = place(x.project, x.title) || "Other", l = load.get(k) || {cpu:0, mb:0, shared:false};
+    l.cpu += x.cpu_pct || 0; l.mb += x.mem_mb || 0;
+    if (x.harness === "antigravity" && (x.mem_mb || 0) > 0) l.shared = true;
+    load.set(k, l);
   }
   const aw = s.away || {};
   $("awayZone").hidden = !later.length;
@@ -533,7 +535,8 @@ function renderNow(s){
   let h = "";
   for (const proj of keys) {
     const rows = groups.get(proj);
-    h += `<div class="pg" draggable="${keys.length > 1}" data-p="${esc(proj)}"><div class="grp" title="${keys.length > 1 ? "Drag to change which project goes first" : ""}">${keys.length > 1 ? '<span class="hd" aria-hidden="true">⋮⋮</span>' : ""}${esc(proj)}${load.get(proj) ? `<span class="ld">${load.get(proj).cpu >= 10 ? (load.get(proj).cpu / 100).toFixed(1) + " cores · " : ""}${gb(load.get(proj).mb)}</span>` : ""}</div>`;
+    const ld = load.get(proj), ldTxt = ld && (ld.mb > 0 || ld.cpu >= 10) ? `${ld.cpu >= 10 ? (ld.cpu / 100).toFixed(1) + " cores · " : ""}${ld.mb > 0 ? gb(ld.mb) + (ld.shared ? " (app)" : "") : ""}`.replace(/ · $/, "") : "";
+    h += `<div class="pg" draggable="${keys.length > 1}" data-p="${esc(proj)}"><div class="grp" title="${keys.length > 1 ? "Drag to change which project goes first" : ""}">${keys.length > 1 ? '<span class="hd" aria-hidden="true">⋮⋮</span>' : ""}${esc(proj)}${ldTxt ? `<span class="ld"${ld.shared ? ' title="Shared Antigravity app memory (all chats share one process)"' : ""}>${esc(ldTxt)}</span>` : ""}</div>`;
     for (const it of rows) {
       const [hk, sid] = String(it.session || "").split(/:(.*)/s);
       const harness = {cc:"claude-code",ag:"antigravity",cx:"codex",gm:"gemini",cu:"cursor",km:"kimi",qw:"qwen",za:"zai",oc:"opencode"}[hk] || hk || it.h || "";
@@ -577,7 +580,7 @@ function renderNight(s){
 // Why a session can't be freed right now (from claude_sessions.REASONS).
 const UNLOAD_WHY = {working: "works or waits for you", background: "runs something", queued: "holds a heavy slot", not_live: "not running"};
 function renderIdle(s){
-  const idle = (s.sessions || []).filter(x => x.live && !x.working && !(x.heavy||[]).length);
+  const idle = (s.sessions || []).filter(x => x.harness === "claude-code" && x.live && !x.working && !(x.heavy||[]).length);
   const mb = idle.reduce((a, x) => a + (x.mem_mb || 0), 0);
   for (const id of [...idleSel]) if (!idle.some(x => String(x.id) === id && !x.unload_block)) idleSel.delete(id);
   $("idle").hidden = !idle.length;
