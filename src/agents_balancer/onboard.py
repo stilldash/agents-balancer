@@ -19,6 +19,8 @@ def present_agents() -> list[str]:
              "pi": service.pi_ext_dir().parent.parent,
              "opencode": service.opencode_plugin_dir().parent}
     for a in integrations_agents.AGENTS:
+        if a == "gemini":
+            continue  # Antigravity also lives under ~/.gemini; Gemini CLI stays CLI-only
         if a == "antigravity":
             homes[a] = (Path(os.environ["ANTIGRAVITY_HOOKS"]).parent if os.environ.get("ANTIGRAVITY_HOOKS")
                         else Path(os.environ.get("ANTIGRAVITY_HOME") or Path.home() / ".gemini" / "antigravity")).expanduser()
