@@ -1,0 +1,33 @@
+# Managed by Agents Balancer. Restart Hermes after connecting or disconnecting.
+import hashlib
+import json
+import os
+import subprocess
+
+
+CLI = @CLI@
+
+
+def dispatch(event, tool_name="", args=None, session_id="", task_id="", tool_call_id="", **kwargs):
+    args = args or {}
+    session = session_id or task_id or str(os.getpid())
+    identity = [session, tool_call_id or [tool_name, args]]
+    key = hashlib.sha256(json.dumps(identity, sort_keys=True, default=str).encode()).hexdigest()
+    payload = dict(event=event, id=key, session=session, pid=os.getpid(),
+                   tool="Bash" if tool_name == "terminal" else tool_name,
+                   command=args.get("command") or "", cwd=args.get("workdir") or os.getcwd())
+    try:
+        result = subprocess.run([*CLI, "hook", "hermes"], input=json.dumps(payload),
+                                text=True, capture_output=True, timeout=25, check=True)
+        if event == "tool_call":
+            reply = json.loads(result.stdout)
+            if not reply["granted"]:
+                return {"action": "block", "message": reply["reason"]}
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+        pass  # A missing balancer must not disable Hermes.
+
+
+def register(ctx):
+    ctx.register_hook("pre_tool_call", lambda **kw: dispatch("tool_call", **kw))
+    ctx.register_hook("post_tool_call", lambda **kw: dispatch("tool_end", **kw))
+    ctx.register_hook("on_session_end", lambda **kw: dispatch("session_end", **kw))

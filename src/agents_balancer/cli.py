@@ -208,6 +208,9 @@ def cmd_hook(args, cfg) -> int:
         return 0
     q = Queue(cfg)
     wait = float(cfg["general"].get("hook_wait_seconds", 3300))
+    if args.agent == "hermes":
+        # Keep queue waits below the native plugin callback deadline.
+        return _plugin_hook(cfg, q, ev, "hermes", "hm", min(wait, 20))
     if args.agent == "pi":
         return _plugin_hook(cfg, q, ev, "pi", "pi", wait)
     if args.agent == "opencode":
@@ -381,7 +384,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     h = sub.add_parser("hook", help="agent hook entry points")
     h.add_argument("agent", choices=["claude", "codex", "antigravity", "gemini", "cursor", "pi", "opencode",
-                                     "kimi", "qwen", "zai"])
+                                     "hermes", "kimi", "qwen", "zai"])
 
     s = sub.add_parser("status")
     s.add_argument("--json", action="store_true")

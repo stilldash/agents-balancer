@@ -15,7 +15,7 @@ from . import prefs
 def present_agents() -> list[str]:
     """Agents whose own config folder exists here, in the order the panel lists them."""
     from . import integrations_agents, service
-    homes = {"claude": service.claude_settings_path().parent,
+    homes = {"hermes": service.hermes_home(), "claude": service.claude_settings_path().parent,
              "pi": service.pi_ext_dir().parent.parent,
              "opencode": service.opencode_plugin_dir().parent}
     for a in integrations_agents.AGENTS:
@@ -60,7 +60,7 @@ def status(integrations: dict | None = None) -> dict:
     """{done, agents}: done once Start was pressed, or for setups that already had an agent connected."""
     ig = integrations or {}
     done = bool(prefs.load().get("onboarded")) or any(ig.get(a) for a in ("claude", "codex", "antigravity", "gemini",
-                                                                             "cursor", "kimi", "qwen", "zai",
+                                                                             "cursor", "hermes", "kimi", "qwen", "zai",
                                                                              "pi", "opencode"))
     try:
         agents = present_agents()
@@ -76,7 +76,7 @@ def start(cfg: dict) -> dict:
     r = connect(",".join(agents))
     prefs.save(onboarded=True, enforce=True)
     names = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity", "gemini": "Gemini",
-             "cursor": "Cursor", "kimi": "Kimi", "qwen": "Qwen", "zai": "GLM", "pi": "pi", "opencode": "OpenCode"}
+             "cursor": "Cursor", "hermes": "Hermes", "kimi": "Kimi", "qwen": "Qwen", "zai": "GLM", "pi": "pi", "opencode": "OpenCode"}
     if not r.get("ok"):
         return {"ok": False, "message": r.get("message") or "could not connect the agents"}
     return {"ok": True, "message": "Connected " + ", ".join(names.get(a, a) for a in agents)

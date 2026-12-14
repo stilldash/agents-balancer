@@ -27,6 +27,7 @@ from urllib.parse import quote
 from xml.sax.saxutils import escape
 
 from . import config as cfgmod
+from .harnesses.hermes import hermes_home
 from . import integrations_agents, integrations_claude
 
 DEFAULT_LABEL = "dev.agents-balancer.watchdog"
@@ -440,6 +441,73 @@ def pinned_pi_extension(src: Path, exe: str | None = None) -> str:
     return text.replace(line, f"{PIN_MARK}: string | undefined = {_json.dumps(exe or sys.executable)};", 1)
 
 
+HERMES_MANIFEST = "name: agents-balancer\nversion: '1.0.0'\ndescription: Queue heavy tools with Agents Balancer\n"
+
+
+def hermes_plugin() -> Path:
+    return hermes_home() / "plugins" / "agents-balancer"
+
+
+def hermes_owned() -> bool:
+    path = hermes_plugin()
+    try:
+        return (not path.is_symlink() and not (path / "plugin.yaml").is_symlink()
+                and not (path / "__init__.py").is_symlink() and (path / "plugin.yaml").read_text(encoding="utf-8") == HERMES_MANIFEST
+                and (path / "__init__.py").read_text(encoding="utf-8").startswith("# Managed by Agents Balancer."))
+    except (OSError, UnicodeError):
+        return False
+
+
+def hermes_toggle(enable, log):
+    action = "enable" if enable else "disable"
+    cli = shutil.which("hermes") or str(Path.home() / ".local/bin/hermes")
+    try:
+        subprocess.run([cli, "plugins", action, "agents-balancer"], check=True, timeout=90,
+                       stdin=subprocess.DEVNULL, capture_output=True)
+        return True
+    except (OSError, subprocess.SubprocessError) as exc:
+        log(f"  Hermes: cannot {action} plugin: {exc}")
+        return False
+
+
+def configure_hermes(enable, dry_run, log):
+    path = hermes_plugin()
+    manifest, plugin = path / "plugin.yaml", path / "__init__.py"
+    if not enable and not plugin.exists() and not manifest.exists():
+        return True
+    if path.is_symlink() or ((plugin.exists() or manifest.exists() or plugin.is_symlink() or manifest.is_symlink())
+                             and not hermes_owned()):
+        log(f"  Hermes: refusing to replace unmanaged plugin at {path}")
+        return False
+    log(f"  Hermes: {'enable' if enable else 'disable'} {path}; restart Hermes afterwards")
+    if dry_run:
+        return True
+    if enable:
+        argv = self_argv()
+        if not frozen() and _from_checkout():
+            argv = [sys.executable, "-c", f"import sys; sys.path.insert(0, {str(PKG_DIR.parent)!r}); "
+                    "from agents_balancer.cli import main; sys.exit(main())"]
+        text = (PKG_DIR / "assets/hermes-plugin.txt").read_text(encoding="utf-8").replace("@CLI@", repr(argv))
+        previous = plugin.read_bytes() if plugin.exists() else None
+        path.mkdir(parents=True, exist_ok=True)
+        plugin.write_text(text, encoding="utf-8")
+        manifest.write_text(HERMES_MANIFEST, encoding="utf-8")
+        if hermes_toggle(True, log):
+            return True
+        if previous is not None:
+            plugin.write_bytes(previous)
+            return False
+    elif not hermes_toggle(False, log):
+        return False
+    manifest.unlink()
+    plugin.unlink()
+    try:
+        path.rmdir()
+    except OSError:  # e.g. __pycache__; never remove unrelated files
+        pass
+    return not enable
+
+
 def integration_status() -> dict:
     """Which integrations are installed: {claude, codex, gemini, cursor, pi, opencode, service} -> bool."""
     out = {c: False for c in COMPONENTS}
@@ -451,6 +519,7 @@ def integration_status() -> dict:
         pass
     for a in integrations_agents.AGENTS:
         out[a] = integrations_agents.installed(a)
+    out["hermes"] = hermes_owned()
     out["pi"] = (pi_ext_dir() / "agents-balancer.ts").exists()
     out["opencode"] = (opencode_plugin_dir() / "agents-balancer.ts").exists()
     try:
@@ -541,6 +610,8 @@ def install_component(c: str, dry_run: bool = False, log=print) -> bool:
     if c == "claude":
         integrations_claude.apply("install", claude_settings_path(), hook_command(), dry_run=dry_run, log=log)
         return True
+    if c == "hermes":
+        return configure_hermes(True, dry_run, log)
     if c in integrations_agents.AGENTS:
         integrations_agents.apply(c, "install", integrations_agents.command_for(c, hook_command()), dry_run=dry_run, log=log)
         return True
@@ -553,6 +624,9 @@ def uninstall_component(c: str, dry_run: bool = False, log=print) -> None:
     if c == "claude":
         if claude_settings_path().exists():
             integrations_claude.apply("uninstall", claude_settings_path(), dry_run=dry_run, log=log)
+    elif c == "hermes":
+        if not configure_hermes(False, dry_run, log):
+            raise RuntimeError("Could not disconnect Hermes")
     elif c in integrations_agents.AGENTS:
         if integrations_agents.path_for(c).exists():
             integrations_agents.apply(c, "uninstall", dry_run=dry_run, log=log)
@@ -563,7 +637,7 @@ def uninstall_component(c: str, dry_run: bool = False, log=print) -> None:
 
 
 # ---------------------------------------------------------------- commands
-AGENT_COMPONENTS = ("claude", "codex", "antigravity", "gemini", "cursor", "kimi", "qwen", "zai", "pi", "opencode")
+AGENT_COMPONENTS = ("claude", "codex", "antigravity", "gemini", "cursor", "hermes", "kimi", "qwen", "zai", "pi", "opencode")
 COMPONENTS = AGENT_COMPONENTS + ("service",)
 DEFAULT_COMPONENTS = ("claude", "pi", "service")  # `install` with no --only
 ALIASES = {"watchdog": "service", "cli": None}
@@ -642,7 +716,7 @@ def register(sub) -> None:
     s.add_argument("--print", dest="dry_run", action="store_true", help="show what would change, change nothing")
     s.set_defaults(func=cmd_service)
 
-    i = sub.add_parser("install", help="wire agent hooks (Claude Code, Codex, Antigravity, Gemini, Cursor, Kimi, Qwen, GLM, pi, OpenCode) and the service")
+    i = sub.add_parser("install", help="wire agent hooks (Claude Code, Codex, Antigravity, Gemini, Cursor, Hermes, Kimi, Qwen, GLM, pi, OpenCode) and the service")
     i.add_argument("--only", help=f"comma list of {','.join(COMPONENTS)} (default: {','.join(DEFAULT_COMPONENTS)})")
     i.add_argument("--enforce", action="store_true")
     i.add_argument("--print", dest="dry_run", action="store_true")

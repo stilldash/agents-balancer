@@ -19,6 +19,7 @@ class Home(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="ab-onb-"))
         self.env = mock.patch.dict(os.environ, {
             "AGENTS_BALANCER_HOME": str(self.tmp / "state"),
+            "HERMES_HOME": str(self.tmp / ".hermes"),
             "HOME": str(self.tmp), "USERPROFILE": str(self.tmp),
             "CLAUDE_SETTINGS": str(self.tmp / ".claude" / "settings.json"),
             "PI_EXT_DIR": str(self.tmp / ".pi" / "agent" / "extensions"),

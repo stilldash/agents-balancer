@@ -78,7 +78,7 @@ DEFAULTS: dict = {
                           r"(^|[/\\])pi(\.cmd|\.exe)?( |$)", r"pi-coding-agent",
                           r"(^|[/\\])orca(\.exe)?( |$)", r"(^|[/\\])codex(\.exe)?( |$)", r"(^|[/\\])gemini( |$)",
                           r"(^|[/\\])cursor-agent( |$)", r"(^|[/\\])opencode(\.exe)?( |$)",
-                          r"(^|[/\\])kimi(-cli)?(\.exe)?( |$)", r"kimi-code",
+                          r"(^|[/\\])kimi(-cli)?(\.exe)?( |$)", r"kimi-code", r"(^|[/\\])hermes(\.exe)?( |$)", r"-m hermes_cli\.main( |$)",
                           r"(^|[/\\])qwen(-code)?(\.exe)?( |$)", r"(^|[/\\])(zcode|zai|zai-glm-cli)(\.exe)?( |$)"],
         # Never signal anything matching these, even under an agent.
         "never_touch": [r"ollama", r"llama-server", r"llama\.cpp", r"(?i)lm ?studio", r"mlx_lm", r"vllm", r"Claude\.app/Contents/MacOS/Claude( |$)",

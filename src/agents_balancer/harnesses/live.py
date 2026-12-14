@@ -22,7 +22,7 @@ INTERPRETERS = re.compile(r"^(node|nodejs|bun|deno|python[0-9.]*|ruby)$")
 SESSION_FLAG_RX = re.compile(r"--session(?:=|\s+)(\S+\.jsonl)")
 # Cheap prefilter before resolving argv0 (which may stat the disk).
 CANDIDATE_RX = re.compile(
-    r"claude|codex|agy|Antigravity|(^|/)pi( |$)|pi-coding-agent|opencode|gemini|cursor-agent|kimi|qwen|zcode|zai|glm|aider"
+    r"claude|codex|agy|Antigravity|(^|/)pi( |$)|pi-coding-agent|opencode|gemini|cursor-agent|hermes|kimi|qwen|zcode|zai|glm|aider"
 )
 
 
