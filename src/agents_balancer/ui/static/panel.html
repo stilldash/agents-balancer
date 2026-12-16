@@ -514,7 +514,8 @@ function renderNow(s){
     if (!x.live || !x.working) continue;
     const k = place(x.project, x.title) || "Other", l = load.get(k) || {cpu:0, mb:0, shared:false};
     l.cpu += x.cpu_pct || 0; l.mb += x.mem_mb || 0;
-    if (x.harness === "antigravity" && (x.mem_mb || 0) > 0) l.shared = true;
+    if (x.harness === "antigravity" && (x.mem_mb || 0) > 0) l.shared = "Shared Antigravity app memory (all chats share one process)";
+    if (x.harness === "hermes" && (x.mem_mb || 0) > 0) l.shared = "Shared Hermes app and gateway memory (all chats share one runtime)";
     load.set(k, l);
   }
   const aw = s.away || {};
@@ -536,7 +537,7 @@ function renderNow(s){
   for (const proj of keys) {
     const rows = groups.get(proj);
     const ld = load.get(proj), ldTxt = ld && (ld.mb > 0 || ld.cpu >= 10) ? `${ld.cpu >= 10 ? (ld.cpu / 100).toFixed(1) + " cores · " : ""}${ld.mb > 0 ? gb(ld.mb) + (ld.shared ? " (app)" : "") : ""}`.replace(/ · $/, "") : "";
-    h += `<div class="pg" draggable="${keys.length > 1}" data-p="${esc(proj)}"><div class="grp" title="${keys.length > 1 ? "Drag to change which project goes first" : ""}">${keys.length > 1 ? '<span class="hd" aria-hidden="true">⋮⋮</span>' : ""}${esc(proj)}${ldTxt ? `<span class="ld"${ld.shared ? ' title="Shared Antigravity app memory (all chats share one process)"' : ""}>${esc(ldTxt)}</span>` : ""}</div>`;
+    h += `<div class="pg" draggable="${keys.length > 1}" data-p="${esc(proj)}"><div class="grp" title="${keys.length > 1 ? "Drag to change which project goes first" : ""}">${keys.length > 1 ? '<span class="hd" aria-hidden="true">⋮⋮</span>' : ""}${esc(proj)}${ldTxt ? `<span class="ld"${ld.shared ? ` title="${esc(ld.shared)}"` : ""}>${esc(ldTxt)}</span>` : ""}</div>`;
     for (const it of rows) {
       const [hk, sid] = String(it.session || "").split(/:(.*)/s);
       const harness = {cc:"claude-code",ag:"antigravity",cx:"codex",gm:"gemini",cu:"cursor",hm:"hermes",km:"kimi",qw:"qwen",za:"zai",oc:"opencode"}[hk] || hk || it.h || "";

@@ -17,6 +17,8 @@ class Adapter:
     binaries: tuple[str, ...] = ()
     # Regexes matched against a process's program path (argv0, or the script for node/bun/python).
     process_patterns: tuple[str, ...] = ()
+    # Regexes matched against the full command line (e.g. `python3 -I -c '... from hermes_cli.main ...'`).
+    command_patterns: tuple[str, ...] = ()
 
     # ---- locations ----
     def default_roots(self) -> list[Path]:

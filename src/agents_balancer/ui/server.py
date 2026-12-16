@@ -212,7 +212,7 @@ def close_idle_sessions(cfg: dict, ids: list | None, min_quiet_s: float = 600) -
         res = claude_sessions.unload(cfg, [str(s["id"]) for s in claude], sessions=claude)
     closed, freed = len(res["unloaded"]), float(res["freed_mb"])
     for s in picked:
-        if s.get("harness") == "claude-code" or s.get("working"):
+        if s.get("harness") in ("claude-code", "antigravity", "hermes") or s.get("working"):
             continue
         for pid in s.get("pids") or []:
             try:
