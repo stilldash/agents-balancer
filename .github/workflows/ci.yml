@@ -5,6 +5,8 @@ on:
   pull_request:
   workflow_dispatch:
 
+# macOS checks run on Intel runners: the arm64 pool is short on capacity and jobs there sat
+# in the queue until they were cancelled. Release builds still run on arm64.
 jobs:
   test:
     strategy:
@@ -13,7 +15,7 @@ jobs:
         include:
           - { os: ubuntu-latest, python: "3.11" }
           - { os: ubuntu-latest, python: "3.13" }
-          - { os: macos-latest, python: "3.13" }
+          - { os: macos-15-intel, python: "3.13" }
           - { os: windows-latest, python: "3.13" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -43,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-22.04]
+        os: [macos-15-intel, windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
