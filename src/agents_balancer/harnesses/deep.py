@@ -14,7 +14,7 @@ SKIP_NAMES = {"node_modules", ".git", ".hg", ".svn", "__pycache__", ".venv", "ve
 SKIP_REL = {"Library/Caches", "Library/Containers", "Library/Group Containers", "Library/Developer",
             "Library/Metadata", "Library/Mail", "Library/Photos", ".cache", "go/pkg"}
 # A child with one of these names is what makes a directory worth checking with is_root().
-MARKERS = {"projects", "sessions", "storage", "tmp", "chats", "archived_sessions"}
+MARKERS = {"projects", "sessions", "storage", "tmp", "chats", "archived_sessions", "memories", "skills"}
 
 
 def deep_scan(roots: list[str | Path] | None = None, max_dirs: int = 50_000, adapters=None,

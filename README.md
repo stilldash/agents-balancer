@@ -75,7 +75,7 @@ the same conditions, the safety monitor had to stop all three runs within 8 seco
 | **Learned demands** | While a heavy command runs, the balancer samples the peak memory of the processes it started. After two runs of the same command (rule + project folder + executable and script name, other arguments ignored) the queue plans for the largest of its last five peaks × 1.25, between 0.25 GB and twice the rule's `mem_gb`, instead of the rule's fixed guess. A Blender render that peaks at 0.3 GB stops holding 6 GB. Runs the watchdog paused or killed are not learned. `agents-balancer status` lists them: `learned 1.4 GB from 5 runs (rule default 3 GB)`. Off: `general.learn_demands = false`. |
 | **Priorities and "while you're away"** | `high > normal > low > later`, per session, project, harness or command; drag projects in the panel to order them. `later` work waits until you step away: the screen locks or you are idle for 15 min (macOS), or the night window you set starts (e.g. 01:00–07:00). One notification when it is done. Under memory pressure the watchdog pauses lower priorities first. |
 | **Watchdog** | Every 10 s: available memory, pressure, swap and its growth, disk, thermal state. Ladder: pause the youngest heavy process under an agent → resume when calm → kill only if memory/disk is still critical. Never touches the agents themselves, local LLM servers or anything outside agent process trees. The app turns it on at Start; the CLI starts in dry-run. |
-| **Sessions across harnesses** | Finds Claude Code, Codex, pi, Orca, OpenCode, Gemini CLI and Cursor sessions on disk, maps live processes to them and shows which ones load the machine (CPU, memory, heavy children). `--deep` scans your home directory for session stores in non-default places. |
+| **Sessions across harnesses** | Finds Claude Code, Codex, pi, Orca, Hermes, OpenCode, Gemini CLI and Cursor sessions on disk, maps live processes to them and shows which ones load the machine (CPU, memory, heavy children). `--deep` scans your home directory for session stores in non-default places. |
 | **Night** | Drag a working session from **Now** onto **Night**: the whole session, the agent and everything it started, stops now and carries on by itself when the night window starts (Settings → Night and away, default 01:00). It stops using the processor and macOS can compress or swap its memory. **Wake now** brings it back early; a Mac that slept through the night wakes it on the next check. Sending a session to Night while the window is open is refused. |
 | **Free standby Claude sessions** | Every open Claude Code session in the Claude desktop app keeps a process of about 200–500 MB with its MCP servers, even when nobody uses it. **Free** (one session, the ones you tick, or all quiet ones) ends that process; the chat, its sidebar section and pin stay in Claude, and the session loads again when you open it or send it a message. A session whose turn is open (it works or waits for your answer), that runs something or holds a heavy slot is never freed. Nothing is freed by itself unless you turn on **Free standby sessions automatically**: then sessions quiet for an hour (configurable) go while less than 20% of memory is available, never pinned ones, ones on screen in the last 10 minutes or ones on your never-free list. Sessions started in a terminal are freed only when you ask, since that closes the terminal. |
 | **Menu-bar app** | One panel and a Settings window. Offers signed updates from GitHub releases; installs on click. Everything it does is the CLI below, bundled inside. |
@@ -107,7 +107,7 @@ Open it and click the icon in your menu bar (tray), then **Start**: it connects 
 turns on pausing when memory runs out and opens the app at login. The panel shows memory, the
 heavy-work queue, every agent session on the machine and how the day went. The pause button next to
 the gear pauses all heavy work at once; the gear opens Settings; ⌘Q quits. In **Settings → Agents**, click an
-agent (Claude Code, Codex, Gemini, Cursor, OpenCode, pi) to add its hooks; click it again to remove them. The app runs the watchdog while
+agent (Claude Code, Codex, Gemini, Cursor, Hermes, OpenCode, pi) to add its hooks; click it again to remove them. The app runs the watchdog while
 it is open. Everything the app does is
 the CLI below, bundled inside it.
 
@@ -145,6 +145,7 @@ ever touched, and it stops itself if available memory drops below 5%.
 | Codex CLI | `PreToolUse`/`PostToolUse` in `~/.codex/hooks.json` (enforced; Codex asks once to trust new hooks) | `agents-balancer install --only codex` |
 | Gemini CLI | `BeforeTool`/`AfterTool` on `run_shell_command` in `~/.gemini/settings.json` (enforced) | `agents-balancer install --only gemini` |
 | Cursor (agent and `cursor-agent`) | `beforeShellExecution`/`afterShellExecution` in `~/.cursor/hooks.json` (enforced) | `agents-balancer install --only cursor` |
+| Hermes | Native plugin under `$HERMES_HOME/plugins/agents-balancer` (default `~/.hermes`). Uses `hermes plugins enable` / `disable`; restart Hermes after toggling. Queue waits are capped at 20 seconds to fit the default hook timeout. | `agents-balancer install --only hermes` |
 | OpenCode | plugin `~/.config/opencode/plugins/agents-balancer.ts`, `tool.execute.before` (enforced) | `agents-balancer install --only opencode` |
 | any MCP client | MCP server `agents-balancer mcp` (cooperative: the agent calls `balancer_acquire`) | add `{"command": "agents-balancer", "args": ["mcp"]}` to the client's MCP config |
 | scripts, Makefiles, anything | `agents-balancer run -- <command>` | — |
@@ -316,7 +317,7 @@ cross-harness session tracking, and optional offload to another machine.
 - Rules are regexes over the command text: `bash run_everything.sh` that starts Blender inside is not
   recognised unless a rule matches it. The watchdog still sees the Blender process.
 - Pausing a process does not free its memory; only the kill step does.
-- MCP clients cooperate voluntarily; only hooks (Claude Code, Codex, Gemini, Cursor, OpenCode, pi) enforce
+- MCP clients cooperate voluntarily; only hooks (Claude Code, Codex, Gemini, Cursor, Hermes, OpenCode, pi) enforce
   the queue. Some Cursor CLI builds ignore the user-level `~/.cursor/hooks.json`; the Cursor app reads it.
 - Offload needs jobs that declare their inputs and outputs; it does not move arbitrary shell commands.
 

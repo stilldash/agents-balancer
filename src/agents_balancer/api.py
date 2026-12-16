@@ -89,7 +89,7 @@ def _enrich(q: dict, sessions: list[dict]) -> None:
         it["name"] = task_name(it.get("label"))
         it["harness"] = (s or {}).get("harness") or {"cc": "claude-code", "pi": "pi", "codex": "codex", "cx": "codex",
                                                       "ag": "antigravity", "gm": "gemini", "cu": "cursor",
-                                                      "km": "kimi", "qw": "qwen", "za": "zai",
+                                                      "hm": "hermes", "km": "kimi", "qw": "qwen", "za": "zai",
                                                       "oc": "opencode", "mcp": "mcp"}.get(key.split(":", 1)[0], "")
         it["project"] = (s or {}).get("project") or it.get("project") or ""
         it["task"] = (s or {}).get("title") or ""
@@ -108,14 +108,27 @@ def mark_working(q: dict, sessions: list[dict], now: float) -> list[dict]:
     turns = {str(k).split(":", 1)[-1]: v for k, v in (q.get("turns") or {}).items()}
     holding = {str(it.get("session") or "").split(":", 1)[-1] for it in (q.get("running") or []) + (q.get("waiting") or [])}
     holding |= {str(p.get("session") or "").split(":", 1)[-1] for p in (q.get("paused") or {}).values()}
+    hermes_active: set[str] | None = None
     out = []
     for s in sessions:
         s = dict(s)
         sid = s.get("id")
         since = turns.get(sid)
+        if since is None and s.get("harness") == "hermes":
+            if hermes_active is None:
+                try:
+                    from .harnesses.hermes import active_session_ids
+                    hermes_active = active_session_ids()
+                except Exception:  # noqa: BLE001
+                    hermes_active = set()
+            in_flight = sid in hermes_active
+        else:
+            in_flight = False
         recent = (now - (s.get("last_active") or 0)) < 90
-        s["working"] = bool(s.get("live")) and (since is not None or sid in holding or bool(s.get("heavy"))
-                                               or recent or (s.get("cpu_pct") or 0) >= 15)
+        shared_hub = s.get("harness") in ("antigravity", "hermes")
+        cpu_busy = (s.get("cpu_pct") or 0) >= 15 and not shared_hub
+        s["working"] = bool(s.get("live")) and (since is not None or in_flight or sid in holding
+                                               or bool(s.get("heavy")) or recent or cpu_busy)
         s["working_since"] = since
         out.append(s)
     return out

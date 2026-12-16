@@ -22,7 +22,7 @@ INTERPRETERS = re.compile(r"^(node|nodejs|bun|deno|python[0-9.]*|ruby)$")
 SESSION_FLAG_RX = re.compile(r"--session(?:=|\s+)(\S+\.jsonl)")
 # Cheap prefilter before resolving argv0 (which may stat the disk).
 CANDIDATE_RX = re.compile(
-    r"claude|codex|agy|Antigravity|(^|/)pi( |$)|pi-coding-agent|opencode|gemini|cursor-agent|kimi|qwen|zcode|zai|glm|aider"
+    r"claude|codex|agy|Antigravity|(^|/)pi( |$)|pi-coding-agent|opencode|gemini|cursor-agent|hermes|Hermes\.app|kimi|qwen|zcode|zai|glm|aider"
 )
 
 
@@ -130,15 +130,19 @@ def find(cfg: dict, procs: dict | None = None, cwd_fn: Callable[[int], str | Non
     cwd_fn = cwd_fn or cwd_of
     mem_fn = mem_fn or _mem
     now = now or time.time()
-    pats = [(a.name, [re.compile(p) for p in a.process_patterns]) for a in (adapters or ADAPTERS) if a.process_patterns]
+    pats = [(a.name, [re.compile(p) for p in a.process_patterns], [re.compile(p) for p in getattr(a, "command_patterns", ())])
+            for a in (adapters or ADAPTERS) if a.process_patterns or getattr(a, "command_patterns", ())]
+    from .hermes import HERMES_ADMIN_RX
     matched: dict[int, str] = {}
     for p in procs.values():
         cmd = p.command or ""
         if not CANDIDATE_RX.search(cmd):
             continue
         prog = program_of(cmd)
-        for name, rxs in pats:
-            if any(r.search(prog) for r in rxs):
+        for name, rxs, cmd_rxs in pats:
+            if any(r.search(prog) for r in rxs) or any(r.search(cmd) for r in cmd_rxs):
+                if name == "hermes" and HERMES_ADMIN_RX.search(cmd):
+                    continue
                 matched[p.pid] = name
                 break
     wd = cfg.get("watchdog", {}) if isinstance(cfg.get("watchdog"), dict) else {}
@@ -229,6 +233,37 @@ def attach(sessions: list[SessionInfo], lives: list[LiveProc], now: float | None
             fill(hit, lp)
         else:
             pending.append(lp)
+    # 1.5) Hermes shared runtime (gateway + optional Hermes.app UI shell): map to open sessions in
+    # runtime/active_sessions.json or recently active sessions in state.db without bogus pid- rows.
+    hermes_hubs = [lp for lp in pending
+                   if lp.harness == "hermes"
+                   and ("Hermes.app/Contents/MacOS/Hermes" in lp.command
+                        or bool(re.search(r"(^|\s)gateway(\s|$)", lp.command)))]
+    if hermes_hubs:
+        from . import hermes as _hermes
+        pending = [lp for lp in pending if lp not in hermes_hubs]
+        h_home = _hermes.hermes_home()
+        active_ids = _hermes.active_session_ids(h_home)
+        h_cands = [s for s in by_harness.get("hermes", []) if id(s) not in claimed]
+        min_started = min((lp.started or now) for lp in hermes_hubs)
+        hub_cands = [s for s in h_cands if s.id in active_ids or (
+            (s.last_active or 0) >= max(min_started - 120, now - 1800))]
+        hub_cands.sort(key=lambda s: (s.id in active_ids, s.last_active or 0), reverse=True)
+        if hub_cands:
+            lead = hub_cands[0]
+            claimed.add(id(lead))
+            lead.live = True
+            lead.pids = [pid for lp in hermes_hubs for pid in lp.pids]
+            lead.cpu_pct = round(sum(lp.cpu_pct for lp in hermes_hubs), 1)
+            lead.mem_mb = round(sum(lp.mem_mb for lp in hermes_hubs), 1)
+            lead.heavy = [h for lp in hermes_hubs for h in lp.heavy]
+            lead.heavy_procs = [hp for lp in hermes_hubs for hp in lp.heavy_procs]
+            for s in hub_cands[1:]:
+                if s.id in active_ids or (s.last_active or 0) >= now - 1800:
+                    claimed.add(id(s))
+                    s.live = True
+                    s.pids = list(lead.pids)
+
     # 2) same cwd: youngest process takes the most recently active session that started after it
     for lp in sorted(pending, key=lambda x: -(x.started or 0)):
         cands = [s for s in by_harness.get(lp.harness, []) if id(s) not in claimed and _same_dir(s.cwd, lp.cwd)

@@ -183,19 +183,27 @@ def _deny(agent: str, reason: str) -> dict:
 
 
 def _plugin_hook(cfg, q, ev: dict, harness: str, prefix: str, wait: float) -> int:
-    """pi and OpenCode plugins: {"event": "tool_call"|"tool_end"|"session_end", "tool", "command", "id",
-    "session", "pid", "cwd"}."""
+    """pi, OpenCode and Hermes plugins: {"event": "turn_start"|"tool_call"|"tool_end"|"session_end",
+    "tool", "command", "id", "session", "pid", "cwd"}."""
     lid, session = f"{prefix}-" + str(ev.get("id", ""))[-24:], f"{prefix}:" + str(ev.get("session", ""))
+    pid = int(ev.get("pid") or metrics.real_parent())
     e = ev.get("event")
-    if e == "tool_call":
+    if e == "turn_start":
+        q.turn(session, True, pid)
+    elif e == "tool_call":
         rule, ok = _pre_tool(cfg, q, _tool_name(ev.get("tool", "")), ev.get("command", ""), lid, session,
-                             int(ev.get("pid") or metrics.real_parent()), wait, harness=harness, cwd=ev.get("cwd"))
+                             pid, wait, harness=harness, cwd=ev.get("cwd"))
+        if harness == "hermes":
+            q.turn(session, True, pid)
         print(json.dumps({"heavy": rule is not None, "granted": ok,
                           "reason": None if ok else deny_text(rule, wait)}))
     elif e == "tool_end":
         q.release(lid, soft=True)
+        if harness == "hermes":
+            q.turn(session, True)
     elif e == "session_end":
         q.release_session(session)
+        q.turn(session, False)
     return 0
 
 
@@ -208,6 +216,9 @@ def cmd_hook(args, cfg) -> int:
         return 0
     q = Queue(cfg)
     wait = float(cfg["general"].get("hook_wait_seconds", 3300))
+    if args.agent == "hermes":
+        # Keep queue waits below the native plugin callback deadline.
+        return _plugin_hook(cfg, q, ev, "hermes", "hm", min(wait, 20))
     if args.agent == "pi":
         return _plugin_hook(cfg, q, ev, "pi", "pi", wait)
     if args.agent == "opencode":
@@ -381,7 +392,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     h = sub.add_parser("hook", help="agent hook entry points")
     h.add_argument("agent", choices=["claude", "codex", "antigravity", "gemini", "cursor", "pi", "opencode",
-                                     "kimi", "qwen", "zai"])
+                                     "hermes", "kimi", "qwen", "zai"])
 
     s = sub.add_parser("status")
     s.add_argument("--json", action="store_true")

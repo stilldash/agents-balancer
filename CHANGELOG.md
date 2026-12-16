@@ -27,6 +27,13 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Hermes Agent (`hermes`) support: session discovery from `$HERMES_HOME/state.db` and
+  `runtime/active_sessions.json` (skipping subagent and cron rows), live Hermes Desktop and gateway
+  hub attachment with `(app)` shared-runtime memory labelling and `never_touch` protection, native
+  plugin installer (`$HERMES_HOME/plugins/agents-balancer` via `hermes plugins enable` / `disable`)
+  with turn tracking (`pre_llm_call` / `on_session_end`) and heavy tool gating (`pre_tool_call` /
+  `post_tool_call`), onboarding detection, and a Settings toggle and badge in the panel.
+
 - Kimi Code CLI (`kimi`), Qwen Code (`qwen`), and GLM / ZCode (`zai`) support (experimental): session
   discovery, process detection, hook handling and installers (`~/.kimi-code/config.toml` `[[hooks]]`,
   `~/.qwen/settings.json`, `~/.zcode/cli/config.json`), onboarding, and Settings toggles/badges.

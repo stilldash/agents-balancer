@@ -66,7 +66,7 @@ class FakeHome(unittest.TestCase):
         self.state = self.tmp / "state"
         env = {k: v for k, v in os.environ.items()
                if k not in ("CODEX_HOME", "PI_CODING_AGENT_DIR", "CLAUDE_CONFIG_DIR", "XDG_DATA_HOME",
-                            "ANTIGRAVITY_HOME", "KIMI_CODE_HOME", "QWEN_HOME", "ZCODE_HOME")}
+                            "ANTIGRAVITY_HOME", "HERMES_HOME", "KIMI_CODE_HOME", "QWEN_HOME", "ZCODE_HOME")}
         env.update(HOME=str(self.home), USERPROFILE=str(self.home), AGENTS_BALANCER_HOME=str(self.state))
         self.env = env
         p = mock.patch.dict(os.environ, env, clear=True)

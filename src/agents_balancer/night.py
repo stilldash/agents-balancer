@@ -64,6 +64,11 @@ def send(cfg: dict, harness: str, session_id: str, *, now: float | None = None, 
     if s is None or not s.pids:
         return {"ok": False, "message": "session is not running"}
     procs = metrics.process_table()
+    if s.harness in ("antigravity", "hermes") and any(
+            "Antigravity.app" in (p.command or "") or "Hermes.app" in (p.command or "")
+            or "gateway" in (p.command or "")
+            for pid in s.pids if (p := procs.get(pid))):
+        return {"ok": False, "message": f"{s.harness.capitalize()} shares one app runtime across all chats and cannot freeze a single chat"}
     pids: list[int] = []
     for pid in s.pids:
         pids += [pid] + [d for d in metrics.descendants(procs, pid) if d not in pids]
