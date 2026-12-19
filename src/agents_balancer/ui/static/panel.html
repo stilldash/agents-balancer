@@ -488,7 +488,9 @@ function nowItems(s){
     if (!x.live || !x.working || x.night_until) continue;
     const key = (HK_OF[x.harness] || x.harness) + ":" + x.id;
     if (seen.has(key)) continue;
-    items.push({kind:"agent", h:x.harness, project:place(x.project, x.title), name:cleanTitle(x.title) || "Working", sub:"Working" + (x.working_since ? " · " + dur(Date.now()/1000 - x.working_since) : ""), session:key, sort:200});
+    const workParts = ["Working" + (x.working_since ? " · " + dur(Date.now()/1000 - x.working_since) : "")];
+    if ((x.mem_mb || 0) > 0 && !x.shared_mem) workParts.push(gb(x.mem_mb));
+    items.push({kind:"agent", h:x.harness, project:place(x.project, x.title), name:cleanTitle(x.title) || "Working", sub:workParts.join(" · "), session:key, sort:200});
   }
   return items;
 }
@@ -514,8 +516,11 @@ function renderNow(s){
     if (!x.live || !x.working) continue;
     const k = place(x.project, x.title) || "Other", l = load.get(k) || {cpu:0, mb:0, shared:false};
     l.cpu += x.cpu_pct || 0; l.mb += x.mem_mb || 0;
-    if (x.harness === "antigravity" && (x.mem_mb || 0) > 0) l.shared = "Shared Antigravity app memory (all chats share one process)";
-    if (x.harness === "hermes" && (x.mem_mb || 0) > 0) l.shared = "Shared Hermes app and gateway memory (all chats share one runtime)";
+    if (x.shared_mem || (x.harness === "antigravity" && (x.mem_mb || 0) > 0)) {
+      l.shared = x.harness === "hermes"
+        ? "Includes shared Hermes subprocess memory"
+        : "Shared Antigravity app memory (all chats share one process)";
+    }
     load.set(k, l);
   }
   const aw = s.away || {};

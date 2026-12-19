@@ -116,13 +116,25 @@ class HermesTests(unittest.TestCase):
             _proc(80002, 80001, gw_cmd, rss=400, cpu=22.0, age=900),
             _proc(80003, 80002, "/opt/hermes/python3 /tmp/hermes_kernel_1/hermes_kernel_runner.py", rss=250, cpu=1.0),
             _proc(80004, 80002, "/opt/fake/blender -b scene.blend", rss=1500, cpu=80.0),
+            _proc(80005, 80002, "/opt/fake/tsrs --lsp --stdio", rss=600, cpu=12.0),
+            _proc(80006, 80002, "/usr/bin/mcp-safari", rss=20, cpu=0.0),
             _proc(80010, 1, "/Applications/Hermes.app/Contents/MacOS/Hermes", rss=120, cpu=4.0, age=900),
             _proc(80011, 80010, "/Applications/Hermes.app/Contents/Frameworks/Hermes Helper --type=renderer", rss=450, cpu=15.0),
             _proc(80020, 1, upd_cmd, rss=90, cpu=2.0, age=30),
         )
         cfg = config.load()
-        cwd = {80001: str(self.home), 80010: "/", 80020: str(self.home)}
-        with patch.object(live, "_mem", lambda p: float(p.rss_mb)):
+        cwd = {
+            80001: str(self.home),
+            80003: "/work/beta/sub",
+            80004: "/tmp/render",
+            80005: "/work/alpha",
+            80006: str(self.home),
+            80010: "/",
+            80020: str(self.home),
+        }
+        envs = {80004: {"HERMES_SESSION_ID": "local-1"}}
+        with patch.object(live, "_mem", lambda p: float(p.rss_mb)), \
+                patch.object(live, "env_of", lambda pid: envs.get(pid, {})):
             ss = harnesses.sessions(cfg, since_s=3600, procs=procs, cwd_fn=lambda pid: cwd.get(pid), now=now)
         by_id = {s.id: s for s in ss}
         self.assertNotIn("pid-80001", by_id)
@@ -131,22 +143,31 @@ class HermesTests(unittest.TestCase):
         s1, s2 = by_id["local-1"], by_id["local-2"]
         self.assertTrue(s1.live)
         self.assertTrue(s2.live)
-        self.assertEqual(s1.heavy, ["/opt/fake/blender -b scene.blend"])
-        self.assertEqual(s1.mem_mb, 10 + 400 + 250 + 1500 + 120 + 450)
-        self.assertEqual((s2.mem_mb, s2.cpu_pct), (0.0, 0.0))
+        # Per-session attribution: local-1 owns blender (via HERMES_SESSION_ID) + tsrs (via /work/alpha cwd);
+        # local-2 owns its python kernel (via /work/beta/sub cwd); shared gateway + Electron + MCP RAM is NOT
+        # dumped onto either session, and neither session carries shared_mem / (app).
+        self.assertFalse(s1.shared_mem)
+        self.assertFalse(s2.shared_mem)
+        self.assertEqual(set(s1.heavy), {"/opt/fake/blender -b scene.blend", "/opt/fake/tsrs --lsp --stdio"})
+        self.assertEqual(s1.mem_mb, 1500.0 + 600.0)
+        self.assertEqual(s1.pids, [80004, 80005])
+        self.assertEqual(s2.heavy, [])
+        self.assertEqual(s2.mem_mb, 250.0)
+        self.assertEqual(s2.pids, [80003])
 
-        # mark_working marks the active session working, not the quiet standby chat even though hub CPU >= 15%
+        # mark_working marks local-1 working (active + heavy), not quiet local-2 (kernel is in never_touch)
         marked = {s["id"]: s["working"] for s in api.mark_working({}, [s.to_dict() for s in ss], now)}
         self.assertTrue(marked["local-1"])
         self.assertFalse(marked["local-2"])
 
-        # night.send refuses to freeze a single chat when it shares the Hermes hub runtime
-        with patch("agents_balancer.actions._find_session", return_value=s1), \
+        # night.send freezes a Hermes session's own local subprocesses, and refuses cleanly when a chat has none
+        s_empty = harnesses.SessionInfo(harness="hermes", id="local-empty", live=True, pids=[])
+        with patch("agents_balancer.actions._find_session", return_value=s_empty), \
                 patch("agents_balancer.metrics.process_table", return_value=procs), \
                 patch("agents_balancer.night.next_night", return_value=(now + 3600, False)):
-            res = night.send(cfg, "hermes", "local-1", now=now)
+            res = night.send(cfg, "hermes", "local-empty", now=now)
             self.assertFalse(res["ok"])
-            self.assertIn("shares one app runtime", res["message"])
+            self.assertIn("no local subprocesses", res["message"])
 
     def test_failed_activation_and_foreign_files(self):
         with patch.object(service, "hermes_toggle", return_value=False):

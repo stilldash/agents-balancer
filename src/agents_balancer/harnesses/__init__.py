@@ -70,7 +70,7 @@ def sessions(cfg: dict, since_s: float = 7 * 86400, live_only: bool = False, *, 
     found = _scan(cfg, ctx)
     if own_index:
         index.save()
-    live.attach(found, lives, now)
+    live.attach(found, lives, now, cfg=cfg, procs=procs, cwd_fn=cwd_fn)
     cutoff = now - since_s
     out = [s for s in found if s.live or (s.last_active or 0) >= cutoff]
     if live_only:
