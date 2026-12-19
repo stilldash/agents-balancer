@@ -20,6 +20,7 @@ class SessionInfo:
     mem_mb: float = 0.0
     heavy: list[str] = field(default_factory=list)
     heavy_procs: list[dict] = field(default_factory=list)
+    shared_mem: bool = False
     path: str | None = None
     priority: str | None = None
 

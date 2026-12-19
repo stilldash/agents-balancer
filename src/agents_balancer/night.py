@@ -61,9 +61,13 @@ def send(cfg: dict, harness: str, session_id: str, *, now: float | None = None, 
     if until is None:
         return {"ok": False, "message": "set the night window in Settings first"}
     s = actions._find_session(cfg, harness, session_id)
-    if s is None or not s.pids:
+    if s is None:
         return {"ok": False, "message": "session is not running"}
     procs = metrics.process_table()
+    if s.harness == "hermes" and not s.pids:
+        return {"ok": False, "message": "Hermes shares one runtime across chats and this session has no local subprocesses to freeze"}
+    if not s.pids:
+        return {"ok": False, "message": "session is not running"}
     if s.harness in ("antigravity", "hermes") and any(
             "Antigravity.app" in (p.command or "") or "Hermes.app" in (p.command or "")
             or "gateway" in (p.command or "")

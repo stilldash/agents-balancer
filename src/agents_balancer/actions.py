@@ -61,6 +61,7 @@ def _heavy_children(cfg: dict, pids: list[int]) -> list:
     procs = metrics.process_table()
     under: set[int] = set()
     for pid in pids:
+        under.add(pid)
         under |= set(metrics.descendants(procs, pid))
     return [p for p in Watchdog(Queue(cfg), enforce=False, log=lambda s: None).candidates(procs) if p.pid in under]
 

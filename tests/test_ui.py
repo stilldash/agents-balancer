@@ -117,7 +117,8 @@ class ServerTests(unittest.TestCase):
             self.assertIn(pill, body)
         self.assertIn(b'x.harness === "claude-code" && x.live && !x.working', body)
         self.assertIn(b'Shared Antigravity app memory', body)
-        self.assertIn(b'Shared Hermes app and gateway memory', body)
+        self.assertIn(b'Includes shared Hermes subprocess memory', body)
+        self.assertNotIn(b'Shared Hermes app and gateway memory', body)
         self.assertNotIn(b"<title>", body.split(b"const LOGOS", 1)[1][:60000])
 
 class DispatcherTests(unittest.TestCase):

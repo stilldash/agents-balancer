@@ -21,6 +21,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Hermes: attribute subprocess memory, CPU and heavy work per session (via `HERMES_SESSION_ID` /
+  `HERMES_SESSION_CHAT_ID` and project `cwd`) instead of lumping shared `Hermes.app` + gateway
+  memory onto one arbitrary chat with `(app)`; show each working session's own RAM in Now and
+  reserve `(app)` only for genuinely unattributable shared runtime memory (like Antigravity).
 - Standby only lists sessions that can actually be unloaded individually (`claude-code`), hiding non-freeable `0 MB` Antigravity rows, and Now labels shared Antigravity hub memory with `(app)`.
 - Make `Queue.try_acquire` idempotent when the same tool call ID dispatches `PreToolUse` twice (prevents self-deadlock on duplicate hook invocations in Antigravity).
 - Antigravity: release stale/canceled tool leases on follow-up `PreInvocation` when `PostToolUse` was skipped (e.g. canceled turn or server restart).
